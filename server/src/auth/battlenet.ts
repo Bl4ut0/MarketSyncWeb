@@ -1,4 +1,5 @@
 import {
+  CANONICAL_FACTIONS,
   FLAVORS,
   FLAVOR_IDS,
   normalizeFaction,
@@ -43,16 +44,45 @@ interface RawWowCharacter {
   surname?: string;
   realm?: {
     slug?: string;
-    name?: string;
+    name?: unknown;
   };
   faction?: {
     type?: string;
-    name?: string;
+    name?: unknown;
   };
   playable_class?: {
-    name?: string;
+    name?: unknown;
+  };
+  playable_race?: {
+    name?: unknown;
   };
   level?: number;
+}
+
+/**
+ * Extracts a plain string from either a direct string field or a Blizzard
+ * localized string map (e.g. `{ en_US: "Alliance" }`).
+ */
+export function extractLocalizedString(raw: unknown): string | undefined {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed !== '' ? trimmed : undefined;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const map = raw as Record<string, unknown>;
+  for (const preferred of ['en_US', 'en_GB']) {
+    if (typeof map[preferred] === 'string' && map[preferred].trim() !== '') {
+      return map[preferred].trim();
+    }
+  }
+  for (const value of Object.values(map)) {
+    if (typeof value === 'string' && value.trim() !== '') {
+      return value.trim();
+    }
+  }
+  return undefined;
 }
 
 interface RawWowProfileResponse {
@@ -92,7 +122,7 @@ function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
-function getOAuthEndpoints(config: BnetOAuthConfig): {
+export function getOAuthEndpoints(config: BnetOAuthConfig): {
   authorizeUrl: string;
   tokenUrl: string;
   userinfoUrl: string;
@@ -112,7 +142,7 @@ function getOAuthEndpoints(config: BnetOAuthConfig): {
   };
 }
 
-function getApiBaseUrl(config: BnetOAuthConfig, region: BnetRegion): string {
+export function getApiBaseUrl(config: BnetOAuthConfig, region: BnetRegion): string {
   if (config.apiBaseUrl) {
     return trimTrailingSlash(config.apiBaseUrl);
   }
@@ -231,11 +261,12 @@ export function getProfileNamespacesForRegion(
   }));
 }
 
-function parseWowCharacter(
+export function parseWowCharacter(
   raw: RawWowCharacter,
   ctx: { userId: string; region: BnetRegion; flavor: FlavorId; namespace: string },
 ): LinkedCharacter | null {
-  if (!raw.name || typeof raw.name !== 'string') {
+  const name = extractLocalizedString(raw.name);
+  if (!name) {
     return null;
   }
 
@@ -243,21 +274,31 @@ function parseWowCharacter(
     typeof raw.realm?.slug === 'string' && raw.realm.slug.trim() !== ''
       ? raw.realm.slug.trim()
       : undefined;
-  const surname =
-    typeof raw.surname === 'string' && raw.surname.trim() !== ''
-      ? raw.surname.trim()
-      : undefined;
+  const surname = extractLocalizedString(raw.surname);
 
   const realmPart = realmSlug ? realmSlug.toLowerCase() : 'realmless';
   const charId =
     raw.id !== undefined
       ? String(raw.id)
-      : `${realmPart}:${raw.name.trim().toLowerCase()}${surname ? `:${surname.toLowerCase()}` : ''}`;
+      : `${realmPart}:${name.toLowerCase()}${surname ? `:${surname.toLowerCase()}` : ''}`;
 
   let faction: FactionPartition | undefined;
-  const rawFaction = raw.faction?.name ?? raw.faction?.type;
-  if (typeof rawFaction === 'string' && rawFaction.trim() !== '') {
-    faction = normalizeFaction(rawFaction);
+  const localizedFaction = extractLocalizedString(raw.faction?.name);
+  const typeFaction =
+    typeof raw.faction?.type === 'string' && raw.faction.type.trim() !== ''
+      ? raw.faction.type.trim()
+      : undefined;
+  if (localizedFaction) {
+    const normalized = normalizeFaction(localizedFaction);
+    if ((CANONICAL_FACTIONS as readonly string[]).includes(normalized)) {
+      faction = normalized;
+    } else if (typeFaction) {
+      faction = normalizeFaction(typeFaction);
+    } else {
+      faction = normalized;
+    }
+  } else if (typeFaction) {
+    faction = normalizeFaction(typeFaction);
   }
 
   const character: LinkedCharacter = {
@@ -266,7 +307,7 @@ function parseWowCharacter(
     region: ctx.region,
     flavor: ctx.flavor,
     namespace: ctx.namespace,
-    name: raw.name,
+    name,
   };
 
   if (surname) {
@@ -281,11 +322,13 @@ function parseWowCharacter(
   if (typeof raw.level === 'number' && Number.isFinite(raw.level)) {
     character.level = raw.level;
   }
-  if (
-    typeof raw.playable_class?.name === 'string' &&
-    raw.playable_class.name.trim() !== ''
-  ) {
-    character.className = raw.playable_class.name.trim();
+  const className = extractLocalizedString(raw.playable_class?.name);
+  if (className) {
+    character.className = className;
+  }
+  const raceName = extractLocalizedString(raw.playable_race?.name);
+  if (raceName) {
+    character.race = raceName;
   }
 
   return character;
@@ -305,7 +348,7 @@ export async function fetchAllNamespaceCharacters(
 
   const results = await Promise.allSettled(
     targets.map(async ({ flavor, namespace }) => {
-      const url = `${apiBase}/profile/user/wow?namespace=${encodeURIComponent(namespace)}`;
+      const url = `${apiBase}/profile/user/wow?namespace=${encodeURIComponent(namespace)}&locale=en_US`;
       const res = await fetchFn(url, {
         method: 'GET',
         headers: {

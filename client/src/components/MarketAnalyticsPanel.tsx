@@ -29,8 +29,8 @@ export interface MarketAnalyticsPanelProps {
 }
 
 type AnalyticsSection = 'overview' | 'movers' | 'stable' | 'volume' | 'money';
-type MobileSection = 'map' | 'deals' | 'gainers' | 'stable' | 'volume';
-type Leaderboard = Exclude<MobileSection, 'map'>;
+type MobileSection = 'map' | 'deals' | 'gainers' | 'stable' | 'volume' | 'money';
+type Leaderboard = Exclude<MobileSection, 'map' | 'money'>;
 type MapMetric = 'gold' | 'units';
 
 interface TreemapRect {
@@ -283,7 +283,8 @@ export function MarketAnalyticsPanel({
       map: mapSource,
     };
     let items: MarketAnalyticsItem[];
-    if (variant === 'mobile') items = lists[mobileSection];
+    // Money Makers loads and hydrates its own items.
+    if (variant === 'mobile') items = mobileSection === 'money' ? [] : lists[mobileSection];
     else if (section === 'overview') {
       items = [...mapSource, ...lists.deals.slice(0, 7), ...lists.gainers.slice(0, 7),
         ...lists.stable.slice(0, 7), ...lists.volume.slice(0, 7)];
@@ -572,6 +573,7 @@ export function MarketAnalyticsPanel({
                 ['gainers', 'Price Surges'],
                 ['stable', 'Stable Staples'],
                 ['volume', 'Big Volume'],
+                ...(moneyMakers ? [['money', 'Money Makers'] as const] : []),
               ] as const
             ).map(([key, label]) => (
               <button
@@ -586,7 +588,9 @@ export function MarketAnalyticsPanel({
           </div>
         </div>
 
-        {loading && !analytics ? (
+        {mobileSection === 'money' && moneyMakers ? (
+          <div className="ms-an-m-money">{moneyMakers}</div>
+        ) : loading && !analytics ? (
           <div className="ms-m-pager">Loading {windowLabel} market analytics...</div>
         ) : error ? (
           <div className="ms-m-pager">{error}</div>

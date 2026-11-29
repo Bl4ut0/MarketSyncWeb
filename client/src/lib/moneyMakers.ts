@@ -1,12 +1,13 @@
 import type { FlavorId } from '@marketsync/shared';
 import {
+  chanceOfAtLeast,
   CRAFT_SALE_FEE,
   createCraftEvaluator,
   type CraftEstimate,
   type CraftQuotes,
   type RecipeCatalog,
 } from './craftProfit.js';
-import { DISENCHANTABLE_CLASSES, disenchantDrops } from './disenchant.js';
+import { DISENCHANTABLE_CLASSES, disenchantDrops, disenchantOutcomes } from './disenchant.js';
 import type { MarketAnalyticsItem, MarketAnalyticsPayload } from './marketAnalytics.js';
 
 /**
@@ -25,6 +26,24 @@ export interface OpportunityDrop {
   expected: number;
   /** Lowest current listing of the material, or null when it is not listed. */
   price: number | null;
+}
+
+/** One possible result of an action that has a random outcome (a disenchant). */
+export interface OpportunityOutcome {
+  itemId: number;
+  quantity: number;
+  /** 0..1 */
+  probability: number;
+  /** Profit if this result happens, after the Auction House cut. Unlisted material counts as zero. */
+  profit: number;
+}
+
+/** Spread of a random outcome: worst case, best case and the chance of any profit. */
+export interface ProfitRange {
+  min: number;
+  max: number;
+  /** 0..1 */
+  chanceOfProfit: number;
 }
 
 export interface Opportunity {
@@ -50,7 +69,24 @@ export interface Opportunity {
   profession?: number;
   estimate?: CraftEstimate;
   drops?: OpportunityDrop[];
+  /** Each possible result, for actions with a random outcome; `profit` is then the expected value. */
+  outcomes?: OpportunityOutcome[];
+  range?: ProfitRange;
   analytics?: MarketAnalyticsItem;
+}
+
+/** Worst case, best case and chance of profit across outcomes that sum to probability 1. */
+export function profitRange(outcomes: OpportunityOutcome[]): ProfitRange | undefined {
+  if (outcomes.length === 0) return undefined;
+  let min = Infinity;
+  let max = -Infinity;
+  let chanceOfProfit = 0;
+  for (const o of outcomes) {
+    min = Math.min(min, o.profit);
+    max = Math.max(max, o.profit);
+    if (o.profit > 0) chanceOfProfit += o.probability;
+  }
+  return { min, max, chanceOfProfit: Math.min(1, chanceOfProfit) };
 }
 
 export function netAfterAhCut(gross: number): number {
@@ -108,9 +144,27 @@ export function craftForAuction(
       supply: quote?.quantity,
       profession: recipe.profession,
       estimate,
+      ...(estimate.range && estimate.range.profitMin !== null && estimate.range.profitMax !== null
+        && estimate.range.chanceOfProfit !== null
+        ? { range: { min: estimate.range.profitMin, max: estimate.range.profitMax,
+          chanceOfProfit: estimate.range.chanceOfProfit } }
+        : {}),
     });
   }
   return out.sort(byProfit);
+}
+
+/** Profit range of selling a random-yield craft to a vendor (no Auction House cut). */
+function vendorRange(estimate: CraftEstimate): ProfitRange | undefined {
+  const { recipe, batches, cost, unitVendorPrice } = estimate;
+  if (recipe.yieldMin === undefined || recipe.yieldMax === undefined || recipe.yieldMax <= recipe.yieldMin
+    || cost === null || !unitVendorPrice) return undefined;
+  return {
+    min: unitVendorPrice * recipe.yieldMin * batches - cost,
+    max: unitVendorPrice * recipe.yieldMax * batches - cost,
+    chanceOfProfit: chanceOfAtLeast(recipe.yieldMin, recipe.yieldMax, batches,
+      Math.floor(cost / unitVendorPrice) + 1),
+  };
 }
 
 /** Crafts whose vendor sell price beats their reagent cost (the addon's "Vendor Shuffle"). */
@@ -139,6 +193,7 @@ export function vendorCrafts(
       roi: roiOf(profit, cost),
       profession: recipe.profession,
       estimate,
+      ...(vendorRange(estimate) ? { range: vendorRange(estimate) } : {}),
     });
   }
   return out.sort(byProfit);
@@ -201,6 +256,14 @@ export function disenchantFlips(flavor: FlavorId, quotes: CraftQuotes): Opportun
     const profit = revenue - quote.price;
     if (profit <= 0) continue;
     const itemId = Number(id);
+    // Exactly one of these happens per disenchant: the expected profit above can
+    // hide a likely loss, so each result is priced too.
+    const outcomes: OpportunityOutcome[] = disenchantOutcomes(
+      flavor, quote.itemClass, quote.quality, quote.itemLevel,
+    ).map((o) => ({
+      ...o,
+      profit: netAfterAhCut(o.quantity * (quotes[o.itemId]?.price ?? 0)) - quote.price,
+    }));
     out.push({
       kind: 'disenchant',
       key: `disenchant:${itemId}`,
@@ -214,6 +277,8 @@ export function disenchantFlips(flavor: FlavorId, quotes: CraftQuotes): Opportun
       roi: roiOf(profit, quote.price),
       supply: quote.quantity,
       drops: detailed,
+      outcomes,
+      range: profitRange(outcomes),
     });
   }
   return out.sort(byProfit);

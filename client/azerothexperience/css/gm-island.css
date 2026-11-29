@@ -1,0 +1,59 @@
+.admin-window-body.gm-admin-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  margin-top: 7px;
+}
+body[data-scene="gm-island"] .npc-nameplate {
+  top: 74%;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body[data-scene="the-chair"] .npc-nameplate { display: none; }
+
+.chair-notice {
+  position: fixed;
+  inset: clamp(15px, 5vh, 55px) 12px auto;
+  z-index: 16;
+  width: fit-content;
+  max-width: min(420px, calc(100vw - 24px));
+  margin: 0 auto;
+  padding: 14px 20px;
+  text-align: center;
+  background: #100e0cee;
+  border: 1px solid #766647;
+  border-radius: 5px;
+}
+
+.chair-notice h1 {
+  margin: 0;
+  color: var(--wow-gold);
+  font: 700 16px var(--font-title);
+  text-shadow: 1px 2px #000;
+}
+
+.chair-notice p { margin: 7px 0 10px; font-size: 12px; line-height: 1.45; }
+.chair-notice .gm-menu-btn { width: auto; min-width: 96px; height: 26px; font-size: 12px; }
+body[data-punished] :is(#hudUnitFrame, #hudMinimap) { visibility: hidden; }
+body[data-punished] #xpSyncLabel { visibility: hidden; }
+body[data-punished] :is(.spell-slot[data-spell], .micro-btn, .bag-slot-btn) > :is(img, svg) {
+  filter: grayscale(1) brightness(.55);
+}
+
+body[data-punished] :is(.spell-slot[data-spell], .micro-btn, .bag-slot-btn)::after {
+  content: "";
+  position: absolute;
+  width: 64%;
+  max-width: 26px;
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(45deg, transparent 42%, #ff4040 43% 57%, transparent 58%);
+  border: 2px solid #ff4040;
+  border-radius: 50%;
+  box-shadow: 0 0 2px #230000;
+  z-index: 6;
+  pointer-events: none;
+}

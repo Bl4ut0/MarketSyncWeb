@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MarketSync — The Azeroth Experience</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Modular per-widget CSS: edit any HUD element cleanly without affecting others -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/unit-frame.css" />
+  <link rel="stylesheet" href="css/minimap.css" />
+  <link rel="stylesheet" href="css/action-bar.css" />
+  <link rel="stylesheet" href="css/auction-house.css" />
+  <link rel="stylesheet" href="css/professions.css" />
+  <link rel="stylesheet" href="css/deals.css" />
+  <link rel="stylesheet" href="css/backpack.css" />
+  <link rel="stylesheet" href="css/chat.css" />
+  <link rel="stylesheet" href="css/glue-screens.css" />
+  <link rel="stylesheet" href="css/game-menu.css" />
+  <link rel="stylesheet" href="css/world-map.css" />
+  <link rel="stylesheet" href="css/gm-island.css" />
+  <link rel="stylesheet" href="css/native-windows.css" />
+  <link rel="stylesheet" href="css/project-help.css" />
+  <link rel="stylesheet" href="css/character-window.css" />
+</head>
+<body data-faction="alliance" data-flavor="forever" data-scene="stormwind">
+  <!-- Full-Screen First-Person World Scene (decoupled from AH Market tabs) -->
+  <div class="world-scene" id="worldScene">
+    <img class="scene-backdrop-img" id="sceneBackdrop" src="/azerothexperience/assets/scene-stormwind.jpg" alt="" draggable="false" />
+    <video class="scene-backdrop-video" id="sceneVideoBackdrop" autoplay loop muted playsinline hidden></video>
+  </div>
+  <div class="world-vignette" id="worldVignette"></div>
+  <section class="chair-notice" id="chairNotice" aria-labelledby="chairTitle" hidden>
+    <h1 id="chairTitle">The Chair</h1>
+    <p id="chairStatus" role="status">You can read chat and announcements. Posting, travel, and tools are disabled.</p>
+    <button type="button" class="gm-menu-btn" id="chairLogoutBtn">Log Out</button>
+  </section>
+
+  <!-- Diegetic Floating Auctioneer Nameplate (clickable when windows are closed) -->
+  <button type="button" class="npc-nameplate" id="npcNameplate" title="Click to speak with the Auctioneer">
+    <span class="npc-name" id="npcNameText">Auctioneer Jaxon</span>
+    <span class="npc-guild" id="npcGuildText">&lt;Stormwind Auction House&gt;</span>
+    <span class="npc-hint" id="npcHintText">Tap or press [1] to open Auction House</span>
+  </button>
+
+  <!-- ====================================================================
+       TOP-LEFT MODULE: CLASSIC PLAYER / REALM UNIT FRAME (css/unit-frame.css)
+       ==================================================================== -->
+  <aside class="hud-unit-frame" id="hudUnitFrame" aria-label="Realm and Faction Controls">
+    <div class="unit-portrait-wrap">
+      <img
+        id="hudPortraitImg"
+        src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-HUMAN.PNG"
+        alt="Auctioneer"
+        draggable="false"
+      />
+    </div>
+
+    <svg class="unit-frame-art" viewBox="26 8 193 77" preserveAspectRatio="none" aria-hidden="true">
+      <image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/TARGETINGFRAME/UI-TargetingFrame.PNG" width="256" height="128" />
+    </svg>
+
+    <div class="unit-level-badge" id="unitLevelBadge">?</div>
+
+    <div class="unit-name-bar">
+      <span id="unitAuctioneerName" class="unit-name-text" title="Active Character">Guest Traveler</span>
+    </div>
+
+    <div class="unit-bar health-bar">
+      <div class="unit-bar-fill health" style="width:100%;"></div>
+      <span class="unit-bar-text" id="hudSyncText">Synced 2m · 100%</span>
+    </div>
+
+    <div class="unit-bar mana-bar">
+      <div class="unit-bar-fill mana" style="width:94%;"></div>
+      <span class="unit-bar-text" id="hudCountText">38 AH · 11 Crafts</span>
+    </div>
+
+    <div class="hud-faction-buffs" role="group" aria-label="Switch Auction House Faction">
+      <button type="button" class="buff-icon active" data-faction="alliance" title="Stormwind Auction House (Alliance)">
+        <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/WorldStateFrame/AllianceIcon.PNG" alt="Alliance" />
+        <span class="buff-tag">SW</span>
+      </button>
+      <button type="button" class="buff-icon" data-faction="horde" title="Orgrimmar Auction House (Horde)">
+        <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/WorldStateFrame/HordeIcon.PNG" alt="Horde" />
+        <span class="buff-tag">ORG</span>
+      </button>
+      <button type="button" class="buff-icon" data-faction="neutral" title="Booty Bay Auction House (Neutral)">
+        <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Coin_02.PNG" alt="Neutral" />
+        <span class="buff-tag">BB</span>
+      </button>
+    </div>
+
+    <div class="hud-account-bar" id="hudAccountBar">
+      <span class="hud-acct-badge" id="hudAccountBadge">Guest</span>
+      <button type="button" class="hud-acct-btn primary" id="hudLoginBtn" title="Log in with Battle.net to unlock Characters, Extra Bags &amp; Alerts">Log In</button>
+      <button type="button" class="hud-acct-btn" id="hudCharsBtn" hidden title="Switch Character">Characters</button>
+      <button type="button" class="hud-acct-btn subtle" id="hudLogoutBtn" hidden title="Log Out">Log Out</button>
+    </div>
+  </aside>
+
+  <!-- ====================================================================
+       TOP-RIGHT MODULE: GAME FLAVOR MEDALLION MINIMAP (css/minimap.css)
+       ==================================================================== -->
+  <aside class="hud-minimap" id="hudMinimap" aria-label="Game Flavor Switcher">
+    <button
+      type="button"
+      class="minimap-flavor-btn"
+      id="minimapFlavorBtn"
+      aria-haspopup="menu"
+      aria-expanded="false"
+      title="Click to switch World of Warcraft Game Flavor"
+    >
+      <div class="flavor-bg-glow" id="flavorBgGlow"></div>
+      <img
+        id="flavorEmblemImg"
+        class="flavor-emblem-img logo-crest"
+        src="/assets/blizzard-trademarks/forever-logo.png"
+        alt="WoW: Forever"
+        draggable="false"
+      />
+    </button>
+
+    <svg class="minimap-border-art" viewBox="82 0 174 183" preserveAspectRatio="none" aria-hidden="true">
+      <image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MINIMAP/UI-MINIMAP-BORDER.PNG" width="256" height="256" />
+    </svg>
+
+    <!-- Top Minimap Header Bar = Realm / Playstyle Selector (text pill + right arrow socket) -->
+    <button
+      type="button"
+      class="minimap-realm-btn"
+      id="minimapRealmBtn"
+      aria-haspopup="menu"
+      aria-expanded="false"
+      title="Click to switch Realm or Playstyle"
+    >
+      <span class="minimap-realm-label" id="minimapRealmLabel">PvP</span>
+      <span class="minimap-realm-arrow" aria-hidden="true"></span>
+    </button>
+
+    <!-- Native Minimap Addon Rim Slots -->
+    <button type="button" class="minimap-alerts-btn" id="minimapAlertsBtn" aria-label="Alerts and Notifications">
+      <img class="ms-btn-ico" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Bell_01.PNG" alt="" />
+      <img class="ms-btn-ring" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MINIMAP/MiniMap-TrackingBorder.PNG" alt="" />
+      <span class="minimap-alerts-badge" id="minimapAlertsBadge" hidden>0</span>
+    </button>
+
+    <button type="button" class="minimap-ms-btn" id="minimapMsBtn" title="MarketSync Window — Advanced Market Analytics &amp; Money Makers [4]">
+      <img class="ms-btn-ico" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Coin_02.PNG" alt="" />
+      <img class="ms-btn-ring" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MINIMAP/MiniMap-TrackingBorder.PNG" alt="" />
+    </button>
+
+    <button type="button" class="minimap-zoom in" id="zoomInBtn" title="Scale Windows Larger"></button>
+    <button type="button" class="minimap-zoom out" id="zoomOutBtn" title="Scale Windows Smaller"></button>
+    <div class="minimap-clock" id="minimapClock">02:35</div>
+
+    <!-- Popout Realm / Playstyle Selector Menu -->
+    <nav class="flavor-nav-menu realm-nav-menu" id="realmNavMenu" role="menu" aria-label="Choose Realm or Playstyle" hidden>
+      <div class="flavor-nav-header">
+        <span id="realmNavTitle">Select Realm</span>
+        <span class="flavor-nav-sub" id="realmNavSub">WoW Classic Anniversary</span>
+      </div>
+      <div class="flavor-nav-list" id="realmNavList"></div>
+      <div class="flavor-nav-divider"></div>
+      <button type="button" class="realm-switch-flavor-btn" id="realmSwitchFlavorBtn">
+        <span>Switch Game Flavor</span>
+        <span>▸</span>
+      </button>
+    </nav>
+
+    <!-- Popout Game Flavor Navigation Menu -->
+    <nav class="flavor-nav-menu" id="flavorNavMenu" role="menu" aria-label="Choose Game Flavor" hidden>
+      <div class="flavor-nav-header">
+        <span>Select Game Flavor</span>
+        <span class="flavor-nav-sub">Updates realms &amp; economy</span>
+      </div>
+      <div class="flavor-nav-list" id="flavorNavList"></div>
+      <div class="flavor-nav-divider"></div>
+      <div class="flavor-nav-factions">
+        <button type="button" class="fn-fac-btn" data-faction="alliance">Stormwind</button>
+        <button type="button" class="fn-fac-btn" data-faction="horde">Orgrimmar</button>
+        <button type="button" class="fn-fac-btn" data-faction="neutral">Booty Bay</button>
+      </div>
+      <div class="flavor-nav-divider"></div>
+      <button type="button" class="realm-switch-flavor-btn" id="flavorOpenWorldMapBtn">
+        <span>Azeroth World Map [M]</span>
+        <span>▸</span>
+      </button>
+    </nav>
+  </aside>
+
+  <!-- ====================================================================
+       FLOATING TOUCH-DRAGGABLE CLASSIC WINDOWS WORKSPACE
+       ==================================================================== -->
+  <main class="hud-workspace" id="hudWorkspace">
+    <!-- WINDOW 1: AUCTION HOUSE (css/auction-house.css) -->
+    <div class="window-shell ah-shell" id="ahWindowShell" data-window="ah">
+      <section class="auction-frame" id="auctionFrame" data-tab="browse" aria-label="World of Warcraft Classic Auction House">
+        <div class="ah-portrait-mask">
+          <img id="auctioneerPortrait" class="ah-portrait-img" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-HUMAN.PNG" alt="Auctioneer Portrait" draggable="false" />
+        </div>
+
+        <div class="ah-bg-layer" aria-hidden="true">
+          <img id="bgTopLeft" class="ah-tile tile-tl" alt="" draggable="false" />
+          <img id="bgTop" class="ah-tile tile-t" alt="" draggable="false" />
+          <img id="bgTopRight" class="ah-tile tile-tr" alt="" draggable="false" />
+          <img id="bgBotLeft" class="ah-tile tile-bl" alt="" draggable="false" />
+          <img id="bgBot" class="ah-tile tile-b" alt="" draggable="false" />
+          <svg class="ah-tile tile-br" viewBox="102.4 0 153.6 256" preserveAspectRatio="none">
+            <image id="bgBotRightImg" width="256" height="256" />
+          </svg>
+        </div>
+
+        <div class="ah-drag-handle" id="ahDragHandle" title="Drag to move Auction House">
+          <h1 class="ah-window-title" id="ahWindowTitle">Alliance Auction House — Browse</h1>
+        </div>
+
+        <button type="button" class="ah-close-btn" id="ahTopCloseBtn" aria-label="Close Auction House" title="Close"></button>
+
+        <!-- TAB 1: BROWSE -->
+        <div class="ah-tab-view active" id="viewBrowse" data-view="browse">
+          <label class="ah-field-label" style="left:80px; top:38px;" for="browseNameInput">Name</label>
+          <div class="wow-input-wrap" style="left:79px; top:51px; width:144px;">
+            <input id="browseNameInput" type="text" class="wow-input" placeholder="Search items..." autocomplete="off" />
+          </div>
+
+          <label class="ah-field-label" style="left:230px; top:38px;" for="browseMinLvl">Level Range</label>
+          <div class="wow-input-wrap" style="left:229px; top:51px; width:30px;">
+            <input id="browseMinLvl" type="text" inputmode="numeric" maxlength="2" class="wow-input center" />
+          </div>
+          <span class="ah-level-dash" style="left:261px; top:53px;">-</span>
+          <div class="wow-input-wrap" style="left:269px; top:51px; width:30px;">
+            <input id="browseMaxLvl" type="text" inputmode="numeric" maxlength="2" class="wow-input center" />
+          </div>
+
+          <span class="ah-field-label" style="left:311px; top:38px;">Rarity</span>
+          <div class="wow-dropdown" id="rarityDropdown" style="left:309px; top:50px; width:128px;">
+            <button type="button" class="wow-dropdown-trigger" id="rarityDropdownBtn">
+              <span class="wow-dropdown-text" id="rarityDropdownLabel">All</span>
+              <span class="wow-dropdown-arrow"></span>
+            </button>
+            <div class="wow-dropdown-menu" id="rarityDropdownMenu" role="listbox">
+              <button type="button" class="wow-dropdown-opt selected" data-rarity="-1" style="color:#ffffff;">All</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="0" style="color:#9d9d9d;">Poor</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="1" style="color:#ffffff;">Common</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="2" style="color:#1eff00;">Uncommon</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="3" style="color:#0070dd;">Rare</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="4" style="color:#a335ee;">Epic</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="5" style="color:#ff8000;">Legendary</button>
+            </div>
+          </div>
+
+          <label class="wow-check" style="left:447px; top:48px;">
+            <input type="checkbox" id="exactMatchCheck" />
+            <span class="wow-check-box"></span>
+            <span class="wow-check-label">Exact Match</span>
+          </label>
+
+          <button type="button" class="wow-btn" id="browseSearchBtn" style="left:703px; top:38px; width:80px; height:22px;"><span class="wow-btn-text">Search</span></button>
+          <button type="button" class="wow-btn" id="browseResetBtn" style="left:46px; top:76px; width:80px; height:22px;"><span class="wow-btn-text">Reset</span></button>
+
+          <div class="ah-page-controls">
+            <button type="button" class="ah-page-btn prev" id="prevPageBtn" title="Previous Page"></button>
+            <span class="ah-page-label prev-lbl" id="prevPageLbl">Prev</span>
+            <span class="ah-page-counter" id="pageCounterText">1 / 1</span>
+            <span class="ah-page-label next-lbl" id="nextPageLbl">Next</span>
+            <button type="button" class="ah-page-btn next" id="nextPageBtn" title="Next Page"></button>
+          </div>
+
+          <div class="ah-category-sidebar">
+            <div class="ah-category-list" id="categoryList" role="tree" aria-label="Auction Categories"></div>
+            <div class="wow-scrollbar" id="categoryScrollbar" aria-hidden="true">
+              <button type="button" class="wow-sb-up" id="catSbUp"></button>
+              <div class="wow-sb-track" id="catSbTrack"><div class="wow-sb-thumb" id="catSbThumb"></div></div>
+              <button type="button" class="wow-sb-down" id="catSbDown"></button>
+            </div>
+          </div>
+
+          <div class="ah-sort-headers" role="row">
+            <button type="button" class="ah-sort-btn" data-sort="quality" style="left:186px; width:214px;"><span class="ah-sort-label">Rarity</span><span class="ah-sort-arrow"></span></button>
+            <button type="button" class="ah-sort-btn" data-sort="level" style="left:398px; width:57px;"><span class="ah-sort-label">Lvl</span><span class="ah-sort-arrow"></span></button>
+            <button type="button" class="ah-sort-btn" data-sort="totalQty" style="left:453px; width:91px;"><span class="ah-sort-label">Available</span><span class="ah-sort-arrow"></span></button>
+            <button type="button" class="ah-sort-btn" data-sort="category" style="left:542px; width:76px;"><span class="ah-sort-label">Category</span><span class="ah-sort-arrow"></span></button>
+            <button type="button" class="ah-sort-btn active asc" data-sort="minPrice" style="left:616px; width:207px;"><span class="ah-sort-label">Min / Max Price</span><span class="ah-sort-arrow"></span></button>
+          </div>
+
+          <div class="ah-results-viewport" id="browseResultsViewport">
+            <div class="ah-results-rows" id="browseResultsRows"></div>
+            <div class="ah-empty-state" id="browseEmptyState" hidden>
+              <div class="ah-empty-title">No items found.</div>
+              <div class="ah-empty-sub">Try broadening your search filters or tap Reset.</div>
+            </div>
+          </div>
+
+          <div class="wow-scrollbar results-sb" id="resultsScrollbar">
+            <button type="button" class="wow-sb-up" id="resSbUp" title="Scroll Up"></button>
+            <div class="wow-sb-track" id="resSbTrack"><div class="wow-sb-thumb" id="resSbThumb"></div></div>
+            <button type="button" class="wow-sb-down" id="resSbDown" title="Scroll Down"></button>
+          </div>
+
+          <div class="ah-results-count-footer" id="browseResultCount">Items 1 - 8 ( 38 total )</div>
+
+          <div class="ah-bid-controls">
+            <span class="ah-bid-caption">Bid</span>
+            <div class="wow-money-input">
+              <div class="wow-input-wrap mini"><input id="bidGoldInput" type="text" inputmode="numeric" maxlength="5" class="wow-input right" value="0" /></div>
+              <img class="coin-ico" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MONEYFRAME/UI-GoldIcon.PNG" alt="g" />
+              <div class="wow-input-wrap mini sm"><input id="bidSilverInput" type="text" inputmode="numeric" maxlength="2" class="wow-input right" value="00" /></div>
+              <img class="coin-ico" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MONEYFRAME/UI-SilverIcon.PNG" alt="s" />
+              <div class="wow-input-wrap mini sm"><input id="bidCopperInput" type="text" inputmode="numeric" maxlength="2" class="wow-input right" value="00" /></div>
+              <img class="coin-ico" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MONEYFRAME/UI-CopperIcon.PNG" alt="c" />
+            </div>
+            <button type="button" class="wow-btn" id="browseBidBtn" disabled style="width:74px; height:22px;"><span class="wow-btn-text">Bid</span></button>
+            <button type="button" class="wow-btn" id="browseBuyoutBtn" disabled style="width:78px; height:22px;"><span class="wow-btn-text">Buyout</span></button>
+            <button type="button" class="wow-btn" id="browseInspectBtn" disabled style="width:74px; height:22px;"><span class="wow-btn-text">History</span></button>
+            <button type="button" class="wow-btn" id="browseCloseBtn" style="width:74px; height:22px;"><span class="wow-btn-text">Close</span></button>
+          </div>
+        </div>
+
+        <!-- TAB 2: BIDS -->
+        <div class="ah-tab-view" id="viewBids" data-view="bids">
+          <div class="ah-bidtab-header"><span class="ah-bidtab-note">Active bids &amp; won auctions from this session</span></div>
+          <div class="ah-sort-headers bids-headers">
+            <div class="ah-sort-btn static" style="left:66px; width:234px;"><span class="ah-sort-label">Item</span></div>
+            <div class="ah-sort-btn static" style="left:298px; width:56px;"><span class="ah-sort-label">Lvl</span></div>
+            <div class="ah-sort-btn static" style="left:352px; width:92px;"><span class="ah-sort-label">Time Left</span></div>
+            <div class="ah-sort-btn static" style="left:442px; width:112px;"><span class="ah-sort-label">Status</span></div>
+            <div class="ah-sort-btn static" style="left:552px; width:246px;"><span class="ah-sort-label">Your Bid / Buyout</span></div>
+          </div>
+          <div class="ah-bids-list" id="bidsList"></div>
+          <div class="ah-empty-state bids-empty" id="bidsEmptyState">
+            <div class="ah-empty-title">No active bids yet.</div>
+            <div class="ah-empty-sub">Select any listing on Browse and tap Bid or Buyout to track it here.</div>
+          </div>
+          <div class="ah-bid-controls bids-footer">
+            <button type="button" class="wow-btn" id="bidsReturnBrowseBtn" style="width:118px; height:22px;"><span class="wow-btn-text">Back to Browse</span></button>
+            <button type="button" class="wow-btn" id="bidsCloseBtn" style="width:80px; height:22px;"><span class="wow-btn-text">Close</span></button>
+          </div>
+        </div>
+
+        <!-- TAB 3: MARKETSYNC ANALYTICS (Matches in-game MarketSync UI_Analytics.lua) -->
+        <div class="ah-tab-view" id="viewAuctions" data-view="auctions">
+          <div class="an-canvas" id="anPanelCanvas">
+            <!-- Left Inset: Recent Scans / Favorites + Search/Drop + Scrollable Item List -->
+            <div class="an-left-inset" id="anLeftInset">
+              <div class="an-mode-row">
+                <button type="button" class="an-mini-btn active" id="anModeRecentBtn">Recent Scans</button>
+                <button type="button" class="an-mini-btn" id="anModeFavBtn">Favorites <span id="anFavCount"></span></button>
+              </div>
+              <div class="an-search-wrap">
+                <input
+                  id="anSearchInput"
+                  type="text"
+                  class="an-search-input"
+                  placeholder="Search item / ID or drop from bag..."
+                  autocomplete="off"
+                />
+              </div>
+              <div class="an-item-list" id="anItemList"></div>
+            </div>
+
+            <!-- Right Inset: Detail Banner, Historical Price Trend Graph + Filters, Metrics & Insights -->
+            <div class="an-right-inset" id="anRightInset">
+              <div class="an-empty-state" id="anEmptyState" hidden>
+                <div class="an-empty-icon-wrap">
+                  <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Book_09.PNG" alt="" />
+                  <img class="an-empty-frame" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-Quickslot2.PNG" alt="" />
+                </div>
+                <div class="an-empty-title">Price Analytics &amp; Historiography</div>
+                <div class="an-empty-sub">No Item Selected</div>
+                <div class="an-empty-desc">Select an item from the list on the left, click any Auction House listing, or drop an item from your bags here to inspect historical price trendlines, data confidence, and intraday purchase timing.</div>
+              </div>
+
+              <div class="an-detail-wrap" id="anDetailWrap">
+                <!-- 1. Top Detail Banner -->
+                <div class="an-banner">
+                  <div class="an-banner-ico-wrap">
+                    <img id="analyticsItemIcon" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Herb_BlackLotus.PNG" alt="" />
+                    <img class="an-banner-ico-frame" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-Quickslot2.PNG" alt="" />
+                  </div>
+                  <div class="an-banner-meta">
+                    <div class="an-banner-name" id="analyticsItemName">Select an Item</div>
+                    <div class="an-banner-sub" id="analyticsItemSub">Price Analytics &amp; Historiography</div>
+                  </div>
+                  <div class="an-banner-actions">
+                    <div class="an-banner-btns">
+                      <button type="button" class="an-action-btn" id="anFavToggleBtn" title="Add or remove this item from your Favorites list">+ Favorite</button>
+                      <button type="button" class="an-action-btn alert-btn" id="anAlertQuickBtn" title="Create a stock-style price alert for this item">+ Alert</button>
+                      <button type="button" class="an-action-btn" id="anSearchAhBtn" title="Switch to Browse and search this item on the Auction House">Search in AH</button>
+                    </div>
+                    <div class="an-horizon-row" role="group" aria-label="History Snapshot Window">
+                      <button type="button" class="an-seg-btn" data-an-hours="24">24h</button>
+                      <button type="button" class="an-seg-btn active" data-an-hours="168">7d</button>
+                      <button type="button" class="an-seg-btn" data-an-hours="720">30d</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2. Historical Price Trend Graph Card -->
+                <div class="an-graph-card">
+                  <div class="an-graph-top">
+                    <div class="an-graph-head-left">
+                      <div class="an-section-title">Historical Price Trend</div>
+                      <div class="an-graph-legend">
+                        <span class="an-leg-daily">— Daily Price</span>
+                        <span class="an-leg-snap"><i class="an-sq"></i>Granular Snapshot</span>
+                        <span class="an-hover-readout" id="anChartHoverReadout"></span>
+                      </div>
+                    </div>
+
+                    <!-- Active Filter Mode Controls (right-aligned in header, matching UI_Analytics.lua) -->
+                    <div class="an-filter-groups">
+                      <div class="an-filter-group" id="anFilterGroupEvents">
+                        <button type="button" class="an-flt-btn" data-an-limit="12">12</button>
+                        <button type="button" class="an-flt-btn" data-an-limit="24">24</button>
+                        <button type="button" class="an-flt-btn active" data-an-limit="48">48</button>
+                        <button type="button" class="an-flt-btn" data-an-limit="96">96</button>
+                        <button type="button" class="an-flt-btn" data-an-limit="0">All</button>
+                      </div>
+                      <div class="an-filter-group" id="anFilterGroupDate" hidden>
+                        <button type="button" class="an-flt-btn" id="anDate7dBtn">7d</button>
+                        <button type="button" class="an-flt-btn" id="anDate30dBtn">30d</button>
+                        <input id="anDateFromInput" type="text" class="an-flt-input" placeholder="YYYY-MM-DD" title="From UTC date (YYYY-MM-DD)" />
+                        <span class="an-flt-sep">-</span>
+                        <input id="anDateToInput" type="text" class="an-flt-input" placeholder="YYYY-MM-DD" title="To UTC date (YYYY-MM-DD)" />
+                        <button type="button" class="an-flt-btn" id="anDateAllBtn">All</button>
+                      </div>
+                      <div class="an-filter-group" id="anFilterGroupWeek" hidden>
+                        <button type="button" class="an-flt-btn" id="anWeekPrevBtn" title="Previous week with data">&lt;</button>
+                        <span class="an-flt-label" id="anWeekLabel">Week of —</span>
+                        <button type="button" class="an-flt-btn" id="anWeekNextBtn" title="Next week with data">&gt;</button>
+                      </div>
+                      <div class="an-filter-group" id="anFilterGroupTime" hidden>
+                        <button type="button" class="an-flt-btn" id="anTimePrevBtn" title="Previous hour/bucket">&lt;</button>
+                        <input id="anTimeInput" type="text" class="an-flt-input sm" value="12:00" title="UTC Time (HH:MM)" />
+                        <button type="button" class="an-flt-btn" id="anTimeNextBtn" title="Next hour/bucket">&gt;</button>
+                        <span class="an-flt-note">UTC</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="an-filter-modes" role="group" aria-label="Chart Observation Filter Mode">
+                    <button type="button" class="an-mode-pill active" data-an-fmode="events" title="Show the newest observations">Events</button>
+                    <button type="button" class="an-mode-pill" data-an-fmode="date" title="Show observations between two UTC dates">Date</button>
+                    <button type="button" class="an-mode-pill" data-an-fmode="week" title="Show one Monday-to-Sunday week at a time">Week</button>
+                    <button type="button" class="an-mode-pill" data-an-fmode="time" title="Show one UTC time of day across days">Time</button>
+                    <span class="an-chart-sub-inline" id="chartSubtitle"></span>
+                  </div>
+
+                  <div class="an-chart-box" id="anChartBox">
+                    <svg id="priceHistorySvg" viewBox="0 0 546 114" preserveAspectRatio="none"></svg>
+                  </div>
+                </div>
+
+                <!-- 3. Bottom 2-Column Metrics & Insights Card (exact UI_Analytics.lua rows) -->
+                <div class="an-metrics-card">
+                  <div class="an-metrics-cols">
+                    <div class="an-metrics-col">
+                      <div class="an-section-title sm">Market Value &amp; Freshness</div>
+                      <div class="an-metric-row"><span>Market Value</span><strong id="anMetricValue">—</strong></div>
+                      <div class="an-metric-row"><span>Data Confidence</span><strong id="anMetricConfidence">—</strong></div>
+                      <div class="an-metric-row"><span>Last Scanned</span><strong id="anMetricAge">—</strong></div>
+                      <div class="an-metric-row"><span>Sources</span><strong id="anMetricSource">—</strong></div>
+                    </div>
+                    <div class="an-metrics-divider" aria-hidden="true"></div>
+                    <div class="an-metrics-col">
+                      <div class="an-section-title sm">Intraday Analytics (30-min Buckets)</div>
+                      <div class="an-metric-row"><span>Best Buy Time</span><strong id="anMetricBestTime">—</strong></div>
+                      <div class="an-metric-row"><span>Price Volatility</span><strong id="anMetricVolatility">—</strong></div>
+                      <div class="an-metric-row"><span>Snapshots</span><strong id="anMetricSnapshots">—</strong></div>
+                      <div class="an-metric-row"><span>Visible Range</span><strong id="anMetricRange">—</strong></div>
+                    </div>
+                  </div>
+                  <div class="an-metrics-note">Intraday analytics compute cyclical price dips based on snapshot captures across sessions.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ah-bid-controls bids-footer">
+            <button type="button" class="wow-btn" id="openMarketSyncWinBtn" style="width:136px; height:22px;"><span class="wow-btn-text">MarketSync Intel ↗</span></button>
+            <button type="button" class="wow-btn" id="auctionsReturnBrowseBtn" style="width:110px; height:22px;"><span class="wow-btn-text">Back to Browse</span></button>
+            <button type="button" class="wow-btn" id="auctionsCloseBtn" style="width:74px; height:22px;"><span class="wow-btn-text">Close</span></button>
+          </div>
+        </div>
+
+        <div class="ah-player-money" id="playerMoneyDisplay" title="Simulated Character Gold Balance"></div>
+
+        <nav class="ah-bottom-tabs" role="tablist" aria-label="Auction House Tabs">
+          <button type="button" class="ah-bottom-tab active" role="tab" aria-selected="true" data-tab="browse"><span class="ah-tab-text">Browse</span></button>
+          <button type="button" class="ah-bottom-tab" role="tab" aria-selected="false" data-tab="bids"><span class="ah-tab-text">Bids <span id="bidsTabBadge"></span></span></button>
+          <button type="button" class="ah-bottom-tab" role="tab" aria-selected="false" data-tab="auctions" title="MarketSync Price Analytics &amp; Historiography [3]"><span class="ah-tab-text">Analytics</span></button>
+          <button type="button" class="ah-bottom-tab tab-shortcut" id="ahProfTabShortcut" title="Open Classic Professions &amp; Craft Profit Window [2]"><span class="ah-tab-text">Professions ↗</span></button>
+        </nav>
+      </section>
+    </div>
+
+    <!-- WINDOW 2: PROFESSIONS (css/professions.css) -->
+    <div class="window-shell prof-shell" id="profWindowShell" data-window="prof" hidden>
+      <section class="tradeskill-frame" id="tradeskillFrame" aria-label="Classic Professions and Craft Profit">
+        <div class="ts-emblem-mask">
+          <img id="profEmblemImg" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/Trade_Alchemy.PNG" alt="" />
+        </div>
+
+        <div class="ts-bg-layer" aria-hidden="true">
+          <img class="ts-tile ts-tl" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/TradeSkillFrame/UI-TradeSkill-TopLeft.PNG" alt="" />
+          <svg class="ts-tile ts-tr" viewBox="0 0 96 256" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/TradeSkillFrame/UI-TradeSkill-TopRight.PNG" width="128" height="256" /></svg>
+          <svg class="ts-tile ts-bl" viewBox="0 0 256 185" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/TradeSkillFrame/UI-TradeSkill-BotLeft.PNG" width="256" height="256" /></svg>
+          <svg class="ts-tile ts-br" viewBox="0 0 96 185" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/TradeSkillFrame/UI-TradeSkill-BotRight.PNG" width="128" height="256" /></svg>
+        </div>
+
+        <div class="ts-drag-handle" id="profDragHandle" title="Drag to move Professions">
+          <h2 class="ts-title" id="profWindowTitle">Alchemy — Craft Profit</h2>
+        </div>
+
+        <button type="button" class="ah-close-btn ts-close-btn" id="profCloseBtn" aria-label="Close Professions"></button>
+
+        <div class="ts-skill-bar">
+          <div class="ts-skill-fill" style="width:100%;"></div>
+          <span class="ts-skill-text" id="profSkillRank">300 / 300</span>
+        </div>
+
+        <div class="ts-prof-pills" id="profPills">
+          <button type="button" class="ts-mode-toggle" id="profSaleModeBtn" title="Toggle Auction (-5% AH cut) vs Vendor Shuffle (0% cut)">AH Sale (-5%)</button>
+        </div>
+
+        <div class="ts-recipe-list" id="profRecipeList"></div>
+
+        <div class="ts-detail-pane" id="profDetailPane">
+          <div class="ts-detail-head">
+            <div class="ts-detail-ico-wrap">
+              <img id="profDetIcon" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Potion_41.PNG" alt="" />
+              <img class="ts-det-frame" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-Quickslot2.PNG" alt="" />
+            </div>
+            <div class="ts-detail-title-col">
+              <div class="ts-detail-name" id="profDetName">Flask of Supreme Power</div>
+              <div class="ts-detail-metrics" id="profDetMetrics"></div>
+            </div>
+          </div>
+          <div class="ts-reagents-label">Reagents <span class="ts-reagents-hint">(tap any reagent to search AH)</span></div>
+          <div class="ts-reagents-grid" id="profReagentsGrid"></div>
+        </div>
+
+        <div class="ts-footer-actions">
+          <button type="button" class="wow-btn" id="profSearchOutputBtn" style="width:128px; height:22px;"><span class="wow-btn-text">Find Output on AH</span></button>
+          <button type="button" class="wow-btn" id="profCloseFooterBtn" style="width:76px; height:22px;"><span class="wow-btn-text">Exit</span></button>
+        </div>
+      </section>
+    </div>
+
+    <!-- WINDOW 3: MARKETSYNC ADVANCED ANALYTICS & MONEY MAKERS WINDOW (css/deals.css) -->
+    <div class="window-shell deals-shell" id="dealsWindowShell" data-window="deals" hidden>
+      <section class="deals-frame ms-intel-frame" aria-label="MarketSync Advanced Market Analytics">
+        <div class="deals-drag-handle ms-win-header" id="dealsDragHandle" title="Drag to move MarketSync Window">
+          <img class="ms-win-crest" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Coin_02.PNG" width="20" height="20" alt="" />
+          <div class="ms-win-title-col">
+            <h2>MarketSync — Advanced Market Analytics</h2>
+            <span class="ms-win-sub" id="msWinSubtitle">Forever · PvP · Alliance AH</span>
+          </div>
+        </div>
+
+        <div class="ms-win-horizon" id="msWinHorizon" role="group" aria-label="Analytics Historical Horizon">
+          <button type="button" class="ms-seg-btn" data-ms-hours="24">24h</button>
+          <button type="button" class="ms-seg-btn active" data-ms-hours="168">7d</button>
+          <button type="button" class="ms-seg-btn" data-ms-hours="720">30d</button>
+        </div>
+
+        <button type="button" class="ah-close-btn deals-close-btn" id="dealsCloseBtn" aria-label="Close MarketSync Window"></button>
+
+        <!-- MarketSync Window Tabs (matches website MarketAnalyticsPanel + Money Makers + Lists & Alerts) -->
+        <div class="ms-win-tabs" role="tablist" aria-label="MarketSync Analytics Sections">
+          <button type="button" class="ms-tab-btn active" role="tab" aria-selected="true" data-ms-tab="overview">Overview &amp; Block Map</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="movers">Deals &amp; Surges</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="stable">Stable &amp; Volume</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="money">Money Makers</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="lists">Shopping Lists</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="alerts">Alerts &amp; Notifications <span class="ms-tab-badge" id="msAlertsTabBadge" hidden>0</span></button>
+        </div>
+
+        <!-- Macro KPI Strip -->
+        <div class="ms-kpi-strip" id="msKpiStrip">
+          <div class="ms-kpi-card">
+            <span class="ms-kpi-lbl" id="msKpiCapLbl">Total Market Value</span>
+            <strong class="ms-kpi-val" id="msKpiCapVal">—</strong>
+            <span class="ms-kpi-sub" id="msKpiOutliers"></span>
+          </div>
+          <div class="ms-kpi-card">
+            <span class="ms-kpi-lbl">Active Commodity Supply</span>
+            <strong class="ms-kpi-val" id="msKpiSupplyVal">—</strong>
+            <span class="ms-kpi-sub" id="msKpiSupplySub">—</span>
+          </div>
+          <div class="ms-kpi-card">
+            <span class="ms-kpi-lbl" id="msKpiBreadthLbl">Market Breadth (7d)</span>
+            <strong class="ms-kpi-val" id="msKpiBreadthVal">—</strong>
+            <span class="ms-kpi-sub">Rising · Stable · Below-Median</span>
+          </div>
+          <div class="ms-kpi-card">
+            <span class="ms-kpi-lbl">Historical Window</span>
+            <strong class="ms-kpi-val" id="msKpiCapturesVal">—</strong>
+            <span class="ms-kpi-sub" id="msKpiCapturesSub">Rolling snapshot horizon</span>
+          </div>
+        </div>
+
+        <!-- 2-Column Workspace: Sector Gold Share Sidebar + Active Tab View -->
+        <div class="ms-win-workspace">
+          <aside class="ms-sector-sidebar" id="msSectorSidebar" aria-label="Market Sectors">
+            <div class="ms-sector-head"><span>Sectors</span><span>Share</span></div>
+            <div class="ms-sector-list" id="msSectorList"></div>
+          </aside>
+          <div class="ms-win-content" id="msWinContent"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- WINDOW 4: DRAGGABLE MULTI-BAG CONTAINER LAYER (all 5 bags openable simultaneously; css/backpack.css) -->
+    <div class="bag-windows-layer" id="bagWindowsLayer" aria-label="Character Bags"></div>
+    <section class="window-shell native-window" id="adminWindowShell" role="dialog" aria-labelledby="adminTitle" hidden>
+      <div class="native-window-frame">
+        <header class="native-window-header" id="adminDragHandle">
+          <span class="native-window-portrait admin-window-portrait"><img class="admin-window-crest" src="/azerothexperience/assets/classic/CHATFRAME/UI-CHATICON-BLIZZ.PNG" alt="" draggable="false" /></span>
+          <h2 id="adminTitle">Admin Panel</h2>
+        </header>
+        <button type="button" class="ah-close-btn native-window-close" id="adminCloseBtn" aria-label="Close admin window"></button>
+        <div class="gm-status" id="adminStatusBanner" role="status" hidden></div>
+        <div class="gm-admin-body admin-window-body" id="adminBody" role="tabpanel" tabindex="0"></div>
+      </div>
+      <nav class="native-window-tabs" id="adminTabs" role="tablist" aria-label="Administration">
+        <button type="button" class="ah-bottom-tab islandAdminTab" id="adminTab-presence" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="presence" tabindex="-1"><span class="ah-tab-text">Connected Users</span></button>
+        <button type="button" class="ah-bottom-tab islandAdminTab" id="adminTab-badge" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="badge" tabindex="-1"><span class="ah-tab-text">Chat Badge</span></button>
+        <button type="button" class="ah-bottom-tab" id="adminTab-reports" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="reports" tabindex="-1"><span class="ah-tab-text">Reports</span></button>
+        <button type="button" class="ah-bottom-tab" id="adminTab-moderations" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="moderations" tabindex="-1"><span class="ah-tab-text">Active Moderation</span></button>
+        <button type="button" class="ah-bottom-tab ownerAdminTab" id="adminTab-history" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="history" tabindex="-1"><span class="ah-tab-text">Moderation History</span></button>
+        <button type="button" class="ah-bottom-tab" id="adminTab-announcements" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="announcements" tabindex="-1"><span class="ah-tab-text">Announcements</span></button>
+        <button type="button" class="ah-bottom-tab ownerAdminTab" id="adminTab-admins" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="admins" tabindex="-1"><span class="ah-tab-text">Admins</span></button>
+      </nav>
+    </section>
+
+    <section class="window-shell native-window project-help-window" id="helpWindowShell" role="dialog" aria-labelledby="helpWindowTitle" hidden>
+      <div class="native-window-frame">
+        <header class="native-window-header" id="helpDragHandle">
+          <span class="native-window-portrait"><img src="/azerothexperience/assets/classic/ICONS/INV_Misc_Book_11.PNG" alt="" draggable="false" /></span>
+          <h2 id="helpWindowTitle">MarketSync Project &amp; Help</h2>
+        </header>
+        <button type="button" class="ah-close-btn native-window-close" id="helpCloseBtn" aria-label="Close Project and Help"></button>
+        <div class="project-help-content">
+          <section id="helpProjectPanel" role="tabpanel" aria-labelledby="helpProjectTab" tabindex="0">
+            <h3>The Azeroth Experience</h3>
+            <p>Browse Auction House snapshots, compare prices across markets, and track items with shopping lists and alerts. The in-game MarketSync addon can record personal scans and share prices with your guild.</p>
+            <div class="project-help-actions">
+              <a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">MarketSync on CurseForge</span></a>
+              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSync" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Addon on GitHub</span></a>
+              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSyncWeb" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Web on GitHub</span></a>
+            </div>
+            <div class="project-help-callout">
+              <strong>In-game price history</strong>
+              <p>MarketSyncData gives the addon historical prices for your WoW client. Forever packs are also available by ruleset and faction.</p>
+              <button type="button" class="wow-btn project-help-link" data-open-help-tab="packs"><span class="wow-btn-text">Browse Data Packs</span></button>
+            </div>
+            <div class="project-help-actions">
+              <button type="button" class="wow-btn project-help-link" data-open-help-tab="guide"><span class="wow-btn-text">How to Use MarketSync</span></button>
+              <a class="project-help-credit" href="https://github.com/Bl4ut0/wow-ui-textures/tree/classic" target="_blank" rel="noopener noreferrer">Classic UI textures</a>
+            </div>
+          </section>
+          <section id="helpPacksPanel" role="tabpanel" aria-labelledby="helpPacksTab" tabindex="0" hidden>
+            <div class="project-help-pack-core">
+              <div>
+                <h3>MarketSyncData</h3>
+                <p>Install the core package for your WoW client. Choose your game version under Files on CurseForge.</p>
+              </div>
+              <a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsyncdata" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Core Downloads</span></a>
+            </div>
+            <h4>Forever Data Packs</h4>
+            <p>Install the pack matching your character’s ruleset and faction alongside the core package.</p>
+            <ul class="project-help-pack-list" aria-label="Forever data pack downloads">
+                  <li><strong>Normal</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-normal-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Normal Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-normal-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Normal Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
+                  <li><strong>PvP</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever PvP Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever PvP Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
+                  <li><strong>Roleplay</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-roleplay-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Roleplay Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-roleplay-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Roleplay Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
+                  <li><strong>RP-PvP</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-rp-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever RP-PvP Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-rp-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever RP-PvP Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
+                  <li><strong>Hardcore</strong><span class="wow-btn project-help-link is-pending" aria-disabled="true" title="Coming when the Hardcore ruleset launches"><span class="wow-btn-text">Soon</span></span><span class="wow-btn project-help-link is-pending" aria-disabled="true" title="Coming when the Hardcore ruleset launches"><span class="wow-btn-text">Soon</span></span></li>
+            </ul>
+            <h4>Classic Data Packs</h4>
+            <p>Mists of Pandaria Classic. One pack per connected realm, covering both factions. Packs are being set up and will link here when they are published.</p>
+            <ul class="project-help-pack-grid" aria-label="Classic data packs by connected realm">
+              <li class="project-help-pack-region">Americas</li>
+              <li><span>Angerforge</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Ashkandi</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Atiesh</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Azuresong</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Benediction</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Bloodsail Buccaneers</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Earthfury</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Eranikus</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Faerlina</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Grobbulus</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Maladath</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Mankrik</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Myzrael</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Old Blanchy</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span title="Connected with Nazgrim, Galakras, Raden, Lei Shen and Immerseus">Pagle +5</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Skyfury</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Sulfuras</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Westfall</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Whitemane</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Windseeker</span><span class="project-help-pack-soon">Soon</span></li>
+              <li class="project-help-pack-region">Oceanic</li>
+              <li><span>Arugal</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Remulos</span><span class="project-help-pack-soon">Soon</span></li>
+              <li><span>Yojamba</span><span class="project-help-pack-soon">Soon</span></li>
+            </ul>
+            <h4>Retail Data Pack</h4>
+            <ul class="project-help-pack-list" aria-label="Retail data pack downloads">
+                  <li><strong>US Commodities</strong><span class="wow-btn project-help-link is-pending" aria-disabled="true" title="Being set up"><span class="wow-btn-text">Soon</span></span></li>
+            </ul>
+            <h4>Other Regions</h4>
+            <p>Europe, Korea and Taiwan. MarketSync collects their auction data every hour. Packs will link here when they are published.</p>
+            <details class="project-help-pack-regionset">
+              <summary>Europe <span>30 Classic realms, Forever, Retail</span></summary>
+              <ul class="project-help-pack-grid" aria-label="Europe data packs">
+                <li class="project-help-pack-region">Mists of Pandaria Classic</li>
+                <li><span title="Legacy realm, locked to new characters">Amnennar</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Ashbringer</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Auberdine</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Russian realm">Chromie</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Earthshaker</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Everlook</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Firemaw</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Russian realm">Flamegor</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Garalon</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Gehennas</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Giantstalker</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Golemagg</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Hoptallus</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Hydraxian Waterlords</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Jin&#39;do</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Lakeshire</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Spanish realm">Mandokir</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Mirage Raceway</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Mograine</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Nethergarde Keep</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Norushen</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Ook Ook</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Patchwerk</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Pyrewood Village</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Razorfen</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Shek&#39;zeer</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Sulfuron</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Thekal</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Transcendence</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span title="Legacy realm, locked to new characters">Venoxis</span><span class="project-help-pack-soon">Soon</span></li>
+                <li class="project-help-pack-region">Forever (Alliance and Horde)</li>
+                <li><span>Normal</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>PvP</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Roleplay</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>RP-PvP</span><span class="project-help-pack-soon">Soon</span></li>
+                <li class="project-help-pack-region">Retail</li>
+                <li><span>EU Commodities</span><span class="project-help-pack-soon">Soon</span></li>
+              </ul>
+            </details>
+            <details class="project-help-pack-regionset">
+              <summary>Korea <span>5 Classic realms, Forever, Retail</span></summary>
+              <ul class="project-help-pack-grid" aria-label="Korea data packs">
+                <li class="project-help-pack-region">Mists of Pandaria Classic</li>
+                <li><span>Frostmourne</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Iceblood</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Lokholar</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Ragnaros</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Shimmering Flats</span><span class="project-help-pack-soon">Soon</span></li>
+                <li class="project-help-pack-region">Forever (Alliance and Horde)</li>
+                <li><span>Normal</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>PvP</span><span class="project-help-pack-soon">Soon</span></li>
+                <li class="project-help-pack-region">Retail</li>
+                <li><span>KR Commodities</span><span class="project-help-pack-soon">Soon</span></li>
+              </ul>
+            </details>
+            <details class="project-help-pack-regionset">
+              <summary>Taiwan <span>8 Classic realms, Forever, Retail</span></summary>
+              <ul class="project-help-pack-grid" aria-label="Taiwan data packs">
+                <li class="project-help-pack-region">Mists of Pandaria Classic</li>
+                <li><span>Arathi Basin</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Golemagg</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Ivus</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Maraudon</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Murloc</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Windseeker</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Wushoolay</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Zeliek</span><span class="project-help-pack-soon">Soon</span></li>
+                <li class="project-help-pack-region">Forever (Alliance and Horde)</li>
+                <li><span>Normal</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>PvP</span><span class="project-help-pack-soon">Soon</span></li>
+                <li class="project-help-pack-region">Retail</li>
+                <li><span>TW Commodities</span><span class="project-help-pack-soon">Soon</span></li>
+              </ul>
+            </details>
+            <p class="project-help-pack-note">Anniversary and Classic Era have no data packs yet: Blizzard's auction data doesn't cover those clients. Prices there come from MarketSync scans in game.</p>
+            <div class="project-help-actions">
+              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSyncData" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Data Pack Source</span></a>
+            </div>
+          </section>
+          <section id="helpGuidePanel" role="tabpanel" aria-labelledby="helpGuideTab" tabindex="0" hidden>
+            <h3>Getting Around</h3>
+            <ul class="project-help-controls">
+              <li><kbd>1</kbd><div><strong>Auction House</strong><p>Choose a client, realm, and faction, then search for items and inspect prices.</p></div></li>
+              <li><kbd>2</kbd><div><strong>Professions</strong><p>Compare recipe costs and crafting profits using the selected market.</p></div></li>
+              <li><kbd>4</kbd><div><strong>MarketSync</strong><p>Explore market trends. Sign in with Battle.net to save lists and manage alerts.</p></div></li>
+              <li><kbd>M</kbd><div><strong>World Map</strong><p>Pick a destination on the map and select Travel.</p></div></li>
+              <li><kbd>B</kbd><div><strong>Backpack</strong><p>Open your bags and keep items you want to look up again.</p></div></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+      <nav class="native-window-tabs" id="helpTabs" role="tablist" aria-label="Project and Help sections">
+        <button type="button" class="ah-bottom-tab active" id="helpProjectTab" data-help-tab="project" role="tab" aria-selected="true" aria-controls="helpProjectPanel"><span class="ah-tab-text">Project</span></button>
+        <button type="button" class="ah-bottom-tab" id="helpPacksTab" data-help-tab="packs" role="tab" aria-selected="false" aria-controls="helpPacksPanel" tabindex="-1"><span class="ah-tab-text">Data Packs</span></button>
+        <button type="button" class="ah-bottom-tab" id="helpGuideTab" data-help-tab="guide" role="tab" aria-selected="false" aria-controls="helpGuidePanel" tabindex="-1"><span class="ah-tab-text">Help</span></button>
+      </nav>
+    </section>
+    <section class="window-shell native-window character-window" id="characterWindowShell" role="dialog" aria-labelledby="characterWindowTitle" hidden>
+      <div class="native-window-frame">
+        <header class="native-window-header" id="characterDragHandle">
+          <span class="native-window-portrait"><img id="characterWindowPortrait" data-character-portrait alt="" draggable="false" hidden /></span>
+          <h2 id="characterWindowTitle">Character</h2>
+        </header>
+        <button type="button" class="ah-close-btn native-window-close" id="characterCloseBtn" aria-label="Close Character"></button>
+        <div class="character-window-content" id="characterWindowContent" role="tabpanel" aria-labelledby="characterTab-profile" tabindex="0"></div>
+      </div>
+      <nav class="native-window-tabs" id="characterTabs" role="tablist" aria-label="Character sheet">
+        <button type="button" class="ah-bottom-tab active" id="characterTab-profile" data-character-tab="profile" role="tab" aria-selected="true" aria-controls="characterWindowContent"><span class="ah-tab-text">Character</span></button>
+        <button type="button" class="ah-bottom-tab" id="characterTab-professions" data-character-tab="professions" role="tab" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><span class="ah-tab-text">Professions</span></button>
+        <button type="button" class="ah-bottom-tab" id="characterTab-talents" data-character-tab="talents" role="tab" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><span class="ah-tab-text">Talents</span></button>
+        <button type="button" class="ah-bottom-tab" id="characterTab-pvp" data-character-tab="pvp" role="tab" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><span class="ah-tab-text">PvP</span></button>
+      </nav>
+    </section>
+  </main>
+
+  <!-- ====================================================================
+       BOTTOM-LEFT MODULE: GENERAL LOG, BARRENS CHAT & ANNOUNCEMENTS (css/chat.css)
+       ==================================================================== -->
+  <aside class="wow-chat-box" id="wowChatBox" data-channel="all" aria-label="General, Barrens Chat and Announcements">
+    <div class="chat-tabs" role="tablist">
+      <button type="button" class="chat-tab active" role="tab" aria-selected="true" data-ch="all">General</button>
+      <button type="button" class="chat-tab barrens-tab" role="tab" aria-selected="false" data-ch="barrens">
+        <span class="barrens-live-dot" id="barrensLiveDot" aria-hidden="true"></span>
+        <span>Barrens Chat</span>
+        <span class="barrens-unread" id="barrensUnread" hidden>0</span>
+      </button>
+      <button type="button" class="chat-tab announcements-tab" role="tab" aria-selected="false" data-ch="announcements">Announcements</button>
+      <button type="button" class="chat-collapse-btn" id="chatCollapseBtn" title="Minimize / Expand Chat">▾</button>
+    </div>
+
+    <div class="announcements-toolbar" id="announcementsToolbar" hidden>
+      <span class="ann-tb-label">MarketSync Notices</span>
+      <div class="ann-tb-actions">
+        <button type="button" class="ann-tb-btn" id="announcementsRefreshBtn" title="Refresh Announcements">↻</button>
+        <button type="button" class="ann-tb-btn primary" id="announcementsPostBtn" hidden>+ Post Announcement</button>
+      </div>
+    </div>
+
+    <div class="barrens-disclaimer-gate" id="barrensDisclaimerGate" hidden>
+      <div class="barrens-disclaimer-title">Public Barrens Chat Notice</div>
+      <ul class="barrens-disclaimer-list">
+        <li>Live public channel is <strong>unmoderated</strong> in real time.</li>
+        <li>External <strong>links are automatically stripped/blocked</strong>.</li>
+        <li>Your messages are locked to your active character &amp; faction.</li>
+        <li>Abusive behavior can be <strong>reported</strong> to MarketSync admins.</li>
+      </ul>
+      <button type="button" class="barrens-disclaimer-btn" id="barrensDisclaimerAcceptBtn">Enter Barrens Chat</button>
+    </div>
+
+    <div class="wow-chat-log" id="wowChatLog" aria-live="polite"></div>
+
+    <form class="barrens-composer" id="barrensComposer" hidden>
+      <div class="barrens-meta-row">
+        <span class="barrens-identity-badge" id="barrensIdentityBadge" hidden></span>
+        <span class="barrens-online-pill" id="barrensOnlineCount">Connecting...</span>
+      </div>
+      <div class="barrens-gate-row" id="barrensGuestGate" hidden>
+        <span class="barrens-gate-text">Log in with Battle.net &amp; select a character to speak</span>
+        <button type="button" class="barrens-gate-btn" id="barrensLoginBtn">Log in</button>
+      </div>
+      <div class="barrens-gate-row" id="barrensNoCharGate" hidden>
+        <span class="barrens-gate-text">Select a character to speak in Barrens Chat</span>
+        <button type="button" class="barrens-gate-btn" id="barrensSelectCharBtn">Select Character</button>
+      </div>
+      <div class="barrens-mod-notice" id="barrensModNotice" hidden></div>
+      <div class="barrens-input-row" id="barrensInputRow">
+        <input id="barrensMsgInput" type="text" class="barrens-msg-input" maxlength="240" autocomplete="off" placeholder="[1. Barrens]: Where is Mankrik's wife?" />
+        <button type="submit" class="barrens-send-btn" id="barrensSendBtn">Send</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ====================================================================
+       BOTTOM-CENTER MODULE: SEAMLESS 1024x55 CLASSIC MAINMENUBAR (css/action-bar.css)
+       Exact Blizzard Band Order: [Band 3 (1-6), Band 2 (7-12), Band 1 (Micro), Band 0 (Bags)]
+       ==================================================================== -->
+  <footer class="hud-actionbar-dock" id="hudActionBarDock" aria-label="Action Bar and Bags">
+    <div class="mainmenubar-wrap" id="mainMenuBarWrap">
+      <img id="endCapLeft" class="menubar-endcap left" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MainMenuBar-EndCap-Human.PNG" alt="" draggable="false" />
+      <img id="endCapRight" class="menubar-endcap right" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MainMenuBar-EndCap-Human.PNG" alt="" draggable="false" />
+
+      <!-- Layer 1: Backing + XP Fill (shines through 20 iron windows!) + Emerald Sync/Latency Meter -->
+      <div class="menubar-backing" aria-hidden="true"></div>
+      <div class="menubar-xp-track" aria-hidden="true"><div class="menubar-xp-fill"></div></div>
+      <div class="menubar-latency-fill" aria-hidden="true"></div>
+
+      <!-- Layer 2: Seamless 4-Tile Blizzard MainMenuBar Frame (Band 3, Band 2, Band 1, Band 0) -->
+      <div class="menubar-bg-tiles" aria-hidden="true">
+        <svg viewBox="0 201 256 55" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MAINMENUBAR-DWARF.PNG" width="256" height="256" /></svg>
+        <svg viewBox="0 137 256 55" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MAINMENUBAR-DWARF.PNG" width="256" height="256" /></svg>
+        <svg viewBox="0 73 256 55" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MAINMENUBAR-DWARF.PNG" width="256" height="256" /></svg>
+        <svg viewBox="0 9 256 55" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MAINMENUBAR-DWARF.PNG" width="256" height="256" /></svg>
+      </div>
+
+      <!-- Layer 3: XP Caption centered over the integrated 20-segment XP bar -->
+      <div class="menubar-xp-label" id="xpSyncLabel">MarketSync · The Azeroth Experience · [1] AH  [2] Professions  [B] Bags</div>
+
+      <!-- 12 Spell Sockets (Band 3 & Band 2, uniform 42px pitch; null slots reveal carved gryphons!) -->
+      <div class="actionbar-spells" id="actionBarSpells"></div>
+
+      <!-- Action Bar Page Up / Down Arrows & Page Plaque (Band 1 Left) -->
+      <button type="button" class="actionbar-page-btn up" id="actionPageUpBtn" title="Previous Action Bar Page">
+        <svg viewBox="6 7 19 17" preserveAspectRatio="none" aria-hidden="true"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MainMenu-ScrollUpButton-Up.PNG" width="32" height="32" /></svg>
+      </button>
+      <button type="button" class="actionbar-page-btn down" id="actionPageDownBtn" title="Next Action Bar Page">
+        <svg viewBox="6 7 19 17" preserveAspectRatio="none" aria-hidden="true"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MainMenuBar/UI-MainMenu-ScrollDownButton-Up.PNG" width="32" height="32" /></svg>
+      </button>
+      <div class="actionbar-page-num" id="actionBarPageNum" title="Action Bar Page">1</div>
+
+      <!-- 8 Classic Micro Menu Buttons in the Band 1 stone trough -->
+      <div class="actionbar-micro" id="actionBarMicro">
+        <button type="button" class="micro-btn character-micro-btn" data-action="character" aria-label="Character" aria-controls="characterWindowShell" aria-expanded="false" title="Character [C]">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none" aria-hidden="true"><image id="characterMicroTexture" href="/azerothexperience/assets/classic/Buttons/UI-MicroButton-CharacterNightElf-Up.PNG" width="32" height="64" /></svg>
+          <img id="characterMicroPortrait" alt="" draggable="false" hidden />
+        </button>
+        <button type="button" class="micro-btn" data-action="prof" title="Professions &amp; Craft Profit [2]">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-MicroButton-Abilities-Up.PNG" width="32" height="64" /></svg>
+        </button>
+        <button type="button" class="micro-btn" data-action="deals" title="MarketSync Window — Advanced Market Analytics &amp; Money Makers [4]">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-MicroButton-Talents-Up.PNG" width="32" height="64" /></svg>
+        </button>
+        <button type="button" class="micro-btn" data-action="bids" title="Bids &amp; Watchlist [5]">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-MICROBUTTON-QUEST-UP.PNG" width="32" height="64" /></svg>
+        </button>
+        <button type="button" class="micro-btn" data-action="analytics" title="Auction House Analytics (Historiography) [3]">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-MicroButton-EJ-Up.PNG" width="32" height="64" /></svg>
+        </button>
+        <button type="button" class="micro-btn" data-action="worldMap" title="World Map of Azeroth [M]">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-MicroButton-World-Up.PNG" width="32" height="64" /></svg>
+        </button>
+        <button type="button" class="micro-btn" data-action="gameMenu" title="Game Menu [Esc]">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none"><image href="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-MicroButton-MainMenu-Up.PNG" width="32" height="64" /></svg>
+        </button>
+        <button type="button" class="micro-btn" data-action="help" aria-label="Project and Help" aria-controls="helpWindowShell" aria-expanded="false" title="Project &amp; Help">
+          <svg viewBox="0 23 32 41" preserveAspectRatio="none" aria-hidden="true"><image href="/azerothexperience/assets/classic/Buttons/UI-MicroButton-Help-Up.PNG" width="32" height="64" /></svg>
+        </button>
+      </div>
+
+      <!-- Latency / Sync Meter Hover Target (Band 0 Left 3-Bar Window) -->
+      <div class="actionbar-latency-hit" id="actionBarLatencyHit" aria-label="Realm Sync Status: 100%"></div>
+
+      <!-- 5 Classic Bag Slots on exact 42px pitch inside Band 0 (813, 855, 897, 939, 981) -->
+      <div class="actionbar-bags">
+        <button type="button" class="bag-slot-btn" style="left:813px;" data-bag="bag4" title="Mooncloth Bag (16 Slots) — Click to open or drop items here">
+          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_MISC_BAG_10_BLUE.PNG" alt="Mooncloth Bag" draggable="false" />
+          <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
+          <span class="bag-free-count" data-bag-count="bag4">0/16</span>
+        </button>
+        <button type="button" class="bag-slot-btn" style="left:855px;" data-bag="bag3" title="Enchanted Runecloth Bag (20 Slots) — Click to open or drop items here">
+          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Bag_EnchantedRunecloth.PNG" alt="Enchanted Runecloth Bag" draggable="false" />
+          <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
+          <span class="bag-free-count" data-bag-count="bag3">0/20</span>
+        </button>
+        <button type="button" class="bag-slot-btn" style="left:897px;" data-bag="bag2" title="Traveler's Backpack (16 Slots) — Click to open or drop items here">
+          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Bag_17.PNG" alt="Traveler's Backpack" draggable="false" />
+          <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
+          <span class="bag-free-count" data-bag-count="bag2">0/16</span>
+        </button>
+        <button type="button" class="bag-slot-btn" style="left:939px;" data-bag="bag1" title="Runecloth Bag (14 Slots) — Click to open or drop items here">
+          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Bag_10.PNG" alt="Runecloth Bag" draggable="false" />
+          <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
+          <span class="bag-free-count" data-bag-count="bag1">0/14</span>
+        </button>
+        <button type="button" class="bag-slot-btn backpack active" style="left:981px;" data-bag="backpack" id="backpackBarBtn" title="Backpack [B] — Click to open or drop items here">
+          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/Button-Backpack-Up.PNG" alt="Backpack" draggable="false" />
+          <span class="bag-free-count" id="bagFreeCount" data-bag-count="backpack">12/16</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Confirmation Modal for Bid / Buyout -->
+  <div class="modal-backdrop" id="confirmModalBackdrop" hidden>
+    <div class="wow-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="wow-dialog-title" id="confirmTitle">Confirm Buyout</div>
+      <div class="wow-dialog-item" id="confirmItemPreview"></div>
+      <div class="wow-dialog-body" id="confirmBody">Are you sure you want to buy out this auction?</div>
+      <div class="wow-dialog-price" id="confirmPrice"></div>
+      <div class="wow-dialog-actions">
+        <button type="button" class="wow-btn" id="confirmAcceptBtn" style="width:96px; height:22px;"><span class="wow-btn-text">Accept</span></button>
+        <button type="button" class="wow-btn" id="confirmCancelBtn" style="width:96px; height:22px;"><span class="wow-btn-text">Cancel</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Authentic Floating WoW GameTooltip -->
+  <div class="wow-tooltip" id="wowTooltip" hidden>
+    <div class="tt-corner tl"></div>
+    <div class="tt-corner tr"></div>
+    <div class="tt-corner bl"></div>
+    <div class="tt-corner br"></div>
+    <div class="tt-edge t"></div>
+    <div class="tt-edge b"></div>
+    <div class="tt-edge l"></div>
+    <div class="tt-edge r"></div>
+    <div class="wow-tooltip-inner" id="wowTooltipInner"></div>
+  </div>
+
+  <!-- Floating Touch-Drag Item Ghost (mobile & touch bag movement) -->
+  <div class="bag-drag-ghost" id="bagDragGhost" hidden aria-hidden="true">
+    <img id="bagDragGhostImg" src="" alt="" />
+  </div>
+
+  <!-- ====================================================================
+       CLASSIC GLUE SCREEN 1: LOGIN GATE (#glueLoginScreen)
+       ==================================================================== -->
+  <section class="glue-screen" id="glueLoginScreen" hidden aria-label="MarketSync Battle.net Login">
+    <div class="glue-backdrop"></div>
+    <div class="glue-vignette"></div>
+
+    <div class="glue-top-left-brand">
+      <img class="glue-wow-logo" src="/assets/blizzard-trademarks/wow-logo.png" alt="World of Warcraft" draggable="false" />
+      <div class="glue-brand-pill">
+        <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Coin_02.PNG" alt="" />
+        <span>MarketSync · The Azeroth Experience</span>
+      </div>
+    </div>
+
+    <div class="glue-bronze-panel glue-login-card">
+      <h1 class="glue-login-title">Enter the Auction Hall</h1>
+      <p class="glue-login-sub">
+        Link your Battle.net account to sync characters across Forever, Classic Era, Anniversary, Progression &amp; Retail — or enter immediately as a Guest.
+      </p>
+
+      <div class="glue-region-row">
+        <span class="glue-region-lbl">Region:</span>
+        <div class="glue-region-btns" id="glueLoginRegionBtns" role="group" aria-label="Battle.net Region">
+          <button type="button" class="glue-region-btn active" data-bnet-region="us">US</button>
+          <button type="button" class="glue-region-btn" data-bnet-region="eu">EU</button>
+          <button type="button" class="glue-region-btn" data-bnet-region="kr">KR</button>
+          <button type="button" class="glue-region-btn" data-bnet-region="tw">TW</button>
+        </div>
+      </div>
+
+      <div class="glue-login-notice" id="glueLoginNotice" hidden></div>
+
+      <div class="glue-login-actions">
+        <button type="button" class="glue-red-btn" id="glueBnetLoginBtn">Log in with Battle.net</button>
+        <button type="button" class="glue-secondary-btn" id="glueGuestBtn">Continue Without Account (Guest)</button>
+      </div>
+
+      <div class="glue-compare-grid">
+        <div class="glue-compare-col oauth">
+          <div class="glue-compare-head">Battle.net Account Unlocks</div>
+          <ul class="glue-compare-list">
+            <li>Battle.net &amp; custom realm characters</li>
+            <li>All 5 synced bags (Backpack + Bags 1–4)</li>
+            <li>Cloud Favorites &amp; Shopping Lists (!MS1!)</li>
+            <li>Stock-style Alerts + Email &amp; On-Site inbox</li>
+          </ul>
+        </div>
+        <div class="glue-compare-col guest">
+          <div class="glue-compare-head">Guest Mode Limits</div>
+          <ul class="glue-compare-list">
+            <li>Browse live AH, Professions &amp; Block Map</li>
+            <li>Starter Backpack only (Bags 1–4 locked)</li>
+            <li>No saved preferences or Favorites</li>
+            <li>No Shopping Lists or Price Alerts</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="glue-footer-legal">
+      MarketSync Web · Classic Auction Hall Interface · Live snapshots via MarketSyncData
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       CLASSIC GLUE SCREEN 2: CHARACTER SELECT (#glueCharSelectScreen)
+       ==================================================================== -->
+  <section class="glue-screen" id="glueCharSelectScreen" hidden aria-label="Character Selection">
+    <div class="glue-backdrop" id="glueCsBackdrop" data-glue-faction="alliance"></div>
+    <div class="glue-vignette"></div>
+
+    <div class="glue-top-left-brand">
+      <img class="glue-wow-logo" src="/assets/blizzard-trademarks/wow-logo.png" alt="World of Warcraft" draggable="false" />
+      <div class="glue-brand-pill">
+        <img id="glueCsFlavorCrest" src="/assets/blizzard-trademarks/forever-logo.png" alt="" />
+        <span id="glueCsFlavorLabel">WoW: Forever</span>
+        <span>·</span>
+        <span id="glueCsBattleTag">Battle.net</span>
+      </div>
+    </div>
+
+    <div class="glue-cs-stage">
+      <div class="glue-cs-center">
+        <div class="glue-cs-medallion">
+          <img id="glueCsPortraitImg" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-HUMAN.PNG" alt="Character Portrait" draggable="false" />
+          <span class="glue-cs-class-badge" id="glueCsClassBadge">Warrior</span>
+        </div>
+        <h2 class="glue-cs-char-name" id="glueCsCharName">Select a Character</h2>
+        <div class="glue-cs-char-meta" id="glueCsCharMeta">Choose or create a character to enter the Auction Hall.</div>
+        <div class="glue-cs-stale-banner" id="glueCsStaleBanner" hidden></div>
+        <button type="button" class="glue-red-btn enter-world" id="glueCsEnterWorldBtn" disabled>Enter World</button>
+      </div>
+    </div>
+
+    <aside class="glue-bronze-panel glue-cs-roster-panel" aria-label="Character Roster">
+      <div class="glue-cs-roster-head">
+        <div class="glue-cs-roster-title">Character Roster</div>
+        <div class="glue-cs-filters" id="glueCsFlavorFilters">
+          <button type="button" class="glue-filter-pill active" data-cs-filter="all">All</button>
+          <button type="button" class="glue-filter-pill" data-cs-filter="forever">Forever</button>
+          <button type="button" class="glue-filter-pill" data-cs-filter="classicEra">Era</button>
+          <button type="button" class="glue-filter-pill" data-cs-filter="anniversary">Anniv</button>
+          <button type="button" class="glue-filter-pill" data-cs-filter="classic">Prog</button>
+          <button type="button" class="glue-filter-pill" data-cs-filter="retail">Retail</button>
+        </div>
+      </div>
+
+      <div class="glue-cs-roster-list" id="glueCsRosterList"></div>
+
+      <button type="button" class="glue-secondary-btn" id="glueCsCreateBtn">+ Create New Character</button>
+    </aside>
+
+    <div class="glue-cs-bottom-left">
+      <button type="button" class="glue-secondary-btn sm" id="glueCsRefreshBtn" title="Refresh Battle.net character roster">Refresh</button>
+      <button type="button" class="glue-secondary-btn sm" id="glueCsUploadBtn" title="Phase 2 crowd-verified addon scan upload preview">Upload Scan (Preview)</button>
+      <button type="button" class="glue-secondary-btn sm" id="glueCsReturnWorldBtn" hidden>Back to World</button>
+    </div>
+
+    <div class="glue-cs-bottom-right">
+      <button type="button" class="glue-secondary-btn sm danger" id="glueCsDeleteBtn" disabled>Delete Character</button>
+      <button type="button" class="glue-secondary-btn sm" id="glueCsLogoutBtn">Log Out</button>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       CLASSIC GLUE SCREEN 3: CHARACTER CREATE (#glueCharCreateScreen)
+       ==================================================================== -->
+  <section class="glue-screen" id="glueCharCreateScreen" hidden aria-label="Create New Character">
+    <div class="glue-backdrop" id="glueCcBackdrop" data-glue-faction="alliance"></div>
+    <div class="glue-vignette"></div>
+
+    <div class="glue-top-left-brand">
+      <img class="glue-wow-logo" src="/assets/blizzard-trademarks/wow-logo.png" alt="World of Warcraft" draggable="false" />
+    </div>
+
+    <div class="glue-cc-layout">
+      <aside class="glue-bronze-panel glue-cc-tower" aria-label="Character Configuration">
+        <div class="glue-field">
+          <label for="glueCcFlavorSelect">Game Flavor</label>
+          <select id="glueCcFlavorSelect" class="glue-select"></select>
+        </div>
+
+        <div class="glue-field">
+          <label for="glueCcRealmSelect">Realm / Ruleset</label>
+          <select id="glueCcRealmSelect" class="glue-select"></select>
+        </div>
+
+        <div class="glue-field" id="glueCcRealmCustomWrap" hidden>
+          <label for="glueCcRealmCustomInput">Custom Realm Slug</label>
+          <input id="glueCcRealmCustomInput" type="text" class="glue-input" maxlength="48" placeholder="e.g. whitemane-us" />
+        </div>
+
+        <div class="glue-field">
+          <label>Faction</label>
+          <div class="glue-faction-pair">
+            <button type="button" class="glue-fac-btn alliance active" id="glueCcFactionAlliance">Alliance</button>
+            <button type="button" class="glue-fac-btn horde" id="glueCcFactionHorde">Horde</button>
+          </div>
+        </div>
+
+        <div class="glue-field">
+          <label>Race</label>
+          <div class="glue-icon-grid" id="glueCcRaceGrid"></div>
+        </div>
+
+        <div class="glue-field">
+          <label>Class</label>
+          <div class="glue-icon-grid" id="glueCcClassGrid"></div>
+        </div>
+
+        <div class="glue-field">
+          <label for="glueCcLevelInput">Level</label>
+          <input id="glueCcLevelInput" type="number" min="1" max="90" value="60" class="glue-input" />
+        </div>
+      </aside>
+
+      <div class="glue-cc-center">
+        <div class="glue-cs-medallion">
+          <img id="glueCcPreviewImg" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-HUMAN.PNG" alt="Character Preview" draggable="false" />
+        </div>
+        <h2 class="glue-cs-char-name" id="glueCcPreviewName">New Adventurer</h2>
+        <div class="glue-cs-char-meta" id="glueCcPreviewMeta">Level 60 Human Warrior · Alliance · PvP</div>
+
+        <div class="glue-cc-name-box">
+          <input id="glueCcNameInput" type="text" class="glue-input" maxlength="16" placeholder="Enter character name..." autocomplete="off" />
+          <input id="glueCcSurnameInput" type="text" class="glue-input" maxlength="16" placeholder="Optional surname (2-part name)..." autocomplete="off" />
+          <div class="glue-cc-error" id="glueCcError" hidden></div>
+        </div>
+
+        <div class="glue-cc-actions">
+          <button type="button" class="glue-red-btn" id="glueCcAcceptBtn" style="min-width:150px; height:38px;">Accept</button>
+          <button type="button" class="glue-secondary-btn" id="glueCcBackBtn">Back</button>
+        </div>
+      </div>
+
+      <aside class="glue-bronze-panel glue-cc-right" id="glueCcRightInfo" data-faction-tint="alliance" aria-label="Flavor and Class Info">
+        <div class="glue-info-block" id="glueCcFlavorSummary"></div>
+        <div class="glue-info-block" id="glueCcRaceClassInfo"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Phase 2 Upload Scan Preview Modal (Privacy & Consent) -->
+  <div class="modal-backdrop" id="glueUploadModal" hidden>
+    <div class="glue-bronze-panel glue-modal-card" role="dialog" aria-modal="true" aria-label="Upload Addon Scan Preview">
+      <div class="glue-modal-head">
+        <h3>Upload Addon Scan (Phase 2 Preview)</h3>
+        <button type="button" class="glue-modal-close" id="glueUploadCloseBtn" aria-label="Close">×</button>
+      </div>
+      <p class="glue-info-body">
+        MarketSync crowd-sourced snapshots verify item minimum prices and unit supply across multiple players. Personal character gold, mail, and bag contents are never collected.
+      </p>
+      <div class="glue-path-box" id="glueUploadPathHint">_classic_era_/WTF/Account/&lt;BNET_ACCOUNT&gt;/SavedVariables/MarketSync.lua</div>
+      <label class="glue-consent-row">
+        <input type="checkbox" id="glueUploadConsentCheck" />
+        <span>I confirm this file contains only public Auction House scan data and consent to Phase 2 crowd-consensus validation.</span>
+      </label>
+      <div class="glue-dropzone" id="glueUploadDropZone">
+        Drop <b>MarketSync.lua</b> here or click to select a SavedVariables file
+        <input type="file" id="glueUploadFileInput" accept=".lua,.txt" hidden />
+      </div>
+      <div class="glue-upload-status" id="glueUploadPreviewStatus">
+        Confirm consent above, then drop or browse your MarketSync.lua file to inspect it locally.
+      </div>
+      <div class="wow-dialog-actions">
+        <button type="button" class="glue-secondary-btn sm" id="glueUploadCancelBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guest Login Prompt Modal -->
+  <div class="modal-backdrop" id="glueAuthPromptModal" hidden>
+    <div class="wow-dialog" role="dialog" aria-modal="true" aria-label="Battle.net Login Required">
+      <div class="wow-dialog-title">Battle.net Account Required</div>
+      <div class="wow-dialog-body">
+        Log in with Battle.net to unlock <strong id="glueAuthPromptFeature">this feature</strong>, cloud character sync, custom bag slots, shopping lists &amp; stock-style alerts.
+      </div>
+      <div class="wow-dialog-actions">
+        <button type="button" class="glue-red-btn" id="glueAuthPromptLoginBtn" style="min-width:170px; height:34px; font-size:12px;">Log in with Battle.net</button>
+        <button type="button" class="glue-secondary-btn sm" id="glueAuthPromptCancelBtn">Stay as Guest</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Custom Character Confirmation Modal -->
+  <div class="modal-backdrop" id="glueDeleteCharModal" hidden>
+    <div class="wow-dialog" role="dialog" aria-modal="true" aria-label="Delete Character">
+      <div class="wow-dialog-title">Delete Custom Character</div>
+      <div class="wow-dialog-body">
+        Permanently delete <strong id="glueDeleteCharName">this character</strong> from your MarketSync profile?
+      </div>
+      <div class="wow-dialog-actions">
+        <button type="button" class="glue-red-btn" id="glueDeleteCharConfirmBtn" style="min-width:110px; height:32px; font-size:12px;">Delete</button>
+        <button type="button" class="glue-secondary-btn sm" id="glueDeleteCharCancelBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       BARRENS CHAT REPORT MODAL (#chatReportModal)
+       ==================================================================== -->
+  <div class="modal-backdrop gm-backdrop" id="chatReportModal" hidden>
+    <div class="glue-bronze-panel gm-modal gm-report-modal" role="dialog" aria-modal="true" aria-label="Report Barrens Chat Message">
+      <div class="gm-modal-head">
+        <h3>Report Barrens Chat Message</h3>
+        <button type="button" class="glue-modal-close" id="chatReportCloseBtn" aria-label="Close">×</button>
+      </div>
+      <div class="gm-report-preview" id="chatReportPreview"></div>
+      <div class="gm-field">
+        <label for="chatReportReason">Reason</label>
+        <select id="chatReportReason" class="gm-select">
+          <option value="spam">Spam / Flooding</option>
+          <option value="harassment">Harassment / Abuse</option>
+          <option value="scam">Scam / RMT</option>
+          <option value="hate_speech">Hate Speech / Slurs</option>
+          <option value="links">Unapproved Links / Phishing</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="gm-field">
+        <label for="chatReportDetails">Additional Details (optional)</label>
+        <textarea id="chatReportDetails" class="gm-textarea" rows="3" maxlength="300" placeholder="Optional context for MarketSync admins..."></textarea>
+      </div>
+      <div class="gm-status" id="chatReportStatus" hidden></div>
+      <div class="wow-dialog-actions">
+        <button type="button" class="glue-red-btn gm-sm-red" id="chatReportSubmitBtn">Submit Report</button>
+        <button type="button" class="glue-secondary-btn sm" id="chatReportCancelBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       CLASSIC IN-GAME ESCAPE MENU (#gameMenuModal)
+       ==================================================================== -->
+  <div class="modal-backdrop gm-backdrop" id="gameMenuModal" hidden>
+    <div class="glue-bronze-panel gm-menu-frame" role="dialog" aria-modal="true" aria-label="Game Menu">
+      <div class="gm-menu-header">
+        <h2>Game Menu</h2>
+        <div class="gm-menu-sub" id="gmSubtitle">Guest Mode</div>
+      </div>
+      <div class="gm-menu-stack">
+        <button type="button" class="gm-menu-btn" id="gmSceneBtn">World Map &amp; Locations [M]</button>
+        <button type="button" class="gm-menu-btn" id="gmBagCustomBtn">Bag Icons &amp; Sound</button>
+        <button type="button" class="gm-menu-btn" id="gmItemSearchBtn">Search All WoW Items</button>
+        <button type="button" class="gm-menu-btn" id="gmChangeCharBtn" hidden>Change Character</button>
+        <button type="button" class="gm-menu-btn highlight" id="gmLoginBtn">Log in with Battle.net</button>
+        <button type="button" class="gm-menu-btn" id="gmClassicWebBtn">Switch to Classic Web View</button>
+        <button type="button" class="gm-menu-btn admin" id="gmAdminBtn" hidden>Admin Panel</button>
+        <button type="button" class="gm-menu-btn admin" id="gmClaimPassBtn" data-wow-tooltip-detail="Visit GM Island from the map or use the pass in your bag." hidden>Claim GM Island Pass</button>
+        <div class="gm-menu-divider" aria-hidden="true"></div>
+        <button type="button" class="gm-menu-btn" id="gmLogoutBtn">Return to Login Gate</button>
+        <button type="button" class="gm-menu-btn return" id="gmReturnBtn">Return to World</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       WORLD MAP OF AZEROTH & LOCATION TRAVEL (#worldMapModal)
+       ==================================================================== -->
+  <div class="modal-backdrop gm-backdrop wm-backdrop" id="worldMapModal" hidden>
+    <div class="glue-bronze-panel wm-frame" role="dialog" aria-modal="true" aria-label="World Map of Azeroth">
+      <div class="wm-header">
+        <div class="wm-title-group">
+          <h3>World Map of Azeroth</h3>
+          <span class="wm-current-badge" id="wmCurrentBadge">Current: Stormwind Auction House</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div class="wm-scope-tabs" id="wmScopeTabs" role="tablist" aria-label="Map Scope"></div>
+          <button type="button" class="glue-modal-close" id="wmCloseBtn" aria-label="Close">×</button>
+        </div>
+      </div>
+
+      <div class="wm-filter-bar">
+        <div class="wm-filters" id="wmFilters" role="group" aria-label="Location Filters"></div>
+        <span class="wm-hint">Click a continent to zoom · Right-click to zoom out · Double-click any pin to travel</span>
+      </div>
+
+      <div class="wm-body">
+        <div class="wm-map-panel">
+          <div class="wm-map-stage" id="wmMapStage" data-view="azeroth">
+            <div class="wm-tile-grid" id="wmTileGrid" aria-hidden="true"></div>
+            <div class="wm-continent-zones" id="wmContinentZones">
+              <button type="button" class="wm-zone-hotspot kalimdor" id="wmZoneKalimdor" aria-label="Zoom to Kalimdor">
+                <span>Kalimdor · Click to Zoom</span>
+              </button>
+              <button type="button" class="wm-zone-hotspot ek" id="wmZoneEK" aria-label="Zoom to Eastern Kingdoms">
+                <span>Eastern Kingdoms · Click to Zoom</span>
+              </button>
+            </div>
+            <button type="button" class="wm-zoom-out-btn" id="wmZoomOutBtn" hidden>← Zoom Out to Azeroth</button>
+            <div class="wm-pin-layer" id="wmPinLayer"></div>
+          </div>
+        </div>
+
+        <aside class="wm-sidebar">
+          <div class="wm-inspector" id="wmInspector"></div>
+          <div class="wm-directory" id="wmDirectory" role="list" aria-label="All Locations"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       BAG ICON, EQUIPPED BAG TYPE & SOUND CUSTOMIZER (#bagCustomModal)
+       ==================================================================== -->
+  <div class="modal-backdrop gm-backdrop" id="bagCustomModal" hidden>
+    <div class="glue-bronze-panel gm-modal gm-bag-modal" role="dialog" aria-modal="true" aria-label="Bag Icons, Bag Size and Sound Settings">
+      <div class="gm-modal-head">
+        <h3>Bag Icons, Size &amp; Sound</h3>
+        <button type="button" class="glue-modal-close" id="bagCustomCloseBtn" aria-label="Close">×</button>
+      </div>
+      <div class="gm-bag-top-bar">
+        <button type="button" class="gm-sfx-toggle" id="bagCustomSfxToggle">Sound Effects: ON</button>
+        <button type="button" class="glue-secondary-btn sm" id="bagCustomResetBtn">Reset Bag Icon</button>
+      </div>
+      <div class="gm-bag-slot-tabs" id="bagCustomSlotTabs"></div>
+      <div class="gm-modal-note" id="bagCustomHint">Choose an equipped bag or custom icon for your selected slot.</div>
+      <div class="gm-bag-type-section" id="bagCustomTypeSection">
+        <div class="gm-section-label">Equipped Bag Type &amp; Size</div>
+        <div class="gm-bag-type-grid" id="bagCustomTypeGrid"></div>
+      </div>
+      <div class="gm-status error" id="bagCustomError" hidden></div>
+      <div class="gm-section-label">Custom Bag Icon</div>
+      <div class="gm-icon-grid" id="bagCustomIconGrid"></div>
+      <div class="wow-dialog-actions">
+        <button type="button" class="glue-secondary-btn sm" id="bagCustomDoneBtn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       ALL-GAME ITEM SEARCH FOR BACKPACK (#itemCatalogModal)
+       ==================================================================== -->
+  <div class="modal-backdrop gm-backdrop" id="itemCatalogModal" hidden>
+    <div class="glue-bronze-panel gm-modal gm-catalog-modal" role="dialog" aria-modal="true" aria-label="Search All WoW Items">
+      <div class="gm-modal-head">
+        <h3>Search All World of Warcraft Items</h3>
+        <button type="button" class="glue-modal-close" id="itemCatalogCloseBtn" aria-label="Close">×</button>
+      </div>
+      <form class="gm-catalog-search" id="itemCatalogSearchForm">
+        <input id="itemCatalogSearchInput" type="text" class="gm-input" placeholder="Search by item name or numeric Item ID (e.g. Black Lotus, 19019)..." autocomplete="off" />
+        <select id="itemCatalogTargetBag" class="gm-select" aria-label="Target Bag"></select>
+        <button type="submit" class="gm-btn-primary" id="itemCatalogSearchBtn">Search</button>
+      </form>
+      <div class="gm-catalog-status" id="itemCatalogStatus">Search any item across WoW and add it directly to your bags.</div>
+      <div class="gm-catalog-results" id="itemCatalogResults"></div>
+      <div class="wow-dialog-actions">
+        <button type="button" class="glue-secondary-btn sm" id="itemCatalogDoneBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular ES Module Entrypoint -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

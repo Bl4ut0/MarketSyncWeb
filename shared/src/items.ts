@@ -15,6 +15,8 @@ export const PET_CAGE_ICON = 'inv_box_petcarrier_01';
 export interface WowheadItemMatch {
   id: number;
   name: string;
+  quality?: ItemQuality;
+  icon?: string;
 }
 
 export interface AuctionCatalogItem {

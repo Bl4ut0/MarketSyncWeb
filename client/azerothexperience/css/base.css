@@ -1,0 +1,444 @@
+/* ==========================================================================
+   MarketSync — The Azeroth Experience: Base Styles, World Scene & Shared Widgets
+   Classic texture assets are bundled or loaded from the MarketSync texture fork.
+   ========================================================================== */
+
+:root {
+  --wow-gold: #ffd100;
+  --wow-white: #ffffff;
+  --wow-muted: #b8b09c;
+  --wow-green: #1eff00;
+  --wow-red: #ff3b3b;
+  --q-0: #9d9d9d;
+  --q-1: #ffffff;
+  --q-2: #1eff00;
+  --q-3: #0070dd;
+  --q-4: #a335ee;
+  --q-5: #ff8000;
+  --font-title: "Cinzel", "Friz Quadrata TT", Georgia, serif;
+  --font-ui: Arial, "Helvetica Neue", Helvetica, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input, select, textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #090706;
+  color: #f0e6d2;
+  font-family: var(--font-ui);
+}
+
+/* ==========================================================================
+   FULL-SCREEN FIRST-PERSON AUCTION HOUSE INTERIOR SCENE
+   ========================================================================== */
+.world-scene {
+  position: fixed;
+  inset: 0;
+  background-color: #090706;
+  filter: brightness(0.76) saturate(1.04);
+  transition: filter 0.35s ease;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.scene-backdrop-img,
+.scene-backdrop-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  display: block;
+  pointer-events: none;
+}
+
+.scene-backdrop-img[hidden],
+.scene-backdrop-video[hidden] {
+  display: none;
+}
+
+body.scene-clear .world-scene {
+  filter: brightness(1.0) saturate(1.08);
+}
+
+.world-vignette {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at center, rgba(10, 8, 6, 0.06) 35%, rgba(6, 4, 3, 0.62) 100%),
+    linear-gradient(180deg, rgba(6, 4, 3, 0.35) 0%, transparent 18%, transparent 78%, rgba(6, 4, 3, 0.72) 100%);
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+body.scene-clear .world-vignette {
+  opacity: 0.45;
+}
+
+.npc-nameplate {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 209, 0, 0.38);
+  border-radius: 6px;
+  background: rgba(10, 8, 6, 0.62);
+  backdrop-filter: blur(2px);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+body.scene-clear .npc-nameplate {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.npc-nameplate:hover {
+  border-color: #ffd100;
+  transform: translate(-50%, -52%);
+  background: rgba(14, 11, 8, 0.82);
+}
+
+.npc-name { font-family: var(--font-title); font-size: 16px; font-weight: 700; color: #40ff40; text-shadow: 0 2px 4px #000, 1px 1px 0 #000; }
+.npc-guild { font-size: 12px; color: #b7ff8c; text-shadow: 1px 1px 0 #000; }
+.npc-hint { margin-top: 4px; font-size: 10.5px; color: #ffd100; text-shadow: 1px 1px 0 #000; }
+
+/* ==========================================================================
+   FLOATING DRAGGABLE WINDOWS WORKSPACE
+   ========================================================================== */
+.hud-workspace {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.window-shell {
+  position: absolute;
+  pointer-events: auto;
+  transform-origin: top left;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.85));
+}
+
+.window-shell[hidden] { display: none; }
+
+/* Touch drag handles & viewport prevent browser scroll bounce while dragging */
+.ah-drag-handle,
+.ts-drag-handle,
+.deals-drag-handle,
+.bag-drag-handle,
+.wow-sb-thumb,
+.ah-results-viewport {
+  touch-action: none;
+}
+
+/* ==========================================================================
+   SHARED BLIZZARD UI CONTROLS (Close Button, Inputs, Dropdowns, Buttons, Scrollbars)
+   ========================================================================== */
+.ah-close-btn {
+  position: absolute;
+  right: 4px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  z-index: 20;
+  border: none;
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+  background-color: transparent;
+  background-image: url("/azerothexperience/assets/classic/Buttons/UI-Panel-MinimizeButton-Up.PNG");
+  background-size: 32px 32px;
+  background-position: -5px -6px;
+  background-repeat: no-repeat;
+  transition: filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ah-close-btn:hover {
+  filter: brightness(1.24) saturate(1.18);
+  box-shadow: inset 0 0 8px rgba(255, 224, 120, 0.72), 0 0 8px rgba(255, 196, 64, 0.55);
+}
+
+.ah-close-btn:active {
+  background-image: url("/azerothexperience/assets/classic/Buttons/UI-Panel-MinimizeButton-Down.PNG");
+  filter: brightness(1.06);
+  box-shadow: none;
+}
+
+.wow-input-wrap {
+  position: absolute;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  background: rgba(8, 7, 6, 0.78);
+  border-radius: 3px;
+}
+
+.wow-input-wrap::before, .wow-input-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 8px;
+  pointer-events: none;
+  background-size: 8px 20px;
+  background-repeat: no-repeat;
+}
+
+.wow-input-wrap::before { left: 0; background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/COMMON/Common-Input-Border-L.PNG"); }
+.wow-input-wrap::after  { right: 0; background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/COMMON/Common-Input-Border-R.PNG"); }
+
+.wow-input {
+  width: 100%;
+  height: 20px;
+  border: none;
+  outline: none;
+  padding: 0 7px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000;
+  background-color: transparent;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/COMMON/Common-Input-Border-M.PNG");
+  background-size: calc(100% - 16px) 20px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.wow-input::placeholder { color: #847e73; }
+.wow-input.center { text-align: center; padding: 0 3px; }
+.wow-input.right  { text-align: right;  padding: 0 5px; }
+.wow-input-wrap.mini { position: relative; width: 46px; height: 20px; }
+.wow-input-wrap.mini.sm { width: 28px; }
+
+.wow-dropdown { position: absolute; height: 22px; z-index: 25; }
+
+.wow-dropdown-trigger {
+  width: 100%;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 0 8px;
+  border: 1px solid #6b6150;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #161412 0%, #0d0b0a 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+  color: #ffffff;
+  font-size: 11px;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.wow-dropdown-trigger:hover { border-color: #a8956e; }
+
+.wow-dropdown-arrow {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/CHATFRAME/UI-ChatIcon-ScrollDown-Up.PNG");
+  background-size: 20px 20px;
+}
+
+.wow-dropdown-trigger:active .wow-dropdown-arrow {
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/CHATFRAME/UI-ChatIcon-ScrollDown-Down.PNG");
+}
+
+.wow-dropdown-menu {
+  position: absolute;
+  top: 23px; left: 0; right: 0;
+  display: none;
+  flex-direction: column;
+  padding: 5px 4px;
+  background: rgba(12, 11, 14, 0.97);
+  border: 2px solid #8a8272;
+  border-radius: 4px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.92);
+  z-index: 60;
+}
+.wow-dropdown.open .wow-dropdown-menu { display: flex; }
+
+.wow-dropdown-opt {
+  position: relative;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 4px 8px 4px 18px;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 2px;
+  text-shadow: 1px 1px 0 #000;
+}
+.wow-dropdown-opt:hover { background: rgba(255, 209, 0, 0.22); }
+.wow-dropdown-opt.selected::before { content: "✓"; position: absolute; left: 5px; top: 3px; color: #ffd100; font-size: 11px; }
+
+.wow-check { position: absolute; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; height: 22px; }
+.wow-check input { position: absolute; opacity: 0; pointer-events: none; }
+.wow-check-box {
+  position: relative;
+  width: 22px; height: 22px;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-CheckBox-Up.PNG");
+  background-size: 22px 22px;
+  flex-shrink: 0;
+}
+.wow-check:hover .wow-check-box {
+  filter: brightness(1.22) drop-shadow(0 0 4px rgba(255, 209, 0, 0.55));
+}
+.wow-check input:checked + .wow-check-box::after {
+  content: ""; position: absolute; inset: 0;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-CheckBox-Check.PNG");
+  background-size: 22px 22px;
+}
+.wow-check-label { font-size: 10.5px; color: #ffffff; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+
+.wow-btn {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.ah-bid-controls .wow-btn,
+.ah-post-sim .wow-btn,
+.wow-dialog .wow-btn,
+.ts-footer-actions .wow-btn { position: relative; }
+
+.wow-btn-skin { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.wow-btn-skin svg { height: 100%; display: block; }
+.wow-btn-skin .slice-l { width: 12px; flex-shrink: 0; }
+.wow-btn-skin .slice-m { flex: 1; min-width: 1px; }
+.wow-btn-skin .slice-r { width: 12px; flex-shrink: 0; }
+
+.wow-btn .skin-down, .wow-btn .skin-disabled, .wow-btn .skin-hi { display: none; }
+.wow-btn:not(:disabled):hover .skin-hi { display: flex; mix-blend-mode: screen; opacity: 0.72; }
+.wow-btn:not(:disabled):active .skin-up { display: none; }
+.wow-btn:not(:disabled):active .skin-down { display: flex; }
+.wow-btn:disabled { cursor: default; }
+.wow-btn:disabled .skin-up { display: none; }
+.wow-btn:disabled .skin-disabled { display: flex; }
+
+.wow-btn-text {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--wow-gold);
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+  line-height: 1;
+}
+
+.wow-btn:not(:disabled):hover .wow-btn-text { color: #fff2a8; }
+.wow-btn:not(:disabled):active .wow-btn-text { transform: translate(1px, 1px); }
+.wow-btn:disabled .wow-btn-text { color: #7d7d7d; }
+
+.wow-scrollbar { width: 18px; height: 100%; display: flex; flex-direction: column; align-items: center; margin-left: 2px; }
+.wow-scrollbar.results-sb { position: absolute; left: 800px; top: 107px; height: 300px; }
+
+.wow-sb-up, .wow-sb-down { width: 16px; height: 16px; border: none; padding: 0; background-color: transparent; background-size: 16px 16px; cursor: pointer; flex-shrink: 0; }
+.wow-sb-up { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-ScrollBar-ScrollUpButton-Up.PNG"); }
+.wow-sb-up:active { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-ScrollBar-ScrollUpButton-Down.PNG"); }
+.wow-sb-down { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-ScrollBar-ScrollDownButton-Up.PNG"); }
+.wow-sb-down:active { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-ScrollBar-ScrollDownButton-Down.PNG"); }
+
+.wow-sb-track { position: relative; flex: 1; width: 16px; background: rgba(0, 0, 0, 0.32); border-left: 1px solid rgba(90, 80, 62, 0.35); border-right: 1px solid rgba(90, 80, 62, 0.35); }
+.wow-sb-thumb {
+  position: absolute; left: 0; top: 0; width: 16px; height: 24px;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-ScrollBar-Knob.PNG");
+  background-size: 16px 24px; background-repeat: no-repeat; cursor: grab;
+}
+.wow-sb-thumb:active { cursor: grabbing; }
+
+.money-inline { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; color: #ffffff; text-shadow: 1px 1px 0 #000; }
+.coin-ico { width: 12px; height: 12px; display: inline-block; vertical-align: -1px; }
+
+/* ==========================================================================
+   FLOATING WOW GAMETOOLTIP & CONFIRMATION MODAL
+   ========================================================================== */
+.wow-tooltip {
+  position: fixed;
+  z-index: 150;
+  min-width: min(220px, calc(100vw - 16px));
+  max-width: min(292px, calc(100vw - 16px));
+  pointer-events: none;
+  background: rgba(11, 12, 20, 0.95);
+  border-radius: 4px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.92);
+}
+
+.wow-tooltip[hidden] { display: none; }
+.tt-corner, .tt-edge { position: absolute; pointer-events: none; }
+.tt-corner { width: 12px; height: 12px; background-size: 12px 12px; }
+.tt-corner.tl { top: -2px; left: -2px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-TL.PNG"); }
+.tt-corner.tr { top: -2px; right: -2px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-TR.PNG"); }
+.tt-corner.bl { bottom: -2px; left: -2px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-BL.PNG"); }
+.tt-corner.br { bottom: -2px; right: -2px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-BR.PNG"); }
+.tt-edge.t { top: -2px; left: 10px; right: 10px; height: 12px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-T.PNG"); background-repeat: repeat-x; background-size: auto 12px; }
+.tt-edge.b { bottom: -2px; left: 10px; right: 10px; height: 12px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-B.PNG"); background-repeat: repeat-x; background-size: auto 12px; }
+.tt-edge.l { left: -2px; top: 10px; bottom: 10px; width: 12px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-L.PNG"); background-repeat: repeat-y; background-size: 12px auto; }
+.tt-edge.r { right: -2px; top: 10px; bottom: 10px; width: 12px; background-image: url("/azerothexperience/assets/classic/Tooltips/UI-Tooltip-R.PNG"); background-repeat: repeat-y; background-size: 12px auto; }
+
+.wow-tooltip-inner { position: relative; z-index: 2; padding: 9px 11px; font-size: 11.5px; line-height: 1.38; text-shadow: 1px 1px 0 #000; }
+.tt-title { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+.tt-row { display: flex; justify-content: space-between; gap: 12px; }
+.tt-armory { overflow-wrap: anywhere; }
+.tt-armory > div { white-space: pre-line; }
+.tt-armory .tt-row > :last-child { text-align: right; }
+.wow-tooltip .tt-armory { max-height: calc(100dvh - 36px); overflow-x: hidden; overflow-y: auto; }
+.tt-white  { color: #ffffff; }
+.tt-green  { color: #1eff00; }
+.tt-gold   { color: #ffd100; }
+.tt-muted  { color: #9d9d9d; }
+.tt-cyan   { color: #69ccf0; }
+.tt-flavor { color: #ffd100; font-style: italic; margin-top: 3px; }
+.tt-divider { height: 1px; background: rgba(190, 175, 130, 0.26); margin: 6px 0; }
+.tt-ms-head { font-size: 10.5px; font-weight: 700; color: #ffd100; margin-bottom: 2px; }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 130; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.58); }
+.modal-backdrop[hidden] { display: none; }
+.wow-dialog {
+  width: 340px; max-width: calc(100vw - 24px);
+  padding: 18px 20px 16px; text-align: center;
+  background-color: #120f0c;
+  background-image: url("/azerothexperience/assets/classic/DialogFrame/UI-DialogBox-Background-Dark.PNG");
+  border: 2px solid #9b8861; border-radius: 6px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.92), inset 0 0 0 2px #261f16;
+}
+.wow-dialog-title { font-family: var(--font-title); font-size: 14px; font-weight: 700; color: var(--wow-gold); text-shadow: 1px 1px 0 #000; margin-bottom: 8px; }
+.wow-dialog-item { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; margin-bottom: 8px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(155, 136, 97, 0.45); border-radius: 3px; font-size: 12px; font-weight: 700; }
+.wow-dialog-item img { width: 24px; height: 24px; border-radius: 2px; }
+.wow-dialog-body { font-size: 12px; color: #e6decb; margin: 0 0 10px; line-height: 1.4; }
+.wow-dialog-price { font-size: 13px; font-weight: 700; margin-bottom: 14px; }
+.wow-dialog-actions { display: flex; justify-content: center; gap: 12px; }

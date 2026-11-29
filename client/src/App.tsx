@@ -8,17 +8,25 @@ import {
   getItemIconUrl,
   getWowheadItemUrl,
   isFlavorId,
+  normalizeFaction,
+  normalizeFlavorId,
+  normalizeItemKey,
+  normalizePartitionKey,
   parseDatasetIndex,
   resolveItemMetadata,
+  type AlertCondition,
   type AlertRule,
   type Capabilities,
+  type CustomCharacterInput,
   type DatasetBlockMeta,
   type DatasetIndex,
   type FactionPartition,
   type FlavorId,
+  type LinkedCharacter,
   type NotificationItem,
   type PriceHistoryPoint,
   type ShoppingList,
+  type UserPreferences,
   type WowheadItemMatch,
 } from '@marketsync/shared';
 import { AlertsPanel } from './components/AlertsPanel.js';
@@ -33,8 +41,10 @@ import { MobileApp, type MobileAppProps } from './components/MobileApp.js';
 import { ShoppingListsPanel } from './components/ShoppingListsPanel.js';
 import {
   createAlertRule,
+  createCustomCharacter,
   DEFAULT_CAPABILITIES,
   deleteAlertRule,
+  deleteCustomCharacter,
   evaluateNotificationsNow,
   fetchAlerts,
   fetchAuthMe,
@@ -42,12 +52,17 @@ import {
   fetchDatasetIndexRaw,
   fetchItemMatches,
   fetchNotifications,
+  fetchPreferences,
   logoutAuth,
   markNotificationRead,
+  savePreferences,
+  sendTestEmail,
   syncCloudList,
   toggleAlertRule,
   updateNotificationSettings,
   type AuthMeResponse,
+  type CreateAlertInput,
+  type TestEmailResult,
 } from './lib/api.js';
 import {
   createDefaultList,
@@ -67,13 +82,15 @@ import {
   type SortField,
 } from './lib/snapshotClient.js';
 import { selectHistoryBlocks, type HistoryHours } from './lib/priceHistory.js';
+import { selectRecentBlocks, type MarketStats } from './lib/marketStats.js';
 import { blockPathForRoute, buildDeepLink, parseDeepLink } from './lib/deepLink.js';
 import {
-  HOME_FACTIONS, hasFactionMarkets, initialHomeFaction, marketChoices, partitionSelectorLabel, resolveMarket,
+  HOME_FACTIONS, hasFactionMarkets, initialHomeFaction, isHomeFaction, marketChoices, partitionSelectorLabel, resolveMarket,
   saveHomeFaction, type HomeFaction,
 } from './lib/marketSelection.js';
 import type { ItemAnalyticsDetails } from './lib/marketAnalytics.js';
 import { getCachedAnalytics, loadPreparedAnalytics } from './lib/preparedAnalytics.js';
+import { useClassicPresence } from './lib/presence.js';
 import { ERA_THEMES } from './themes/themes.js';
 
 type MainViewTab = 'ah' | 'analytics' | 'craft' | 'lists' | 'alerts' | 'explore';
@@ -105,25 +122,117 @@ const mobileSortOptions = {
 // sets the flavor, ruleset, faction, view, snapshot hour and item before data arrives.
 const initialRoute = typeof window === 'undefined' ? null : parseDeepLink(window.location.pathname);
 
+interface InitialQueryState {
+  tab?: MainViewTab;
+  flavor?: FlavorId;
+  partition?: string;
+  faction?: FactionPartition;
+  itemKey?: string;
+}
+
+const QUERY_TABS = new Set<MainViewTab>(['ah', 'analytics', 'craft', 'lists', 'alerts']);
+const QUERY_FACTIONS = new Set<string>([
+  'Alliance',
+  'Horde',
+  'Neutral',
+  'CrossFaction',
+  'Commodities',
+]);
+
+function parseInitialQueryParams(search: string): InitialQueryState {
+  const params = new URLSearchParams(search);
+  const out: InitialQueryState = {};
+
+  const rawTab = params.get('tab')?.trim();
+  if (rawTab && QUERY_TABS.has(rawTab as MainViewTab)) {
+    out.tab = rawTab as MainViewTab;
+  }
+
+  const rawFlavor = params.get('flavor')?.trim();
+  if (rawFlavor) {
+    if (isFlavorId(rawFlavor)) {
+      out.flavor = rawFlavor;
+    } else {
+      try {
+        out.flavor = normalizeFlavorId(rawFlavor);
+      } catch {
+        // Ignore unrecognized flavor query values
+      }
+    }
+  }
+
+  const rawPartition = params.get('partition')?.trim();
+  if (rawPartition) {
+    out.partition = rawPartition;
+  }
+
+  const rawFaction = params.get('faction')?.trim();
+  if (rawFaction) {
+    const normalized = normalizeFaction(rawFaction);
+    if (QUERY_FACTIONS.has(normalized)) {
+      out.faction = normalized;
+    }
+  }
+
+  const rawItem = params.get('item')?.trim();
+  if (rawItem) {
+    try {
+      out.itemKey = normalizeItemKey(rawItem).canonicalKey;
+    } catch {
+      // Ignore invalid item query values
+    }
+  }
+
+  return out;
+}
+
+const initialQuery: InitialQueryState =
+  typeof window === 'undefined' ? {} : parseInitialQueryParams(window.location.search);
+
+const initialTab: MainViewTab =
+  initialQuery.tab ?? (initialRoute?.action === 'analytics' ? 'analytics' : 'ah');
+const initialMobileTab: MobileAppProps['activeTab'] =
+  initialTab === 'alerts'
+    ? 'alerts'
+    : initialTab === 'lists'
+      ? 'shopping'
+      : initialTab === 'analytics'
+        ? 'analytics'
+        : initialTab === 'craft'
+          ? 'craft'
+          : 'market';
+const initialFlavor: FlavorId = initialRoute?.flavor ?? initialQuery.flavor ?? 'forever';
+const initialPartition: string =
+  initialRoute?.ruleset ??
+  (initialQuery.partition
+    ? normalizePartitionKey(initialFlavor, initialQuery.partition).key
+    : 'pvp');
+const initialMarketFaction: FactionPartition | undefined =
+  initialRoute?.faction ?? initialQuery.faction;
+const initialBrowseItemKey =
+  initialRoute?.itemKey ?? (initialTab !== 'alerts' ? initialQuery.itemKey : undefined);
+const initialAlertItemKey =
+  initialTab === 'alerts' ? (initialQuery.itemKey ?? initialRoute?.itemKey) : undefined;
+const hasExplicitUrlFlavor = Boolean(initialRoute?.flavor || initialQuery.flavor);
+const hasExplicitUrlPartition = Boolean(initialRoute?.ruleset || initialQuery.partition);
+const hasExplicitUrlFaction = Boolean(initialRoute?.faction || initialQuery.faction);
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<MainViewTab>(
-    () => (initialRoute?.action === 'analytics' ? 'analytics' : 'ah'),
-  );
+  const [activeTab, setActiveTab] = useState<MainViewTab>(initialTab);
   const [mapOpened, setMapOpened] = useState(false);
   const [mobileLayout, setMobileLayout] = useState(() => window.matchMedia(mobileLayoutQuery).matches);
-  const [mobileTab, setMobileTab] = useState<MobileAppProps['activeTab']>('market');
+  const [mobileTab, setMobileTab] = useState<MobileAppProps['activeTab']>(initialMobileTab);
   const mobileRealmPicker = useRef<HTMLDialogElement>(null);
-  const [flavor, setFlavor] = useState<FlavorId>(() => {
-    if (initialRoute) return initialRoute.flavor;
-    const edition = new URLSearchParams(window.location.search).get('flavor');
-    return isFlavorId(edition) ? edition : 'forever';
-  });
+  const [flavor, setFlavor] = useState<FlavorId>(initialFlavor);
   const headerRef = useRef<HTMLElement>(null);
 
   const [capabilities, setCapabilities] = useState<Capabilities>(
     DEFAULT_CAPABILITIES,
   );
   const [auth, setAuth] = useState<AuthMeResponse>({ authenticated: false });
+  const [preferences, setPreferences] = useState<UserPreferences | null>(null);
+  const [presenceReady, setPresenceReady] = useState(false);
+  const preferencesAppliedRef = useRef(false);
 
   // Dataset index & snapshot state
   const [datasetIndex, setDatasetIndex] = useState<DatasetIndex | null>(null);
@@ -138,14 +247,14 @@ export function App() {
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
 
   // Market selectors & filters
-  const [partitionKey, setPartitionKey] = useState<string>(() => initialRoute?.ruleset ?? 'pvp');
+  const [partitionKey, setPartitionKey] = useState<string>(initialPartition);
   // The player's own faction (remembered) and the market being browsed, which
   // is that faction's AH or a shared market such as Neutral.
-  const [homeFaction, setHomeFaction] = useState<HomeFaction>(() => initialHomeFaction(initialRoute?.faction));
-  const [faction, setFaction] = useState<FactionPartition>(() => initialRoute?.faction ?? homeFaction);
+  const [homeFaction, setHomeFaction] = useState<HomeFaction>(() => initialHomeFaction(initialMarketFaction));
+  const [faction, setFaction] = useState<FactionPartition>(() => initialMarketFaction ?? homeFaction);
   // Item named in a deep link, opened once its rows are ready.
-  const pendingItemKey = useRef<string | undefined>(initialRoute?.itemKey);
-  const [itemRestored, setItemRestored] = useState(!initialRoute?.itemKey);
+  const pendingItemKey = useRef<string | undefined>(initialBrowseItemKey);
+  const [itemRestored, setItemRestored] = useState(!initialBrowseItemKey);
   const [search, setSearch] = useState<string>('');
   const [exactMatch, setExactMatch] = useState<boolean>(false);
   const [qualityFilter, setQualityFilter] = useState<string>('all');
@@ -247,9 +356,50 @@ export function App() {
     }
   }, []);
 
+  const applyPreferencesOnBoot = useCallback(
+    (prefs: UserPreferences | null, characters: LinkedCharacter[]) => {
+      if (preferencesAppliedRef.current || !prefs) return;
+      preferencesAppliedRef.current = true;
+
+      const activeChar = prefs.activeCharacterId
+        ? characters.find((c) => c.id === prefs.activeCharacterId)
+        : undefined;
+
+      const prefFlavor = prefs.defaultFlavor ?? activeChar?.flavor ?? null;
+      const effectiveFlavor =
+        !hasExplicitUrlFlavor && prefFlavor && isFlavorId(prefFlavor)
+          ? prefFlavor
+          : initialFlavor;
+
+      if (!hasExplicitUrlFlavor && prefFlavor && isFlavorId(prefFlavor) && prefFlavor !== initialFlavor) {
+        setFlavor(prefFlavor);
+      }
+
+      const prefPartition =
+        prefs.defaultPartition ?? activeChar?.ruleset ?? activeChar?.realmSlug ?? null;
+      const sameFlavorContext =
+        !hasExplicitUrlFlavor || !prefFlavor || prefFlavor === effectiveFlavor;
+      if (!hasExplicitUrlPartition && prefPartition && sameFlavorContext) {
+        setPartitionKey(normalizePartitionKey(effectiveFlavor, prefPartition).key);
+      }
+
+      const prefFaction = prefs.defaultFaction ?? activeChar?.faction ?? null;
+      if (!hasExplicitUrlFaction && prefFaction) {
+        const normalizedFaction = normalizeFaction(prefFaction);
+        if (isHomeFaction(normalizedFaction)) {
+          saveHomeFaction(normalizedFaction);
+          setHomeFaction(normalizedFaction);
+        }
+        setFaction(normalizedFaction);
+      }
+    },
+    [],
+  );
+
   const refreshAccountData = useCallback(async (caps: Capabilities) => {
     if (!caps.oauth && !caps.persistence) {
       setAuth({ authenticated: false });
+      setPreferences(null);
       return;
     }
     const me = await fetchAuthMe();
@@ -260,14 +410,23 @@ export function App() {
       setNotificationEmail(initialEmail);
     }
     if (me.authenticated && caps.persistence) {
-      const [alertsRes, notifRes] = await Promise.all([
+      const [alertsRes, notifRes, fetchedPrefs] = await Promise.all([
         fetchAlerts(),
         fetchNotifications(),
+        me.preferences
+          ? Promise.resolve(me.preferences)
+          : fetchPreferences()
+              .then((r) => r.preferences)
+              .catch(() => null),
       ]);
       if (alertsRes.ok && alertsRes.data) setAlerts(alertsRes.data);
       if (notifRes.ok && notifRes.data) setNotifications(notifRes.data);
+      if (fetchedPrefs) {
+        setPreferences(fetchedPrefs);
+        applyPreferencesOnBoot(fetchedPrefs, me.characters ?? []);
+      }
     }
-  }, []);
+  }, [applyPreferencesOnBoot]);
 
   // Initial mount: capabilities + auth + dataset index
   useEffect(() => {
@@ -281,11 +440,18 @@ export function App() {
       if (!active) return;
       setCapabilities(caps);
       await refreshAccountData(caps);
+      if (active) setPresenceReady(true);
     })();
   return () => {
       active = false;
     };
   }, [loadIndex, refreshAccountData]);
+
+  useClassicPresence({
+    enabled: !harborAuction && presenceReady,
+    identityKey: `${auth.authenticated ? (auth.user?.id ?? 'auth') : 'guest'}:${preferences?.activeCharacterId ?? ''}`,
+    flavor,
+  });
 
   useEffect(() => {
     if (!harborAuction || window.parent === window || selectedItem) return;
@@ -640,6 +806,30 @@ export function App() {
     setAnalyticsCategory('all');
   }, [flavor]);
 
+  // Sales speed and typical prices for the selected market, from the last day of
+  // consecutive hourly scans. Shared by Craft, Money Makers and the item view.
+  const [marketStatsState, setMarketStatsState] = useState<{ key: string; stats: MarketStats } | null>(null);
+  const marketStatsKey = JSON.stringify([selectedBlockPath, partitionKey, faction]);
+  const marketStats = marketStatsState?.key === marketStatsKey ? marketStatsState.stats : null;
+  const wantsMarketStats = isAnalyticsVisible || isCraftVisible || Boolean(inspected);
+  useEffect(() => {
+    if (!wantsMarketStats || !activeBlockMeta || !selectedBlockPath) return;
+    if (marketStatsState?.key === marketStatsKey) return;
+    const controller = new AbortController();
+    const blocks = selectRecentBlocks(flavorBlocks, activeBlockMeta).map((b) => ({
+      path: b.path, flavor: b.flavor, timestamp: b.timestamp, analyticsReady: b.analyticsReady,
+    }));
+    void snapshotClient.getMarketStats({
+      currentPath: selectedBlockPath, flavor, blocks, partitionKey, faction,
+    }, controller.signal)
+      .then(({ stats }) => {
+        if (!controller.signal.aborted) setMarketStatsState({ key: marketStatsKey, stats });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [wantsMarketStats, activeBlockMeta, selectedBlockPath, flavorBlocks, flavor, partitionKey, faction,
+    marketStatsKey, marketStatsState?.key]);
+
   useEffect(() => {
     if (!isAnalyticsVisible || !activeBlockMeta || !selectedBlockPath) {
       return;
@@ -786,8 +976,11 @@ export function App() {
   const handleLogout = async () => {
     await logoutAuth();
     setAuth({ authenticated: false });
+    setPreferences(null);
+    setNotificationEmail('');
     setAlerts([]);
     setNotifications([]);
+    preferencesAppliedRef.current = false;
   };
 
   const handleSaveEmail = async (email: string) => {
@@ -800,18 +993,110 @@ export function App() {
     }
   };
 
-  const handleCreateAlert = async (payload: {
-    flavor: FlavorId;
-    partitionKey: string;
-    faction: FactionPartition;
-    itemKey: string;
-    maxPriceCopper: number;
-    emailEnabled: boolean;
-  }) => {
+  const handleSendTestEmail = async (input: {
+    condition: AlertCondition;
+    urgent: boolean;
+    to?: string;
+  }): Promise<TestEmailResult> => {
+    const res = await sendTestEmail(input);
+    if (res.sent) {
+      setAlertsStatus(res.message ?? `Test email sent via ${res.provider}.`);
+    } else if (!res.configured) {
+      setAlertsStatus(
+        res.message ??
+          'Email delivery provider awaits domain setup; preview template is active.',
+      );
+    } else if (!res.ok) {
+      setAlertsStatus(res.error ?? res.message ?? 'Failed to send test email.');
+    }
+    return res;
+  };
+
+  const handleSelectCharacter = async (character: LinkedCharacter) => {
+    const nextFlavor = character.flavor;
+    const rawPartition = character.ruleset ?? character.realmSlug;
+    const fallbackPartition =
+      FLAVORS[nextFlavor].knownPartitions[0]?.slug ??
+      (nextFlavor === 'retail' ? 'region' : partitionKey);
+    const nextPartition = rawPartition
+      ? normalizePartitionKey(nextFlavor, rawPartition).key
+      : fallbackPartition;
+
+    const candidateFaction = character.faction
+      ? normalizeFaction(character.faction)
+      : homeFaction;
+    if (isHomeFaction(candidateFaction)) {
+      saveHomeFaction(candidateFaction);
+      setHomeFaction(candidateFaction);
+    }
+
+    setFlavor(nextFlavor);
+    setArchivePath('');
+    setPartitionKey(nextPartition);
+    setFaction(candidateFaction);
+    setRowsReadyPath('');
+    setPage(1);
+    closeItem();
+
+    if (capabilities.persistence && auth.authenticated) {
+      try {
+        const { preferences: updated } = await savePreferences({
+          activeCharacterId: character.id,
+          defaultFlavor: nextFlavor,
+          defaultPartition: nextPartition,
+          defaultFaction: candidateFaction,
+        });
+        setPreferences(updated);
+      } catch (err) {
+        setAlertsStatus(
+          err instanceof Error
+            ? err.message
+            : 'Switched market, but failed to persist active character.',
+        );
+        return;
+      }
+    }
+
+    setAlertsStatus(
+      `Selected ${character.name} (${FLAVORS[nextFlavor].shortLabel} / ${nextPartition} / ${candidateFaction}).`,
+    );
+  };
+
+  const handleCreateCustomCharacter = async (input: CustomCharacterInput) => {
+    const { character } = await createCustomCharacter(input);
+    setAuth((prev) => ({
+      ...prev,
+      characters: [...(prev.characters ?? []), character],
+    }));
+    setAlertsStatus(`Added custom character ${character.name}.`);
+  };
+
+  const handleDeleteCharacter = async (id: string) => {
+    try {
+      await deleteCustomCharacter(id);
+      setAuth((prev) => ({
+        ...prev,
+        characters: (prev.characters ?? []).filter((ch) => ch.id !== id),
+      }));
+      if (preferences?.activeCharacterId === id) {
+        const { preferences: updated } = await savePreferences({
+          activeCharacterId: null,
+        });
+        setPreferences(updated);
+      }
+      setAlertsStatus('Custom character deleted.');
+    } catch (err) {
+      setAlertsStatus(
+        err instanceof Error ? err.message : 'Failed to delete custom character.',
+      );
+    }
+  };
+
+  const handleCreateAlert = async (payload: CreateAlertInput) => {
     const res = await createAlertRule(payload);
     if (res.ok) {
       setAlertsStatus(
-        `Created price alert for ${resolveItemMetadata(payload.itemKey, payload.flavor).name}.`,
+        `Created ${payload.urgent ? 'urgent ' : ''}alert for ${resolveItemMetadata(payload.itemKey, payload.flavor).name}.`,
       );
       const refreshed = await fetchAlerts();
       if (refreshed.ok && refreshed.data) setAlerts(refreshed.data);
@@ -866,7 +1151,9 @@ export function App() {
       partitionKey,
       faction,
       itemKey: item.itemKey,
+      condition: 'below',
       maxPriceCopper,
+      thresholdValue: maxPriceCopper,
       emailEnabled: true,
     });
     setActiveTab('alerts');
@@ -1030,11 +1317,17 @@ export function App() {
       activeFlavor={flavor}
       activePartition={partitionKey}
       activeFaction={faction}
+      activeCharacterId={preferences?.activeCharacterId ?? null}
+      initialItemKey={initialAlertItemKey}
       notificationEmail={notificationEmail}
       alerts={alerts}
       notifications={notifications}
       statusMessage={alertsStatus}
       onSaveEmail={handleSaveEmail}
+      onSendTestEmail={handleSendTestEmail}
+      onSelectCharacter={handleSelectCharacter}
+      onCreateCustomCharacter={handleCreateCustomCharacter}
+      onDeleteCharacter={handleDeleteCharacter}
       onCreateAlert={handleCreateAlert}
       onToggleAlert={handleToggleAlert}
       onDeleteAlert={handleDeleteAlert}
@@ -1067,9 +1360,24 @@ export function App() {
       showAnalyticsTitle={harborAuction}
       canCreateAlert={Boolean(capabilities.persistence && auth.authenticated)}
       onQuickAlert={handleQuickAlert}
+      snapshotPath={selectedBlockPath}
+      marketStats={marketStats}
     />
   );
-  const craftPanel = <CraftProfitPanel flavor={flavor} path={selectedBlockPath} partitionKey={partitionKey} faction={faction} />;
+  const craftPanel = <CraftProfitPanel flavor={flavor} path={selectedBlockPath} partitionKey={partitionKey} faction={faction} marketStats={marketStats} />;
+  // Shared by the desktop and mobile Analytics, so both layouts offer Money Makers.
+  const moneyMakersPanel = (
+    <MoneyMakersPanel
+      flavor={flavor}
+      path={selectedBlockPath}
+      partitionKey={partitionKey}
+      faction={faction}
+      analytics={marketAnalytics}
+      windowLabel={ANALYTICS_WINDOW_LABELS[analyticsHours] ?? `${analyticsHours}-hour`}
+      onSelectItem={(row) => openItem(row)}
+      marketStats={marketStats}
+    />
+  );
 
   const toggleExplore = () => {
     closeItem();
@@ -1244,6 +1552,7 @@ export function App() {
                 activeCategory={analyticsCategory}
                 onCategoryChange={setAnalyticsCategory}
                 onSelectItem={openItem}
+                moneyMakers={moneyMakersPanel}
               />
             );
           }}
@@ -1328,7 +1637,15 @@ export function App() {
                 )}
               </div>
               <div className="ms-auth-bar">
-              {auth.authenticated && auth.user ? (
+                <a
+                  href="/azerothexperience/"
+                  className="ms-btn ms-btn-ghost ms-btn-xs"
+                  data-testid="azeroth-experience-link"
+                  title="Switch to the interactive Azeroth Experience HUD"
+                >
+                  Switch to Azeroth Experience
+                </a>
+                {auth.authenticated && auth.user ? (
                 <>
                   <span className="ms-user-pill" data-testid="user-battletag">
                     {auth.user.battletag}
@@ -2062,17 +2379,7 @@ export function App() {
               activeCategory={analyticsCategory}
               onCategoryChange={setAnalyticsCategory}
               onSelectItem={openItem}
-              moneyMakers={
-                <MoneyMakersPanel
-                  flavor={flavor}
-                  path={selectedBlockPath}
-                  partitionKey={partitionKey}
-                  faction={faction}
-                  analytics={marketAnalytics}
-                  windowLabel={ANALYTICS_WINDOW_LABELS[analyticsHours] ?? `${analyticsHours}-hour`}
-                  onSelectItem={(row) => openItem(row)}
-                />
-              }
+              moneyMakers={moneyMakersPanel}
             />}
           </div>
         )}

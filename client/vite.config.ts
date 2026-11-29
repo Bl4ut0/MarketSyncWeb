@@ -21,6 +21,7 @@ export default defineConfig({
       input: {
         main: path.resolve(clientDir, 'index.html'),
         harborAuction: path.resolve(clientDir, 'harbor-auction.html'),
+        azerothExperience: path.resolve(clientDir, 'azerothexperience/index.html'),
       },
     },
   },

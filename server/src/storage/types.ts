@@ -1,11 +1,26 @@
 import type {
+  AdminRole,
+  AdminUserRecord,
   AlertCondition,
   AlertRule,
+  AnnouncementCategory,
+  AnnouncementRecord,
+  ChatBadgeId,
+  ChatModerationAction,
+  ChatModerationRecord,
+  ChatModerationStatus,
+  ChatReportReason,
+  ChatReportRecord,
+  ChatReportStatus,
+  CustomCharacterInput,
   FactionPartition,
   FlavorId,
   LinkedCharacter,
   NotificationItem,
   ShoppingList,
+  UserBagEntry,
+  UserFavoriteItem,
+  UserPreferences,
 } from '@marketsync/shared';
 
 export interface UserRecord {
@@ -76,7 +91,10 @@ export interface CreateAlertRuleInput {
   faction: FactionPartition;
   itemKey: string;
   condition?: AlertCondition;
-  maxPriceCopper: number;
+  maxPriceCopper?: number;
+  thresholdValue?: number;
+  urgent?: boolean;
+  note?: string;
   enabled?: boolean;
   notifyOnsite?: boolean;
   emailEnabled?: boolean;
@@ -89,6 +107,9 @@ export interface UpdateAlertRuleInput {
   faction?: FactionPartition;
   condition?: AlertCondition;
   maxPriceCopper?: number;
+  thresholdValue?: number;
+  urgent?: boolean;
+  note?: string | null;
   enabled?: boolean;
   notifyOnsite?: boolean;
   emailEnabled?: boolean;
@@ -104,9 +125,72 @@ export interface CreateNotificationInput {
   itemName: string;
   observedPriceCopper: number;
   thresholdPriceCopper: number;
+  condition?: AlertCondition;
+  observedValue?: number;
+  thresholdValue?: number;
+  deltaQty?: number;
+  soldPerDay?: number;
+  urgent?: boolean;
   snapshotTimestamp: number;
   read?: boolean;
   emailed?: boolean;
+}
+
+export interface UpsertUserPreferencesInput {
+  activeCharacterId?: string | null;
+  defaultFlavor?: FlavorId | null;
+  defaultPartition?: string | null;
+  defaultFaction?: FactionPartition | null;
+  sceneId?: string | null;
+  bagIcons?: Record<string, string> | null;
+  chatBadge?: ChatBadgeId | null;
+  favorites?: UserFavoriteItem[];
+  bags?: Record<string, UserBagEntry> | null;
+}
+
+export interface GrantAdminInput {
+  bnetId: string;
+  battletag: string;
+  role?: AdminRole;
+  grantedBy: string;
+}
+
+export interface CreateChatReportInput {
+  messageId: number;
+  messageAuthor: string;
+  messageUserId?: string | null;
+  messageBattletag?: string | null;
+  messageText: string;
+  messageFaction: string;
+  messageFlavor: string;
+  messageCreatedAt: number;
+  reporterUserId: string;
+  reporterBattletag: string;
+  reason: ChatReportReason;
+  details?: string | null;
+}
+
+export interface UpdateChatReportInput {
+  status: ChatReportStatus;
+  resolvedBy: string;
+  resolutionNote?: string | null;
+}
+
+export interface CreateChatModerationInput {
+  targetUserId: string;
+  targetBattletag?: string | null;
+  action: ChatModerationAction;
+  reason?: string | null;
+  issuedBy: string;
+  expiresAt?: number | null;
+}
+
+export interface CreateAnnouncementInput {
+  title: string;
+  body: string;
+  category?: AnnouncementCategory;
+  pinned?: boolean;
+  authorBattletag: string;
 }
 
 export interface SnapshotCursorRecord {
@@ -151,6 +235,22 @@ export interface StorageAdapter {
   listUserCharacters(
     userId: string,
   ): LinkedCharacter[] | Promise<LinkedCharacter[]>;
+  createCustomCharacter(
+    userId: string,
+    input: CustomCharacterInput,
+  ): LinkedCharacter | Promise<LinkedCharacter>;
+  deleteCustomCharacter(
+    userId: string,
+    characterId: string,
+  ): boolean | Promise<boolean>;
+
+  getUserPreferences(
+    userId: string,
+  ): UserPreferences | null | Promise<UserPreferences | null>;
+  upsertUserPreferences(
+    userId: string,
+    input: UpsertUserPreferencesInput,
+  ): UserPreferences | Promise<UserPreferences>;
 
   listUserLists(userId: string): SyncedListRecord[] | Promise<SyncedListRecord[]>;
   createUserList(
@@ -202,6 +302,52 @@ export interface StorageAdapter {
   upsertSnapshotCursor(
     cursor: SnapshotCursorRecord,
   ): void | Promise<void>;
+
+  listAdmins(): AdminUserRecord[] | Promise<AdminUserRecord[]>;
+  getAdminByBnetId(
+    bnetId: string,
+  ): AdminUserRecord | null | Promise<AdminUserRecord | null>;
+  grantAdmin(input: GrantAdminInput): AdminUserRecord | Promise<AdminUserRecord>;
+  revokeAdmin(bnetId: string): boolean | Promise<boolean>;
+  searchUsers(
+    query: string,
+    limit?: number,
+  ): UserRecord[] | Promise<UserRecord[]>;
+
+  createChatReport(
+    input: CreateChatReportInput,
+  ): ChatReportRecord | Promise<ChatReportRecord>;
+  listChatReports(options?: {
+    status?: ChatReportStatus;
+    limit?: number;
+  }): ChatReportRecord[] | Promise<ChatReportRecord[]>;
+  getChatReportById(
+    reportId: string,
+  ): ChatReportRecord | null | Promise<ChatReportRecord | null>;
+  updateChatReport(
+    reportId: string,
+    patch: UpdateChatReportInput,
+  ): ChatReportRecord | null | Promise<ChatReportRecord | null>;
+
+  createChatModeration(
+    input: CreateChatModerationInput,
+  ): ChatModerationRecord | Promise<ChatModerationRecord>;
+  listChatModerations(options?: {
+    activeOnly?: boolean;
+    limit?: number;
+    nowMs?: number;
+  }): ChatModerationRecord[] | Promise<ChatModerationRecord[]>;
+  getActiveChatModeration(
+    userId: string,
+    nowMs?: number,
+  ): ChatModerationStatus | Promise<ChatModerationStatus>;
+  revokeChatModeration(id: string): boolean | Promise<boolean>;
+
+  listAnnouncements(limit?: number): AnnouncementRecord[] | Promise<AnnouncementRecord[]>;
+  createAnnouncement(
+    input: CreateAnnouncementInput,
+  ): AnnouncementRecord | Promise<AnnouncementRecord>;
+  deleteAnnouncement(id: string): boolean | Promise<boolean>;
 
   close(): void | Promise<void>;
 }

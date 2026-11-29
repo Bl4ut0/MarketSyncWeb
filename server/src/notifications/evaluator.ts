@@ -1,19 +1,40 @@
 import {
   MAX_COPPER,
-  formatCopper,
+  computeSoldPerDayFromSeries,
+  getFlavorConfig,
+  isAlertCondition,
   normalizeFaction,
   normalizeItemKey,
   normalizePartitionKey,
   normalizeSnapshot,
   parseDatasetIndex,
   resolveItemMetadata,
+  type AlertCondition,
   type AlertRule,
+  type DatasetBlockMeta,
+  type FactionPartition,
   type FlavorId,
+  type LinkedCharacter,
+  type NormalizedAuctionEntry,
+  type NormalizedPartition,
+  type NormalizedSnapshot,
   type NotificationItem,
+  type SoldPerDaySeriesPoint,
 } from '@marketsync/shared';
 import { normalizeBaseUrl, validateSnapshotPath } from '../proxy.js';
 import type { StorageAdapter } from '../storage/types.js';
 import type { EmailAdapter } from './email.js';
+import { renderAlertEmail } from './templates.js';
+
+const SALES_WINDOW_HOURS = 24;
+const SALES_WINDOW_JITTER_SEC = 600;
+
+export interface EvalLogger {
+  debug?(message: string, meta?: Record<string, unknown>): void;
+  info?(message: string, meta?: Record<string, unknown>): void;
+  warn?(message: string, meta?: Record<string, unknown>): void;
+  error?(message: string, meta?: Record<string, unknown>): void;
+}
 
 function clampObservedCopper(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -21,6 +42,209 @@ function clampObservedCopper(value: number): number {
   if (truncated < 0) return 0;
   if (truncated > MAX_COPPER) return MAX_COPPER;
   return truncated;
+}
+
+interface SnapshotEntryMatch {
+  partition: NormalizedPartition;
+  normFaction: FactionPartition;
+  entry: NormalizedAuctionEntry;
+}
+
+function findEntryInSnapshot(
+  snapshot: NormalizedSnapshot,
+  flavor: FlavorId,
+  partitionKey: string,
+  faction: FactionPartition,
+  itemKey: string,
+): SnapshotEntryMatch | null {
+  const normPartition = normalizePartitionKey(flavor, partitionKey).key;
+  const partition =
+    snapshot.partitions[normPartition] ?? snapshot.partitions[partitionKey];
+  if (!partition) return null;
+
+  const normFaction = normalizeFaction(faction);
+  const factionItems =
+    partition.factions[normFaction] ?? partition.factions[faction];
+  if (!factionItems) return null;
+
+  const normItemKey = normalizeItemKey(itemKey).canonicalKey;
+  const entry = factionItems[normItemKey] ?? factionItems[itemKey];
+  if (!entry) return null;
+
+  return { partition, normFaction, entry };
+}
+
+function selectPriorBlocks(
+  blocks: readonly DatasetBlockMeta[],
+  flavor: FlavorId,
+  excludePath: string,
+  anchorTimestamp: number,
+  simulated: boolean,
+): DatasetBlockMeta[] {
+  if (!Number.isFinite(anchorTimestamp) || anchorTimestamp <= 0) {
+    return [];
+  }
+
+  const earliest =
+    anchorTimestamp - (SALES_WINDOW_HOURS * 3600 + SALES_WINDOW_JITTER_SEC);
+  const byHour = new Map<string, DatasetBlockMeta>();
+
+  for (const block of blocks) {
+    if (block.flavor !== flavor || block.simulated !== simulated) continue;
+    if (block.path === excludePath) continue;
+    if (block.timestamp < earliest || block.timestamp >= anchorTimestamp) continue;
+
+    const slot = `${block.date}/${block.hour}`;
+    const existing = byHour.get(slot);
+    if (
+      !existing ||
+      block.timestamp > existing.timestamp ||
+      (block.timestamp === existing.timestamp &&
+        existing.isLegacyPath &&
+        !block.isLegacyPath)
+    ) {
+      byHour.set(slot, block);
+    }
+  }
+
+  return Array.from(byHour.values())
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, SALES_WINDOW_HOURS);
+}
+
+interface EvaluatedConditionResult {
+  matches: boolean;
+  condition: AlertCondition;
+  observedPriceCopper: number;
+  thresholdPriceCopper: number;
+  observedValue: number;
+  thresholdValue: number;
+  deltaQty: number | null;
+  soldPerDay: number | null;
+  shelfDays: number | null;
+}
+
+async function evaluateRuleCondition(
+  rule: AlertRule,
+  flavor: FlavorId,
+  entry: NormalizedAuctionEntry,
+  snapshot: NormalizedSnapshot,
+  getRecentSnapshots: () => Promise<NormalizedSnapshot[]>,
+): Promise<EvaluatedConditionResult> {
+  const condition: AlertCondition = isAlertCondition(rule.condition)
+    ? rule.condition
+    : 'below';
+  const thresholdValue =
+    rule.thresholdValue || rule.thresholdCopper || rule.maxPriceCopper;
+  const observedPriceCopper = clampObservedCopper(entry.minPrice);
+  const thresholdPriceCopper = clampObservedCopper(
+    condition === 'below' || condition === 'above'
+      ? thresholdValue
+      : (rule.maxPriceCopper ?? 0),
+  );
+
+  switch (condition) {
+    case 'below':
+      return {
+        matches:
+          Number.isFinite(entry.minPrice) &&
+          entry.minPrice > 0 &&
+          entry.minPrice <= thresholdValue,
+        condition,
+        observedPriceCopper,
+        thresholdPriceCopper,
+        observedValue: observedPriceCopper,
+        thresholdValue,
+        deltaQty: null,
+        soldPerDay: null,
+        shelfDays: null,
+      };
+
+    case 'above':
+      return {
+        matches:
+          Number.isFinite(entry.minPrice) && entry.minPrice >= thresholdValue,
+        condition,
+        observedPriceCopper,
+        thresholdPriceCopper,
+        observedValue: observedPriceCopper,
+        thresholdValue,
+        deltaQty: null,
+        soldPerDay: null,
+        shelfDays: null,
+      };
+
+    case 'qty_below': {
+      const observedQty = Number.isFinite(entry.totalQty)
+        ? Math.max(0, Math.trunc(entry.totalQty))
+        : 0;
+      return {
+        matches:
+          Number.isFinite(entry.totalQty) && entry.totalQty <= thresholdValue,
+        condition,
+        observedPriceCopper,
+        thresholdPriceCopper,
+        observedValue: observedQty,
+        thresholdValue,
+        deltaQty: null,
+        soldPerDay: null,
+        shelfDays: null,
+      };
+    }
+
+    case 'qty_above': {
+      const observedQty = Number.isFinite(entry.totalQty)
+        ? Math.max(0, Math.trunc(entry.totalQty))
+        : 0;
+      return {
+        matches:
+          Number.isFinite(entry.totalQty) && entry.totalQty >= thresholdValue,
+        condition,
+        observedPriceCopper,
+        thresholdPriceCopper,
+        observedValue: observedQty,
+        thresholdValue,
+        deltaQty: null,
+        soldPerDay: null,
+        shelfDays: null,
+      };
+    }
+
+    case 'sales_above': {
+      const snapshots = await getRecentSnapshots();
+      const observations: SoldPerDaySeriesPoint[] = snapshots.map((snap) => {
+        const match = findEntryInSnapshot(
+          snap,
+          flavor,
+          rule.partitionKey,
+          rule.faction,
+          rule.itemKey,
+        );
+        if (!match || !Number.isFinite(match.entry.totalQty)) {
+          return { timestamp: snap.timestamp, totalQty: 0, present: false };
+        }
+        return {
+          timestamp: snap.timestamp,
+          totalQty: match.entry.totalQty,
+          present: true,
+        };
+      });
+
+      const stats = computeSoldPerDayFromSeries(observations);
+      const soldPerDay = stats.soldPerDay;
+      return {
+        matches: soldPerDay !== null && soldPerDay >= thresholdValue,
+        condition,
+        observedPriceCopper,
+        thresholdPriceCopper,
+        observedValue: soldPerDay ?? 0,
+        thresholdValue,
+        deltaQty: stats.deltaQty,
+        soldPerDay,
+        shelfDays: stats.shelfDays,
+      };
+    }
+  }
 }
 
 export interface EvaluateAlertsOptions {
@@ -31,6 +255,8 @@ export interface EvaluateAlertsOptions {
   flavor?: FlavorId;
   snapshotPath?: string;
   userId?: string;
+  publicBaseUrl?: string;
+  logger?: EvalLogger;
 }
 
 export interface EvaluateAlertsResult {
@@ -82,6 +308,7 @@ export async function evaluatePriceAlerts(
   const evaluatedFlavors: FlavorId[] = [];
   const evaluatedSnapshots: string[] = [];
   const notifications: NotificationItem[] = [];
+  const userCharsCache = new Map<string, LinkedCharacter[]>();
   let triggeredCount = 0;
   let emailedCount = 0;
   let skippedDuplicateCount = 0;
@@ -125,29 +352,100 @@ export async function evaluatePriceAlerts(
     evaluatedFlavors.push(flavor);
     evaluatedSnapshots.push(snapPath);
 
+    const anchorTimestamp = snapshot.timestamp || targetBlock.timestamp;
+    const priorBlocks = selectPriorBlocks(
+      datasetIndex.blocks,
+      flavor,
+      snapPath,
+      anchorTimestamp,
+      snapshot.simulated,
+    );
+    const snapshotCache = new Map<string, NormalizedSnapshot>([
+      [snapPath, snapshot],
+    ]);
+
+    const loadHistoricalSnapshot = async (
+      blockPath: string,
+    ): Promise<NormalizedSnapshot | null> => {
+      const validPath = validateSnapshotPath(blockPath);
+      const cached = snapshotCache.get(validPath);
+      if (cached) return cached;
+
+      try {
+        const res = await fetchFn(`${baseUrl}/${validPath}`);
+        if (!res.ok) {
+          options.logger?.warn?.('Skipping unreadable historical snapshot', {
+            flavor,
+            path: validPath,
+            status: res.status,
+          });
+          return null;
+        }
+        const raw = await res.json();
+        const normalized = normalizeSnapshot(raw, flavor);
+        snapshotCache.set(validPath, normalized);
+        return normalized;
+      } catch (err) {
+        options.logger?.warn?.('Failed loading historical snapshot', {
+          flavor,
+          path: validPath,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        return null;
+      }
+    };
+
+    let recentSnapshotsPromise: Promise<NormalizedSnapshot[]> | null = null;
+    const getRecentSnapshots = (): Promise<NormalizedSnapshot[]> => {
+      if (!recentSnapshotsPromise) {
+        recentSnapshotsPromise = (async () => {
+          const loaded = await Promise.all(
+            priorBlocks.map((b) => loadHistoricalSnapshot(b.path)),
+          );
+          const chronological = loaded
+            .filter((s): s is NormalizedSnapshot => s !== null)
+            .sort((a, b) => a.timestamp - b.timestamp);
+          chronological.push(snapshot);
+          return chronological;
+        })();
+      }
+      return recentSnapshotsPromise;
+    };
+
+    let prevSnapshotPromise: Promise<NormalizedSnapshot | null> | null = null;
+    const getPreviousSnapshot = async (): Promise<NormalizedSnapshot | null> => {
+      if (recentSnapshotsPromise) {
+        const series = await recentSnapshotsPromise;
+        return series.length >= 2 ? (series[series.length - 2] ?? null) : null;
+      }
+      if (!prevSnapshotPromise) {
+        const prevBlock = priorBlocks[0];
+        prevSnapshotPromise = prevBlock
+          ? loadHistoricalSnapshot(prevBlock.path)
+          : Promise.resolve(null);
+      }
+      return prevSnapshotPromise;
+    };
+
     for (const rule of flavorRules) {
-      const normPartition = normalizePartitionKey(flavor, rule.partitionKey).key;
-      const partition =
-        snapshot.partitions[normPartition] ??
-        snapshot.partitions[rule.partitionKey];
-      if (!partition) continue;
+      const match = findEntryInSnapshot(
+        snapshot,
+        flavor,
+        rule.partitionKey,
+        rule.faction,
+        rule.itemKey,
+      );
+      if (!match) continue;
 
-      const normFaction = normalizeFaction(rule.faction);
-      const factionItems =
-        partition.factions[normFaction] ?? partition.factions[rule.faction];
-      if (!factionItems) continue;
-
-      const normItemKey = normalizeItemKey(rule.itemKey).canonicalKey;
-      const entry = factionItems[normItemKey] ?? factionItems[rule.itemKey];
-      if (!entry) continue;
-
-      const condition = rule.condition === 'above' ? 'above' : 'below';
-      const thresholdCopper = rule.thresholdCopper ?? rule.maxPriceCopper;
-      const matches =
-        condition === 'above'
-          ? entry.minPrice >= thresholdCopper
-          : entry.minPrice <= thresholdCopper;
-      if (!matches) {
+      const { partition, normFaction, entry } = match;
+      const evaluated = await evaluateRuleCondition(
+        rule,
+        flavor,
+        entry,
+        snapshot,
+        getRecentSnapshots,
+      );
+      if (!evaluated.matches) {
         continue;
       }
 
@@ -160,7 +458,7 @@ export async function evaluatePriceAlerts(
         continue;
       }
 
-      const meta = resolveItemMetadata(entry.itemKey);
+      const meta = resolveItemMetadata(entry.itemKey, flavor);
       const user = await storage.getUserById(rule.userId);
       const wantOnsite =
         (user?.onSiteEnabled ?? true) && rule.notifyOnsite !== false;
@@ -175,7 +473,26 @@ export async function evaluatePriceAlerts(
         continue;
       }
 
-      const observedPrice = clampObservedCopper(entry.minPrice);
+      let deltaQty = evaluated.deltaQty;
+      if (
+        deltaQty === null &&
+        (evaluated.condition === 'qty_below' ||
+          evaluated.condition === 'qty_above')
+      ) {
+        const prevSnapshot = await getPreviousSnapshot();
+        if (prevSnapshot) {
+          const prevMatch = findEntryInSnapshot(
+            prevSnapshot,
+            flavor,
+            rule.partitionKey,
+            rule.faction,
+            rule.itemKey,
+          );
+          if (prevMatch && Number.isFinite(prevMatch.entry.totalQty)) {
+            deltaQty = entry.totalQty - prevMatch.entry.totalQty;
+          }
+        }
+      }
 
       let created: NotificationItem | null = null;
       if (wantOnsite) {
@@ -188,8 +505,18 @@ export async function evaluatePriceAlerts(
             faction: normFaction,
             itemKey: entry.itemKey,
             itemName: meta.name,
-            observedPriceCopper: observedPrice,
-            thresholdPriceCopper: thresholdCopper,
+            observedPriceCopper: evaluated.observedPriceCopper,
+            thresholdPriceCopper: evaluated.thresholdPriceCopper,
+            condition: evaluated.condition,
+            observedValue: evaluated.observedValue,
+            thresholdValue: evaluated.thresholdValue,
+            ...(deltaQty !== null ? { deltaQty } : {}),
+            ...(evaluated.soldPerDay !== null
+              ? { soldPerDay: evaluated.soldPerDay }
+              : {}),
+            ...(rule.urgent !== undefined
+              ? { urgent: Boolean(rule.urgent) }
+              : {}),
             snapshotTimestamp: snapshot.timestamp,
             read: false,
             emailed: false,
@@ -212,22 +539,55 @@ export async function evaluatePriceAlerts(
       triggeredCount += 1;
 
       if (wantEmail && user?.notificationEmail) {
-        const directionVerb = condition === 'above' ? 'rose to' : 'dropped to';
-        const thresholdLabel =
-          condition === 'above' ? 'Your Min Spike Threshold' : 'Your Max Threshold';
-        const subject = `[MarketSync Alert] ${meta.name} ${directionVerb} ${formatCopper(observedPrice)}`;
-        const text = [
-          `MarketSync Price Alert triggered for ${meta.name} (${entry.itemKey})`,
-          `Flavor: ${flavor} | Realm/Ruleset: ${partition.label} (${normFaction})`,
-          `Observed Min Price: ${formatCopper(observedPrice)} (${observedPrice} copper)`,
-          `${thresholdLabel}: ${formatCopper(thresholdCopper)} (${thresholdCopper} copper)`,
-          `Snapshot Time: ${snapshot.isoDate}`,
-        ].join('\n');
+        let matchedCharacter: LinkedCharacter | undefined;
+        if (rule.characterId) {
+          let chars = userCharsCache.get(rule.userId);
+          if (!chars) {
+            try {
+              chars = await storage.listUserCharacters(rule.userId);
+            } catch {
+              chars = [];
+            }
+            userCharsCache.set(rule.userId, chars);
+          }
+          matchedCharacter = chars.find((c) => c.id === rule.characterId);
+        }
+
+        const rendered = renderAlertEmail({
+          condition: evaluated.condition,
+          urgent: Boolean(rule.urgent),
+          flavor,
+          flavorLabel: getFlavorConfig(flavor).label,
+          partitionKey: partition.key,
+          partitionLabel: partition.label,
+          faction: normFaction,
+          itemKey: entry.itemKey,
+          itemId: meta.itemId,
+          itemName: meta.name,
+          quality: meta.quality,
+          iconUrl: meta.iconUrl,
+          observedPriceCopper: evaluated.observedPriceCopper,
+          thresholdPriceCopper: evaluated.thresholdPriceCopper,
+          observedValue: evaluated.observedValue,
+          thresholdValue: evaluated.thresholdValue,
+          totalQty: entry.totalQty,
+          numAuctions: entry.listings,
+          deltaQty,
+          soldPerDay: evaluated.soldPerDay,
+          shelfDays: evaluated.shelfDays,
+          snapshotTimestamp: snapshot.timestamp,
+          characterName: matchedCharacter?.name,
+          characterRealm:
+            matchedCharacter?.realmSlug ?? matchedCharacter?.ruleset,
+          note: rule.note,
+          publicBaseUrl: options.publicBaseUrl,
+        });
 
         const sendRes = await emailAdapter.send({
           to: user.notificationEmail,
-          subject,
-          text,
+          subject: rendered.subject,
+          text: rendered.text,
+          html: rendered.html,
           metadata: {
             ...(created ? { notificationId: created.id } : {}),
             alertRuleId: rule.id,
@@ -235,9 +595,16 @@ export async function evaluatePriceAlerts(
             partitionKey: partition.key,
             faction: normFaction,
             itemKey: entry.itemKey,
-            condition,
-            observedPriceCopper: observedPrice,
-            thresholdPriceCopper: thresholdCopper,
+            condition: evaluated.condition,
+            observedPriceCopper: evaluated.observedPriceCopper,
+            thresholdPriceCopper: evaluated.thresholdPriceCopper,
+            observedValue: evaluated.observedValue,
+            thresholdValue: evaluated.thresholdValue,
+            ...(deltaQty !== null ? { deltaQty } : {}),
+            ...(evaluated.soldPerDay !== null
+              ? { soldPerDay: evaluated.soldPerDay }
+              : {}),
+            urgent: Boolean(rule.urgent),
             snapshotTimestamp: snapshot.timestamp,
           },
         });
@@ -248,6 +615,11 @@ export async function evaluatePriceAlerts(
             created.emailed = true;
           }
           emailedCount += 1;
+        } else {
+          options.logger?.warn?.('Alert email dispatch failed', {
+            alertRuleId: rule.id,
+            error: sendRes.error,
+          });
         }
       }
 
@@ -264,6 +636,13 @@ export async function evaluatePriceAlerts(
       evaluatedAt: new Date().toISOString(),
     });
   }
+
+  options.logger?.info?.('Completed alert evaluation', {
+    evaluatedFlavors,
+    triggeredCount,
+    emailedCount,
+    skippedDuplicateCount,
+  });
 
   return {
     evaluatedFlavors,

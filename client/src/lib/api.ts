@@ -1,11 +1,14 @@
 import type {
+  AlertCondition,
   AlertRule,
   Capabilities,
+  CustomCharacterInput,
   FactionPartition,
   FlavorId,
   LinkedCharacter,
   NotificationItem,
   ShoppingList,
+  UserPreferences,
   WowheadItemMatch,
 } from '@marketsync/shared';
 
@@ -21,6 +24,47 @@ export interface AuthMeResponse {
   user?: AuthUser;
   characters?: LinkedCharacter[];
   notificationEmail?: string;
+  preferences?: UserPreferences | null;
+}
+
+export interface CreateAlertInput {
+  flavor: FlavorId;
+  partitionKey: string;
+  faction: FactionPartition;
+  itemKey: string;
+  condition?: AlertCondition;
+  maxPriceCopper?: number;
+  thresholdValue?: number;
+  urgent?: boolean;
+  note?: string | null;
+  emailEnabled?: boolean;
+  notifyOnsite?: boolean;
+  characterId?: string;
+  listId?: string;
+}
+
+export interface UpdateAlertInput {
+  partitionKey?: string;
+  faction?: FactionPartition;
+  condition?: AlertCondition;
+  maxPriceCopper?: number;
+  thresholdValue?: number;
+  urgent?: boolean;
+  note?: string | null;
+  enabled?: boolean;
+  notifyOnsite?: boolean;
+  emailEnabled?: boolean;
+  characterId?: string | null;
+  listId?: string | null;
+}
+
+export interface TestEmailResult {
+  ok: boolean;
+  sent: boolean;
+  configured: boolean;
+  provider: string;
+  message?: string;
+  error?: string;
 }
 
 export interface ApiResult<T> {
@@ -173,19 +217,29 @@ export async function fetchAlerts(): Promise<ApiResult<AlertRule[]>> {
   return { ok: true, status: res.status, data: alerts };
 }
 
-export async function createAlertRule(payload: {
-  flavor: FlavorId;
-  partitionKey: string;
-  faction: FactionPartition;
-  itemKey: string;
-  maxPriceCopper: number;
-  emailEnabled?: boolean;
-  characterId?: string;
-  listId?: string;
-}): Promise<ApiResult<{ alert?: AlertRule } & Partial<AlertRule>>> {
+function requireData<T>(res: ApiResult<T>, fallbackError: string): T {
+  if (!res.ok || res.data === undefined) {
+    throw new Error(res.error ?? fallbackError);
+  }
+  return res.data;
+}
+
+export async function createAlertRule(
+  payload: CreateAlertInput,
+): Promise<ApiResult<{ alert?: AlertRule } & Partial<AlertRule>>> {
   return requestJson('/api/alerts', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAlertRule(
+  id: string,
+  patch: UpdateAlertInput,
+): Promise<ApiResult<{ alert?: AlertRule } & Partial<AlertRule>>> {
+  return requestJson(`/api/alerts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
   });
 }
 
@@ -193,16 +247,63 @@ export async function toggleAlertRule(
   id: string,
   enabled: boolean,
 ): Promise<ApiResult<unknown>> {
-  return requestJson(`/api/alerts/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ enabled }),
-  });
+  return updateAlertRule(id, { enabled });
 }
 
 export async function deleteAlertRule(id: string): Promise<ApiResult<unknown>> {
   return requestJson(`/api/alerts/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+
+export async function createCustomCharacter(
+  input: CustomCharacterInput,
+): Promise<{ character: LinkedCharacter }> {
+  const res = await requestJson<{ character: LinkedCharacter }>(
+    '/api/characters',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+  return requireData(res, 'Failed to create custom character.');
+}
+
+export async function deleteCustomCharacter(
+  id: string,
+): Promise<{ ok: boolean }> {
+  const res = await requestJson<{ ok?: boolean }>(
+    `/api/characters/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+  );
+  if (!res.ok) {
+    throw new Error(res.error ?? 'Failed to delete custom character.');
+  }
+  return { ok: res.data?.ok ?? true };
+}
+
+export async function fetchPreferences(): Promise<{
+  preferences: UserPreferences;
+}> {
+  const res = await requestJson<{ preferences: UserPreferences }>(
+    '/api/preferences',
+  );
+  return requireData(res, 'Failed to fetch preferences.');
+}
+
+export async function savePreferences(
+  input: Partial<UserPreferences>,
+): Promise<{ preferences: UserPreferences }> {
+  const res = await requestJson<{ preferences: UserPreferences }>(
+    '/api/preferences',
+    {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    },
+  );
+  return requireData(res, 'Failed to save preferences.');
 }
 
 export async function fetchNotifications(): Promise<
@@ -235,4 +336,72 @@ export async function evaluateNotificationsNow(): Promise<ApiResult<unknown>> {
     method: 'POST',
     body: JSON.stringify({}),
   });
+}
+
+/** Send a diagnostic test notification email for the selected rule trigger. */
+export async function sendTestEmail(input?: {
+  condition?: AlertCondition;
+  urgent?: boolean;
+  to?: string;
+}): Promise<TestEmailResult> {
+  try {
+    const res = await fetch('/api/notifications/test-email', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(input ?? {}),
+    });
+    const text = await res.text();
+    let parsed: Record<string, unknown> | undefined;
+    if (text) {
+      try {
+        const raw = JSON.parse(text) as unknown;
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          parsed = raw as Record<string, unknown>;
+        }
+      } catch {
+        parsed = undefined;
+      }
+    }
+    const provider =
+      typeof parsed?.provider === 'string' ? parsed.provider : 'unknown';
+    const message =
+      typeof parsed?.message === 'string' ? parsed.message : undefined;
+    const error =
+      typeof parsed?.error === 'string'
+        ? parsed.error
+        : !res.ok
+          ? (message ?? `Request failed with status ${res.status}`)
+          : undefined;
+    return {
+      ok: typeof parsed?.ok === 'boolean' ? parsed.ok : res.ok,
+      sent: Boolean(parsed?.sent),
+      configured: Boolean(parsed?.configured),
+      provider,
+      ...(message !== undefined ? { message } : {}),
+      ...(error !== undefined ? { error } : {}),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      sent: false,
+      configured: false,
+      provider: 'unknown',
+      error: err instanceof Error ? err.message : 'Network error',
+    };
+  }
+}
+
+/** Build the preview URL for a server-rendered alert email template. */
+export function getEmailPreviewUrl(
+  condition: AlertCondition,
+  urgent?: boolean,
+): string {
+  const params = new URLSearchParams({ kind: condition });
+  if (urgent) {
+    params.set('urgent', '1');
+  }
+  return `/api/notifications/email-preview?${params.toString()}`;
 }

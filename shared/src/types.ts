@@ -301,6 +301,8 @@ export type CodecDecodeResult =
   | { ok: true; list: ShoppingList; crc32: string }
   | { ok: false; code: CodecErrorCode; message: string };
 
+export type CharacterSource = 'bnet' | 'custom';
+
 export interface LinkedCharacter {
   id: string;
   userId: string;
@@ -314,9 +316,52 @@ export interface LinkedCharacter {
   faction?: FactionPartition;
   level?: number;
   className?: string;
+  source?: CharacterSource;
+  race?: string;
+  portrait?: string;
 }
 
-export type AlertCondition = 'below' | 'above';
+export interface CustomCharacterInput {
+  name: string;
+  surname?: string;
+  flavor: FlavorId;
+  region?: string;
+  realmSlug?: string;
+  ruleset?: string;
+  faction: FactionPartition;
+  race?: string;
+  className?: string;
+  level?: number;
+  portrait?: string;
+}
+
+/**
+ * Formats a WoW character display name, supporting both single-part (Retail/Classic)
+ * and two-part (Forever) character names cleanly.
+ */
+export function formatCharacterDisplayName(char: {
+  name?: string | null;
+  surname?: string | null;
+}): string {
+  const first = typeof char?.name === 'string' ? char.name.trim() : '';
+  const second = typeof char?.surname === 'string' ? char.surname.trim() : '';
+  if (first && second) return `${first} ${second}`;
+  return first || second || 'Adventurer';
+}
+
+export const ALERT_CONDITIONS = [
+  'below',
+  'above',
+  'qty_below',
+  'qty_above',
+  'sales_above',
+] as const;
+
+export type AlertCondition = (typeof ALERT_CONDITIONS)[number];
+
+export function isAlertCondition(value: unknown): value is AlertCondition {
+  return typeof value === 'string' && (ALERT_CONDITIONS as readonly string[]).includes(value);
+}
 
 export interface AlertRule {
   id: string;
@@ -330,6 +375,9 @@ export interface AlertRule {
   condition: AlertCondition;
   maxPriceCopper: number;
   thresholdCopper: number;
+  thresholdValue: number;
+  urgent?: boolean;
+  note?: string;
   enabled: boolean;
   notifyOnsite: boolean;
   emailEnabled: boolean;
@@ -348,9 +396,142 @@ export interface NotificationItem {
   itemName: string;
   observedPriceCopper: number;
   thresholdPriceCopper: number;
+  condition?: AlertCondition;
+  observedValue?: number;
+  thresholdValue?: number;
+  deltaQty?: number;
+  soldPerDay?: number;
+  urgent?: boolean;
   snapshotTimestamp: number;
   read: boolean;
   emailed: boolean;
+  createdAt: string;
+}
+
+export interface UserFavoriteItem {
+  itemKey: string;
+  itemId: number;
+  name: string;
+  quality: number;
+  icon?: string;
+  iconUrl?: string;
+}
+
+export interface UserBagEntry {
+  items: unknown[];
+  presetId?: string;
+  label?: string;
+  slots?: number;
+}
+
+export const CHAT_BADGE_IDS = ['blizz_gm'] as const;
+export type ChatBadgeId = (typeof CHAT_BADGE_IDS)[number];
+
+export function isChatBadgeId(raw: unknown): raw is ChatBadgeId {
+  return raw === 'blizz_gm';
+}
+
+export interface UserPreferences {
+  activeCharacterId: string | null;
+  defaultFlavor: FlavorId | null;
+  defaultPartition: string | null;
+  defaultFaction: FactionPartition | null;
+  sceneId?: string | null;
+  bagIcons?: Record<string, string> | null;
+  chatBadge?: ChatBadgeId | null;
+  favorites: UserFavoriteItem[];
+  bags: Record<string, UserBagEntry> | null;
+  updatedAt: string;
+}
+
+export type AdminRole = 'owner' | 'admin';
+
+export interface AdminUserRecord {
+  bnetId: string;
+  battletag: string;
+  role: AdminRole;
+  grantedBy: string;
+  createdAt: string;
+}
+
+export const CHAT_REPORT_REASONS = [
+  'spam',
+  'harassment',
+  'scam',
+  'hate_speech',
+  'links',
+  'other',
+] as const;
+
+export type ChatReportReason = (typeof CHAT_REPORT_REASONS)[number];
+
+export function isChatReportReason(value: unknown): value is ChatReportReason {
+  return (
+    typeof value === 'string' &&
+    (CHAT_REPORT_REASONS as readonly string[]).includes(value)
+  );
+}
+
+export type ChatReportStatus = 'open' | 'reviewed' | 'dismissed' | 'actioned';
+
+export interface ChatReportRecord {
+  id: string;
+  messageId: number;
+  messageAuthor: string;
+  messageUserId: string | null;
+  messageBattletag: string | null;
+  messageText: string;
+  messageFaction: string;
+  messageFlavor: string;
+  messageCreatedAt: number;
+  reporterUserId: string;
+  reporterBattletag: string;
+  reason: ChatReportReason;
+  details: string | null;
+  status: ChatReportStatus;
+  resolvedBy: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export type ChatModerationAction = 'mute' | 'ban';
+
+export interface ChatModerationRecord {
+  id: string;
+  targetUserId: string;
+  targetBattletag: string | null;
+  action: ChatModerationAction;
+  reason: string | null;
+  issuedBy: string;
+  expiresAt: number | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface ChatModerationStatus {
+  muted: boolean;
+  banned: boolean;
+  reason?: string | null;
+  expiresAt?: number | null;
+}
+
+export const ANNOUNCEMENT_CATEGORIES = [
+  'update',
+  'maintenance',
+  'market',
+  'community',
+] as const;
+
+export type AnnouncementCategory = (typeof ANNOUNCEMENT_CATEGORIES)[number];
+
+export interface AnnouncementRecord {
+  id: string;
+  title: string;
+  body: string;
+  category: AnnouncementCategory;
+  pinned: boolean;
+  authorBattletag: string;
   createdAt: string;
 }
 
@@ -365,7 +546,54 @@ export interface Capabilities {
   persistence: boolean;
   oauth: boolean;
   email: boolean;
+  emailProvider?: string;
   flavors: FlavorId[];
 }
 
 export type ApiCapabilities = Capabilities;
+
+export type PresenceSurface = 'azeroth' | 'classic';
+
+export type ConnectedUserChatStatus =
+  | 'active'
+  | 'muted'
+  | 'banned'
+  | 'no_character';
+
+export interface ConnectedUserSession {
+  userId: string;
+  bnetId: string | null;
+  battletag: string;
+  author: string | null;
+  faction: 'alliance' | 'horde' | 'neutral' | null;
+  flavor: string | null;
+  sceneId: string | null;
+  isAdmin: boolean;
+  adminRole: AdminRole | null;
+  badge: ChatBadgeId | null;
+  canPost: boolean;
+  chatStatus: ConnectedUserChatStatus;
+  blockReason: string | null;
+  surfaces: PresenceSurface[];
+  connections: number;
+  connectedAt: number;
+  lastSeenAt: number;
+}
+
+export interface ConnectedGuestsSummary {
+  total: number;
+  azeroth: number;
+  classic: number;
+}
+
+export interface ConnectedUsersSnapshot {
+  generatedAt: number;
+  totalConnections: number;
+  uniqueSignedIn: number;
+  bySurface: {
+    azeroth: number;
+    classic: number;
+  };
+  guests: ConnectedGuestsSummary;
+  users: ConnectedUserSession[];
+}

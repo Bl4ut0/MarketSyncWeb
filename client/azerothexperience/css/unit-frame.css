@@ -1,0 +1,199 @@
+/* ==========================================================================
+   TOP-LEFT MODULE: CLASSIC PLAYER / REALM UNIT FRAME (UI-TargetingFrame.PNG)
+   Exact pixel-measured portrait (62x62) & bar holes
+   ========================================================================== */
+.hud-unit-frame {
+  position: fixed;
+  left: 10px;
+  top: 8px;
+  width: 193px;
+  height: 77px;
+  z-index: 32;
+  transform-origin: top left;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
+}
+
+/* Exact measured mirrored TargetFrame portrait hole: 62x62 centered at (42, 35) */
+.unit-portrait-wrap {
+  position: absolute;
+  left: 11px;
+  top: 4px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #14100c;
+  z-index: 1;
+}
+
+.unit-portrait-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+}
+
+.unit-frame-art {
+  position: absolute;
+  inset: 0;
+  width: 193px;
+  height: 77px;
+  transform: scaleX(-1);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.unit-level-badge {
+  position: absolute;
+  left: 8px;
+  top: 49px;
+  width: 24px;
+  height: 18px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffd100;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+.unit-name-bar {
+  position: absolute;
+  left: 74px;
+  top: 16px;
+  width: 112px;
+  height: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+}
+
+.unit-name-text {
+  width: 100%;
+  text-align: center;
+  color: #ffd100;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 3px;
+}
+
+/* Exact measured transparent bar cutouts: y=35..44 & y=46..55 */
+.unit-bar {
+  position: absolute;
+  left: 75px;
+  width: 111px;
+  height: 10px;
+  background: rgba(8, 8, 8, 0.88);
+  overflow: hidden;
+  z-index: 2;
+}
+
+.unit-bar.health-bar { top: 35px; }
+.unit-bar.mana-bar   { top: 46px; }
+
+.unit-bar-fill { position: absolute; inset: 0 auto 0 0; }
+.unit-bar-fill.health { background: linear-gradient(180deg, #32d932 0%, #179917 55%, #0f6e0f 100%); }
+.unit-bar-fill.mana   { background: linear-gradient(180deg, #2d8bff 0%, #1158c7 55%, #0a3c91 100%); }
+
+.unit-bar-text {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 8.5px;
+  line-height: 10px;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+
+.hud-faction-buffs {
+  position: absolute;
+  left: 73px;
+  top: 63px;
+  display: flex;
+  gap: 5px;
+  z-index: 6;
+}
+
+.buff-icon {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #6e634e;
+  border-radius: 3px;
+  background: #120f0b;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.8);
+}
+
+.buff-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.buff-icon.active { border-color: #ffd100; box-shadow: 0 0 8px rgba(255, 209, 0, 0.72); }
+.buff-icon:hover { border-color: #ffe878; }
+
+.buff-tag {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 8px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+}
+
+/* Compact HUD Account Controls right beneath the faction buff icons */
+.hud-account-bar {
+  position: absolute;
+  left: 73px;
+  top: 93px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 6;
+}
+.hud-acct-badge {
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(155, 136, 97, 0.55);
+  background: rgba(14, 11, 8, 0.88);
+  color: #bfb59e;
+  font-size: 9px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+}
+.hud-acct-badge[hidden] { display: none; }
+.hud-acct-btn {
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid #8a754f;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #322719 0%, #17120c 100%);
+  color: #ffd100;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hud-acct-btn:hover { border-color: #ffd100; color: #fff2a8; filter: brightness(1.15); }
+.hud-acct-btn.primary {
+  border-color: #c9a34c;
+  background: linear-gradient(180deg, #6e1a13 0%, #3d0c08 100%);
+}
+.hud-acct-btn.subtle {
+  color: #d6cbb2;
+  border-color: #6b5a3c;
+}
+.hud-acct-btn[hidden] { display: none; }

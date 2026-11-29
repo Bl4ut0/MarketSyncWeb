@@ -11,6 +11,8 @@ import type { EnrichedAuctionRow } from '../lib/snapshotClient.js';
 import { CopperDisplay } from './CopperDisplay.js';
 import { ItemBadge } from './ItemBadge.js';
 import { ItemHistory } from './ItemHistory.js';
+import { ItemMarketInsights } from './ItemMarketInsights.js';
+import type { MarketStats } from '../lib/marketStats.js';
 import { ItemTooltip, useItemTooltip } from './ItemTooltip.js';
 import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
 import { describeVolatility, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
@@ -42,6 +44,9 @@ interface ItemDetailModalProps {
   showAnalyticsTitle?: boolean;
   canCreateAlert: boolean;
   onQuickAlert?: (item: EnrichedAuctionRow, maxPriceCopper: number) => void;
+  /** Current snapshot, for the every-market table and recipe margins. */
+  snapshotPath?: string;
+  marketStats?: MarketStats | null;
 }
 
 export function ItemDetailModal({
@@ -67,6 +72,8 @@ export function ItemDetailModal({
   showAnalyticsTitle,
   canCreateAlert,
   onQuickAlert,
+  snapshotPath,
+  marketStats,
 }: ItemDetailModalProps) {
   const [qty, setQty] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
@@ -296,6 +303,17 @@ export function ItemDetailModal({
         hours={historyHours}
         onHoursChange={onHistoryHoursChange}
       />
+
+      {snapshotPath && (
+        <ItemMarketInsights
+          itemId={item.itemId}
+          flavor={flavor}
+          path={snapshotPath}
+          partitionKey={partitionKey}
+          faction={faction}
+          stats={marketStats?.[item.itemId] ?? null}
+        />
+      )}
 
       {mobile && (
         <section ref={tooltipSection} className="ms-detail-tooltip" aria-labelledby="item-tooltip-heading">

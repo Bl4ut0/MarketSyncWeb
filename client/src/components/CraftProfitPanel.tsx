@@ -11,16 +11,22 @@ import {
   createCraftEvaluator,
   CRAFT_SALE_FEE,
   describeUnpricedRecipes,
+  enchantCosts,
+  ENCHANTING_PROFESSION_ID,
   loadRecipeCatalog,
   PROFESSION_ICONS,
   visibleProfessions,
   type CraftEstimate,
   type CraftMaterial,
   type CraftQuotes,
+  type CraftRoute,
   type CraftStrategy,
   type RecipeCatalog,
 } from '../lib/craftProfit.js';
 import { snapshotClient } from '../lib/snapshotClient.js';
+import {
+  describeSales, describeShelfTime, THIN_LISTING_UNITS, type MarketStats,
+} from '../lib/marketStats.js';
 import { CopperDisplay } from './CopperDisplay.js';
 import { ItemTooltip } from './ItemTooltip.js';
 
@@ -52,7 +58,8 @@ const STRATEGIES: Record<CraftStrategy, string> = {
   craft: 'Craft Sub-Components',
 };
 
-type CraftSortKey = 'profit_desc' | 'roi_desc' | 'cost_asc' | 'name_asc';
+type CraftSortKey = 'profit_desc' | 'profit_day_desc' | 'roi_desc' | 'cost_asc' | 'name_asc';
+type CraftPriceMode = 'lowest' | 'typical';
 type CraftSaleTarget = 'ah' | 'vendor';
 
 function Amount({ value }: { value: number | null }) {
@@ -62,6 +69,60 @@ function Amount({ value }: { value: number | null }) {
       {value < 0 ? '−' : ''}
       <CopperDisplay copper={Math.abs(value)} />
     </span>
+  );
+}
+
+function routeLabel(route: CraftRoute, professionName: (id: number) => string | undefined): string {
+  if (route.kind === 'auction') return 'Buy on the Auction House';
+  if (route.kind === 'vendor') return 'Buy from a vendor';
+  const recipe = route.recipe!;
+  const prof = professionName(recipe.profession);
+  return `${recipe.name}${prof ? ` (${prof})` : ''}`;
+}
+
+/**
+ * Every way to obtain an item, cheapest per unit first, so alternatives such as
+ * Smelt Gold versus Transmute: Iron to Gold are visible side by side.
+ */
+function RoutesList({
+  routes,
+  professionName,
+  onOpenRecipe,
+  compact,
+}: {
+  routes: CraftRoute[];
+  professionName: (id: number) => string | undefined;
+  onOpenRecipe?: (recipeId: number) => void;
+  compact?: boolean;
+}) {
+  return (
+    <ul className={`ms-craft-routes ${compact ? 'is-compact' : ''}`}>
+      {routes.map((route, index) => (
+        <li key={route.recipe ? `r${route.recipe.id}` : `${route.kind}${index}`}
+          className={`ms-craft-route ${route.best ? 'is-best' : ''}`}>
+          <span className="ms-craft-route-name">
+            {route.best && <span className="ms-craft-route-badge">Cheapest</span>}
+            {route.kind === 'craft' && onOpenRecipe ? (
+              <button type="button" className="ms-craft-jump-link"
+                onClick={() => onOpenRecipe(route.recipe!.id)}>
+                {routeLabel(route, professionName)}
+              </button>
+            ) : routeLabel(route, professionName)}
+            {!compact && route.kind === 'craft' && (
+              <small> · {route.batches!.toLocaleString()} craft{route.batches === 1 ? '' : 's'}, makes {route.output!.toLocaleString()}</small>
+            )}
+            {route.limited && (
+              <small> · only {route.available!.toLocaleString()} listed</small>
+            )}
+          </span>
+          <span className="ms-craft-route-cost">
+            <Amount value={route.unitCost === null ? null : Math.round(route.unitCost)} />
+            <small> each</small>
+            {!compact && <> · <Amount value={route.cost} /></>}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -179,11 +240,14 @@ export function CraftProfitPanel({
   path,
   partitionKey,
   faction,
+  marketStats,
 }: {
   flavor: FlavorId;
   path: string;
   partitionKey: string;
   faction: string;
+  /** Sales speed and typical prices for this market; null while loading. */
+  marketStats?: MarketStats | null;
 }) {
   const [catalogState, setCatalogState] = useState<{ flavor: FlavorId; catalog?: RecipeCatalog; error?: string }>();
   const [quoteState, setQuoteState] = useState<{ key: string; quotes?: CraftQuotes; error?: string }>();
@@ -195,6 +259,7 @@ export function CraftProfitPanel({
   const [strategy, setStrategy] = useState<CraftStrategy>('lowest');
   const [saleTarget, setSaleTarget] = useState<CraftSaleTarget>('ah');
   const [sortBy, setSortBy] = useState<CraftSortKey>('profit_desc');
+  const [priceMode, setPriceMode] = useState<CraftPriceMode>('lowest');
   const [pricedOnly, setPricedOnly] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [selectedRecipeId, setSelectedRecipeId] = useState<number>();
@@ -253,10 +318,27 @@ export function CraftProfitPanel({
     return ids;
   }, [catalog]);
 
+  // Sell at the lowest listing, or at the typical price (median of the lowest
+  // listing over the last day), which one undercut listing cannot drag down.
   const evaluate = useMemo(
-    () => (catalog && quotes ? createCraftEvaluator(catalog, quotes) : undefined),
-    [catalog, quotes],
+    () => (catalog && quotes
+      ? createCraftEvaluator(catalog, quotes, priceMode === 'typical' && marketStats
+        ? { salePrice: (itemId) => marketStats[itemId]?.typicalPrice }
+        : {})
+      : undefined),
+    [catalog, quotes, priceMode, marketStats],
   );
+
+  /** Profit a day if the crafter supplied everything the market buys: profit per item × sold a day. */
+  const profitPerDay = (r: CraftEstimate): number | null => {
+    const profit = saleTarget === 'vendor' ? r.vendorProfit : r.profit;
+    const sold = marketStats?.[r.recipe.itemId]?.soldPerDay;
+    if (profit === null || sold === null || sold === undefined || r.output <= 0) return null;
+    return (profit / r.output) * sold;
+  };
+  /** The sale price rests on so few listed units that it may not hold. */
+  const isUnconfirmed = (r: CraftEstimate) =>
+    saleTarget === 'ah' && (quotes?.[r.recipe.itemId]?.quantity ?? 0) < THIN_LISTING_UNITS;
 
   const allProfessionResults = useMemo(() => {
     if (!catalog || !evaluate || !profession) return [];
@@ -298,10 +380,17 @@ export function CraftProfitPanel({
       if (sortBy === 'name_asc') {
         return a.recipe.name.localeCompare(b.recipe.name);
       }
+      // Unconfirmed prices rank after confirmed ones, as their profit may not hold.
+      const thin = Number(isUnconfirmed(a)) - Number(isUnconfirmed(b));
+      if (thin) return thin;
+      if (sortBy === 'profit_day_desc') {
+        return (profitPerDay(b) ?? -Infinity) - (profitPerDay(a) ?? -Infinity) || a.recipe.name.localeCompare(b.recipe.name);
+      }
       return (activeProfit(b) ?? -Infinity) - (activeProfit(a) ?? -Infinity) || a.recipe.name.localeCompare(b.recipe.name);
     });
     return sorted;
-  }, [allProfessionResults, pricedOnly, saleTarget, sortBy]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allProfessionResults, pricedOnly, saleTarget, sortBy, marketStats, quotes]);
 
   const selectedEntry: CraftEstimate | undefined = useMemo(() => {
     if (!results.length) return undefined;
@@ -363,6 +452,32 @@ export function CraftProfitPanel({
     }
     setSelectedRecipeId(match.id);
   };
+
+  // Opens a specific recipe (a route row), switching profession if needed.
+  const openRecipe = (recipeId: number) => {
+    if (!catalog) return;
+    const match = catalog.recipes.find((r) => r.id === recipeId);
+    if (!match) return;
+    if (match.profession !== profession?.id) {
+      setProfessionId(match.profession);
+      setSearch('');
+      setPricedOnly(false);
+    }
+    setSelectedRecipeId(match.id);
+  };
+  const professionName = (id: number) => catalog?.professions.find((p) => p.id === id)?.name;
+  // All ways to get the selected recipe's item, and each of its reagents.
+  const outputRoutes = useMemo(
+    () => (evaluate && selectedEntry ? evaluate.routes(selectedEntry.recipe.itemId, selectedEntry.output) : []),
+    [evaluate, selectedEntry],
+  );
+  const reagentRoutes = useMemo(() => {
+    const byItem = new Map<number, CraftRoute[]>();
+    if (evaluate && selectedEntry) {
+      for (const mat of selectedEntry.materials) byItem.set(mat.itemId, evaluate.routes(mat.itemId, mat.quantity));
+    }
+    return byItem;
+  }, [evaluate, selectedEntry]);
 
   const selectedOutputVisual = selectedEntry
     ? resolveVisual(selectedEntry.recipe.itemId, flavor, quotes, hydrated)
@@ -457,6 +572,19 @@ export function CraftProfitPanel({
               </select>
             </label>
             <label>
+              Sale price
+              <select
+                className="ms-select"
+                value={priceMode}
+                onChange={(event) => setPriceMode(event.target.value as CraftPriceMode)}
+                disabled={saleTarget === 'vendor'}
+                title="Typical price is the median of the lowest listing over the last day"
+              >
+                <option value="lowest">Lowest listing</option>
+                <option value="typical" disabled={!marketStats}>Typical price (24h median)</option>
+              </select>
+            </label>
+            <label>
               Reagent strategy
               <select
                 className="ms-select"
@@ -476,6 +604,7 @@ export function CraftProfitPanel({
                 onChange={(event) => setSortBy(event.target.value as CraftSortKey)}
               >
                 <option value="profit_desc">Highest Net Profit</option>
+                <option value="profit_day_desc" disabled={!marketStats}>Highest Profit a Day</option>
                 <option value="roi_desc">Highest ROI %</option>
                 <option value="cost_asc">Lowest Craft Cost</option>
                 <option value="name_asc">Recipe Name (A–Z)</option>
@@ -499,6 +628,36 @@ export function CraftProfitPanel({
               <strong>Not priced:</strong> {unpricedNote}
             </p>
           )}
+          {profession?.id === ENCHANTING_PROFESSION_ID && catalog && quotes && (catalog.enchants?.length ?? 0) > 0 && (() => {
+            const query = search.trim().toLowerCase();
+            const costs = enchantCosts(catalog, quotes).filter((c) =>
+              !query || c.enchant.name.toLowerCase().includes(query) ||
+              c.enchant.reagents.some(([id]) => catalog.items[id]?.toLowerCase().includes(query)));
+            const slots = [...new Set(costs.map((c) => c.slot))].sort();
+            return (
+              <details className="ms-enchant-costs" data-testid="enchant-costs">
+                <summary>Enchant costs ({costs.length}) · reagents at the lowest listing or vendor price</summary>
+                {slots.map((slot) => (
+                  <div key={slot} className="ms-enchant-slot">
+                    <h4>{slot}</h4>
+                    <ul>
+                      {costs.filter((c) => c.slot === slot).map((c) => (
+                        <li key={c.enchant.id}>
+                          <span className="ms-enchant-name">{c.enchant.name.replace(/^Enchant\s+.+?\s+-\s+/, '')}</span>
+                          <span className="ms-enchant-reagents">
+                            {c.enchant.reagents.map(([id, n]) => `${n}× ${catalog.items[id] ?? `#${id}`}`).join(', ')}
+                          </span>
+                          <span className="ms-enchant-cost">
+                            {c.cost === null ? <span className="ms-muted">unpriced</span> : <Amount value={c.cost} />}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </details>
+            );
+          })()}
           {!quotes ? (
             <p role="status">Loading auction market quotes…</p>
           ) : !results.length ? (
@@ -562,6 +721,12 @@ export function CraftProfitPanel({
                               {rowRoi !== null && (
                                 <small>{rowRoi >= 0 ? '+' : ''}{Math.round(rowRoi)}% {saleTarget === 'vendor' ? 'Vendor' : 'ROI'}</small>
                               )}
+                              {describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null) && (
+                                <small>{describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null)}</small>
+                              )}
+                              {isUnconfirmed(entry) && (
+                                <small className="ms-craft-unconfirmed" title="Fewer than 3 listed: this sale price may not hold">unconfirmed</small>
+                              )}
                             </span>
                           );
                         })()}
@@ -603,7 +768,11 @@ export function CraftProfitPanel({
                       </div>
                       <div className="ms-forever-hero-meta">
                         <span className="ms-forever-prof-kicker">
-                          {profession?.name} · Yields {selectedEntry.recipe.yield} per craft
+                          {profession?.name} · Yields{' '}
+                          {selectedEntry.recipe.yieldMin !== undefined && selectedEntry.recipe.yieldMax !== undefined
+                            ? `${selectedEntry.recipe.yieldMin}–${selectedEntry.recipe.yieldMax} (random, avg ${selectedEntry.recipe.yield})`
+                            : selectedEntry.recipe.yield}{' '}
+                          per craft
                         </span>
                         <h3
                           className="ms-forever-hero-name"
@@ -666,7 +835,11 @@ export function CraftProfitPanel({
                           +
                         </button>
                       </div>
-                      <small>{selectedEntry.output.toLocaleString()} total items</small>
+                      <small>
+                        {selectedEntry.range
+                          ? `${selectedEntry.range.outputMin.toLocaleString()}–${selectedEntry.range.outputMax.toLocaleString()} items (avg ${selectedEntry.output.toLocaleString()})`
+                          : `${selectedEntry.output.toLocaleString()} total items`}
+                      </small>
                     </div>
                   </div>
 
@@ -689,6 +862,31 @@ export function CraftProfitPanel({
                       <small>Net Sale (−{CRAFT_SALE_FEE}% AH Cut)</small>
                       <strong><Amount value={selectedEntry.netSale} /></strong>
                     </div>
+                    {(() => {
+                      const stat = marketStats?.[selectedEntry.recipe.itemId];
+                      const perDay = profitPerDay(selectedEntry);
+                      return (
+                        <div className="ms-forever-kpi" data-testid="craft-sales-kpi">
+                          <small>Sells (last 24h)</small>
+                          <strong>{describeSales(stat?.soldPerDay ?? null) ?? (marketStats ? 'no data' : '…')}</strong>
+                          {describeShelfTime(stat?.shelfDays ?? null) && (
+                            <span className="ms-profit-range">
+                              {stat!.listed.toLocaleString()} listed clear in {describeShelfTime(stat!.shelfDays)}
+                            </span>
+                          )}
+                          {perDay !== null && (
+                            <span className="ms-profit-range">
+                              {perDay >= 0 ? 'Up to ' : ''}<Amount value={Math.round(perDay)} /> a day supplying all sales
+                            </span>
+                          )}
+                          {isUnconfirmed(selectedEntry) && (
+                            <span className="ms-profit-range ms-craft-unconfirmed">
+                              Unconfirmed: fewer than {THIN_LISTING_UNITS} listed, so this sale price may not hold
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div
                       className={`ms-forever-kpi ${
                         selectedEntry.profit === null
@@ -698,12 +896,21 @@ export function CraftProfitPanel({
                             : 'is-loss'
                       }`}
                     >
-                      <small>Estimated AH Profit</small>
+                      <small>{selectedEntry.range ? 'Expected AH Profit' : 'Estimated AH Profit'}</small>
                       <strong><Amount value={selectedEntry.profit} /></strong>
                       {selectedEntry.roi !== null && (
                         <span className="ms-forever-roi-tag">
                           {selectedEntry.roi >= 0 ? '+' : ''}
                           {Math.round(selectedEntry.roi).toLocaleString()}% ROI
+                        </span>
+                      )}
+                      {selectedEntry.range && selectedEntry.range.profitMin !== null && (
+                        <span className="ms-profit-range" data-testid="craft-profit-range">
+                          Range <Amount value={selectedEntry.range.profitMin} /> to{' '}
+                          <Amount value={selectedEntry.range.profitMax} />
+                          {selectedEntry.range.chanceOfProfit !== null && (
+                            <> · {Math.round(selectedEntry.range.chanceOfProfit * 100)}% chance of profit</>
+                          )}
                         </span>
                       )}
                     </div>
@@ -732,6 +939,17 @@ export function CraftProfitPanel({
                       </span>
                     </div>
                   </div>
+
+                  {/* Every way to get this item: AH, vendor, and each recipe (transmutes included) */}
+                  {outputRoutes.length > 1 && (
+                    <div className="ms-craft-routes-card" data-testid="craft-output-routes">
+                      <h4>
+                        All ways to get {catalog.items[selectedEntry.recipe.itemId] ?? selectedEntry.recipe.name}
+                        <small> · {selectedEntry.output.toLocaleString()} needed</small>
+                      </h4>
+                      <RoutesList routes={outputRoutes} professionName={professionName} onOpenRecipe={openRecipe} />
+                    </div>
+                  )}
 
                   {/* Two-Column Schematic Body: Item Tooltip Card + Reagent Slots */}
                   <div className="ms-forever-schematic-body">
@@ -775,6 +993,14 @@ export function CraftProfitPanel({
                                   </span>
                                   <Amount value={mat.cost} />
                                 </div>
+                                {(reagentRoutes.get(mat.itemId)?.length ?? 0) > 1 && (
+                                  <RoutesList
+                                    compact
+                                    routes={reagentRoutes.get(mat.itemId)!}
+                                    professionName={professionName}
+                                    onOpenRecipe={openRecipe}
+                                  />
+                                )}
                                 {canJump && (
                                   <button
                                     type="button"

@@ -3,65 +3,70 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  MAX_COPPER,
+  isAlertCondition,
+  type AdminRole,
+  type AdminUserRecord,
   type AlertCondition,
   type AlertRule,
-  type FactionPartition,
+  type AnnouncementRecord,
+  type ChatModerationAction,
+  type ChatModerationRecord,
+  type ChatModerationStatus,
+  type ChatReportRecord,
+  type ChatReportStatus,
+  type CustomCharacterInput,
   type FlavorId,
   type LinkedCharacter,
   type NotificationItem,
-  type ShoppingList,
+  type UserPreferences,
 } from '@marketsync/shared';
+import {
+  DuplicateChatReportError,
+  MAX_CUSTOM_CHARACTERS,
+  assertCopperPrice,
+  buildCustomCharacterRecord,
+  buildUserSearchPattern,
+  clampCopperPrice,
+  isUniqueConstraintError,
+  mapAdminUserRow,
+  mapAlertRuleRow,
+  mapAnnouncementRow,
+  mapCharacterRow,
+  mapChatModerationRow,
+  mapChatReportRow,
+  mapNotificationRow,
+  mapPreferencesRow,
+  mapSessionRow,
+  mapSnapshotCursorRow,
+  mapSyncedListRow,
+  mapUserRow,
+  mergeUserPreferences,
+  normalizeAnnouncementCategory,
+  normalizeSafeLimit,
+  resolveActiveChatModerationFromRows,
+  resolveCreateAlertThresholds,
+  resolveUpdateAlertThresholds,
+  type SqlRow,
+} from './d1.js';
 import type {
   CreateAlertRuleInput,
+  CreateAnnouncementInput,
+  CreateChatModerationInput,
+  CreateChatReportInput,
   CreateNotificationInput,
   CreateSyncedListInput,
+  GrantAdminInput,
   SessionRecord,
   SnapshotCursorRecord,
   StorageAdapter,
   SyncedListRecord,
   UpdateAlertRuleInput,
+  UpdateChatReportInput,
   UpdateNotificationSettingsInput,
   UpsertUserInput,
+  UpsertUserPreferencesInput,
   UserRecord,
 } from './types.js';
-
-type SqlRow = Record<string, unknown>;
-
-function asString(value: unknown, fallback = ''): string {
-  return typeof value === 'string' ? value : fallback;
-}
-
-function asNullableString(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
-function asNumber(value: unknown, fallback = 0): number {
-  if (typeof value === 'number') return value;
-  if (typeof value === 'bigint') return Number(value);
-  return fallback;
-}
-
-function asBool(value: unknown): boolean {
-  return Number(value) === 1;
-}
-
-function assertCopperPrice(value: number): number {
-  if (!Number.isSafeInteger(value) || value < 0 || value > MAX_COPPER) {
-    throw new RangeError(
-      `Copper price must be an integer between 0 and ${MAX_COPPER}, received ${value}`,
-    );
-  }
-  return value;
-}
-
-function clampCopperPrice(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  const truncated = Math.trunc(value);
-  if (truncated < 0) return 0;
-  if (truncated > MAX_COPPER) return MAX_COPPER;
-  return truncated;
-}
 
 export class SqliteStorageAdapter implements StorageAdapter {
   readonly supportsPersistence = true;
@@ -78,6 +83,28 @@ export class SqliteStorageAdapter implements StorageAdapter {
     }
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.migrate();
+  }
+
+  private ensureColumns(
+    table: string,
+    columns: ReadonlyArray<{ name: string; definition: string }>,
+  ): Set<string> {
+    const existingRows = this.db
+      .prepare(`PRAGMA table_info(${table})`)
+      .all() as Array<{ name: string }>;
+    const existingNames = new Set(existingRows.map((col) => col.name));
+    const added = new Set<string>();
+    if (existingNames.size === 0) return added;
+
+    for (const col of columns) {
+      if (!existingNames.has(col.name)) {
+        this.db.exec(
+          `ALTER TABLE ${table} ADD COLUMN ${col.name} ${col.definition};`,
+        );
+        added.add(col.name);
+      }
+    }
+    return added;
   }
 
   private migrate(): void {
@@ -119,9 +146,83 @@ export class SqliteStorageAdapter implements StorageAdapter {
         faction TEXT,
         level INTEGER,
         class_name TEXT,
+        source TEXT NOT NULL DEFAULT 'bnet',
+        race TEXT,
+        portrait TEXT,
         PRIMARY KEY (user_id, id)
       );
       CREATE INDEX IF NOT EXISTS idx_characters_user_id ON characters(user_id);
+
+      CREATE TABLE IF NOT EXISTS user_preferences (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        active_character_id TEXT,
+        default_flavor TEXT,
+        default_partition TEXT,
+        default_faction TEXT,
+        scene_id TEXT,
+        bag_icons_json TEXT,
+        chat_badge TEXT,
+        favorites_json TEXT NOT NULL DEFAULT '[]',
+        bags_json TEXT,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS admin_users (
+        bnet_id TEXT PRIMARY KEY,
+        battletag TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'admin',
+        granted_by TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS chat_reports (
+        id TEXT PRIMARY KEY,
+        message_id INTEGER NOT NULL,
+        message_author TEXT NOT NULL,
+        message_user_id TEXT,
+        message_battletag TEXT,
+        message_text TEXT NOT NULL,
+        message_faction TEXT NOT NULL,
+        message_flavor TEXT NOT NULL,
+        message_created_at INTEGER NOT NULL,
+        reporter_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        reporter_battletag TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        details TEXT,
+        status TEXT NOT NULL DEFAULT 'open',
+        resolved_by TEXT,
+        resolution_note TEXT,
+        created_at TEXT NOT NULL,
+        resolved_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_chat_reports_status_created ON chat_reports(status, created_at);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_reports_reporter_msg
+        ON chat_reports(message_id, reporter_user_id)
+        WHERE status = 'open';
+
+      CREATE TABLE IF NOT EXISTS chat_moderations (
+        id TEXT PRIMARY KEY,
+        target_user_id TEXT NOT NULL,
+        target_battletag TEXT,
+        action TEXT NOT NULL,
+        reason TEXT,
+        issued_by TEXT NOT NULL,
+        expires_at INTEGER,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_chat_moderations_target ON chat_moderations(target_user_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS announcements (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'update',
+        pinned INTEGER NOT NULL DEFAULT 0,
+        author_battletag TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(pinned DESC, created_at DESC);
 
       CREATE TABLE IF NOT EXISTS synced_lists (
         id TEXT PRIMARY KEY,
@@ -148,7 +249,10 @@ export class SqliteStorageAdapter implements StorageAdapter {
         faction TEXT NOT NULL,
         item_key TEXT NOT NULL,
         condition TEXT NOT NULL DEFAULT 'below',
-        max_price_copper INTEGER NOT NULL,
+        max_price_copper INTEGER NOT NULL DEFAULT 0,
+        threshold_value REAL NOT NULL DEFAULT 0,
+        urgent INTEGER NOT NULL DEFAULT 0,
+        note TEXT,
         enabled INTEGER NOT NULL DEFAULT 1,
         notify_onsite INTEGER NOT NULL DEFAULT 1,
         email_enabled INTEGER NOT NULL DEFAULT 1,
@@ -169,6 +273,12 @@ export class SqliteStorageAdapter implements StorageAdapter {
         item_name TEXT NOT NULL,
         observed_price_copper INTEGER NOT NULL,
         threshold_price_copper INTEGER NOT NULL,
+        condition TEXT NOT NULL DEFAULT 'below',
+        observed_value REAL,
+        threshold_value REAL,
+        delta_qty INTEGER,
+        sold_per_day REAL,
+        urgent INTEGER NOT NULL DEFAULT 0,
         snapshot_timestamp INTEGER NOT NULL,
         is_read INTEGER NOT NULL DEFAULT 0,
         emailed INTEGER NOT NULL DEFAULT 0,
@@ -213,6 +323,9 @@ export class SqliteStorageAdapter implements StorageAdapter {
           faction TEXT,
           level INTEGER,
           class_name TEXT,
+          source TEXT NOT NULL DEFAULT 'bnet',
+          race TEXT,
+          portrait TEXT,
           PRIMARY KEY (user_id, id)
         );
         INSERT INTO characters (
@@ -253,136 +366,47 @@ export class SqliteStorageAdapter implements StorageAdapter {
       `);
     }
 
-    const alertCols = this.db
-      .prepare(`PRAGMA table_info(alert_rules)`)
-      .all() as Array<{ name: string }>;
-    if (alertCols.length > 0 && !alertCols.some((col) => col.name === 'condition')) {
+    this.ensureColumns('characters', [
+      { name: 'source', definition: `TEXT NOT NULL DEFAULT 'bnet'` },
+      { name: 'race', definition: 'TEXT' },
+      { name: 'portrait', definition: 'TEXT' },
+    ]);
+    this.db.exec(
+      `CREATE INDEX IF NOT EXISTS idx_characters_user_source ON characters(user_id, source);`,
+    );
+
+    const addedAlertCols = this.ensureColumns('alert_rules', [
+      { name: 'condition', definition: `TEXT NOT NULL DEFAULT 'below'` },
+      { name: 'notify_onsite', definition: 'INTEGER NOT NULL DEFAULT 1' },
+      { name: 'threshold_value', definition: 'REAL NOT NULL DEFAULT 0' },
+      { name: 'urgent', definition: 'INTEGER NOT NULL DEFAULT 0' },
+      { name: 'note', definition: 'TEXT' },
+    ]);
+    if (addedAlertCols.has('threshold_value')) {
       this.db.exec(
-        `ALTER TABLE alert_rules ADD COLUMN condition TEXT NOT NULL DEFAULT 'below';`,
+        `UPDATE alert_rules SET threshold_value = max_price_copper WHERE threshold_value = 0 AND max_price_copper > 0;`,
       );
     }
-    if (
-      alertCols.length > 0 &&
-      !alertCols.some((col) => col.name === 'notify_onsite')
-    ) {
-      this.db.exec(
-        `ALTER TABLE alert_rules ADD COLUMN notify_onsite INTEGER NOT NULL DEFAULT 1;`,
-      );
-    }
-  }
 
-  private mapUser(row: SqlRow): UserRecord {
-    return {
-      id: asString(row.id),
-      bnetId: asString(row.bnet_id),
-      battletag: asString(row.battletag),
-      region: asString(row.region, 'us'),
-      notificationEmail: asNullableString(row.notification_email),
-      emailEnabled: asBool(row.email_enabled),
-      onSiteEnabled: asBool(row.on_site_enabled),
-      createdAt: asString(row.created_at),
-      updatedAt: asString(row.updated_at),
-    };
-  }
+    this.ensureColumns('notifications', [
+      { name: 'condition', definition: `TEXT NOT NULL DEFAULT 'below'` },
+      { name: 'observed_value', definition: 'REAL' },
+      { name: 'threshold_value', definition: 'REAL' },
+      { name: 'delta_qty', definition: 'INTEGER' },
+      { name: 'sold_per_day', definition: 'REAL' },
+      { name: 'urgent', definition: 'INTEGER NOT NULL DEFAULT 0' },
+    ]);
 
-  private mapCharacter(row: SqlRow): LinkedCharacter {
-    const char: LinkedCharacter = {
-      id: asString(row.id),
-      userId: asString(row.user_id),
-      region: asString(row.region),
-      flavor: asString(row.flavor) as FlavorId,
-      namespace: asString(row.namespace),
-      name: asString(row.name),
-    };
-    const surname = asNullableString(row.surname);
-    if (surname) char.surname = surname;
-    const realmSlug = asNullableString(row.realm_slug);
-    if (realmSlug) char.realmSlug = realmSlug;
-    const ruleset = asNullableString(row.ruleset);
-    if (ruleset) char.ruleset = ruleset;
-    const faction = asNullableString(row.faction);
-    if (faction) char.faction = faction as FactionPartition;
-    if (row.level !== null && row.level !== undefined) {
-      char.level = asNumber(row.level);
-    }
-    const className = asNullableString(row.class_name);
-    if (className) char.className = className;
-    return char;
-  }
+    this.ensureColumns('user_preferences', [
+      { name: 'scene_id', definition: 'TEXT' },
+      { name: 'bag_icons_json', definition: 'TEXT' },
+      { name: 'chat_badge', definition: 'TEXT' },
+    ]);
 
-  private mapSyncedList(row: SqlRow): SyncedListRecord {
-    const rec: SyncedListRecord = {
-      id: asString(row.id),
-      userId: asString(row.user_id),
-      name: asString(row.name),
-      ms1String: asString(row.ms1_string),
-      list: JSON.parse(asString(row.list_json)) as ShoppingList,
-      createdAt: asString(row.created_at),
-      updatedAt: asString(row.updated_at),
-    };
-    const flavor = asNullableString(row.flavor);
-    if (flavor) rec.flavor = flavor as FlavorId;
-    const partitionKey = asNullableString(row.partition_key);
-    if (partitionKey) rec.partitionKey = partitionKey;
-    const faction = asNullableString(row.faction);
-    if (faction) rec.faction = faction as FactionPartition;
-    const characterId = asNullableString(row.character_id);
-    if (characterId) rec.characterId = characterId;
-    return rec;
-  }
-
-  private mapAlertRule(row: SqlRow): AlertRule {
-    const rawCondition = asString(row.condition, 'below');
-    const condition: AlertCondition =
-      rawCondition === 'above' ? 'above' : 'below';
-    const maxPriceCopper = asNumber(row.max_price_copper);
-    const notifyOnsite =
-      row.notify_onsite === undefined || row.notify_onsite === null
-        ? true
-        : asBool(row.notify_onsite);
-
-    const rule: AlertRule = {
-      id: asString(row.id),
-      userId: asString(row.user_id),
-      flavor: asString(row.flavor) as FlavorId,
-      partitionKey: asString(row.partition_key),
-      faction: asString(row.faction) as FactionPartition,
-      itemKey: asString(row.item_key),
-      condition,
-      maxPriceCopper,
-      thresholdCopper: maxPriceCopper,
-      enabled: asBool(row.enabled),
-      notifyOnsite,
-      emailEnabled: asBool(row.email_enabled),
-      createdAt: asString(row.created_at),
-      updatedAt: asString(row.updated_at),
-    };
-    const characterId = asNullableString(row.character_id);
-    if (characterId) rule.characterId = characterId;
-    const listId = asNullableString(row.list_id);
-    if (listId) rule.listId = listId;
-    return rule;
-  }
-
-  private mapNotification(row: SqlRow): NotificationItem {
-    const item: NotificationItem = {
-      id: asString(row.id),
-      userId: asString(row.user_id),
-      flavor: asString(row.flavor) as FlavorId,
-      partitionKey: asString(row.partition_key),
-      faction: asString(row.faction) as FactionPartition,
-      itemKey: asString(row.item_key),
-      itemName: asString(row.item_name),
-      observedPriceCopper: asNumber(row.observed_price_copper),
-      thresholdPriceCopper: asNumber(row.threshold_price_copper),
-      snapshotTimestamp: asNumber(row.snapshot_timestamp),
-      read: asBool(row.is_read),
-      emailed: asBool(row.emailed),
-      createdAt: asString(row.created_at),
-    };
-    const alertRuleId = asNullableString(row.alert_rule_id);
-    if (alertRuleId) item.alertRuleId = alertRuleId;
-    return item;
+    this.db.exec(`
+      INSERT OR IGNORE INTO admin_users (bnet_id, battletag, role, granted_by, created_at)
+      VALUES ('691826', 'Bl4ut0#1901', 'owner', 'system', '2026-11-28T00:00:00.000Z');
+    `);
   }
 
   upsertUser(input: UpsertUserInput): UserRecord {
@@ -411,7 +435,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
     const row = this.db
       .prepare(`SELECT * FROM users WHERE id = ?`)
       .get(userId) as SqlRow | undefined;
-    return row ? this.mapUser(row) : null;
+    return row ? mapUserRow(row) : null;
   }
 
   updateNotificationSettings(
@@ -461,7 +485,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         session.id,
         session.userId,
         session.accessToken,
-        session.refreshToken,
+        session.refreshToken ?? null,
         session.region,
         session.expiresAt,
         session.createdAt,
@@ -473,16 +497,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
     const row = this.db
       .prepare(`SELECT * FROM sessions WHERE id = ?`)
       .get(sessionId) as SqlRow | undefined;
-    if (!row) return null;
-    return {
-      id: asString(row.id),
-      userId: asString(row.user_id),
-      accessToken: asString(row.access_token),
-      refreshToken: asNullableString(row.refresh_token),
-      region: asString(row.region, 'us'),
-      expiresAt: asNumber(row.expires_at),
-      createdAt: asString(row.created_at),
-    };
+    return row ? mapSessionRow(row) : null;
   }
 
   deleteSession(sessionId: string): void {
@@ -502,11 +517,29 @@ export class SqliteStorageAdapter implements StorageAdapter {
   ): LinkedCharacter[] {
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      this.db.prepare(`DELETE FROM characters WHERE user_id = ?`).run(userId);
+      // Only delete Battle.net-synced characters so custom characters survive OAuth re-login.
+      this.db
+        .prepare(`DELETE FROM characters WHERE user_id = ? AND source = 'bnet'`)
+        .run(userId);
       const insert = this.db.prepare(`
         INSERT INTO characters (
-          id, user_id, region, flavor, namespace, name, surname, realm_slug, ruleset, faction, level, class_name
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          id, user_id, region, flavor, namespace, name, surname, realm_slug,
+          ruleset, faction, level, class_name, source, race, portrait
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bnet', ?, ?)
+        ON CONFLICT(user_id, id) DO UPDATE SET
+          region = excluded.region,
+          flavor = excluded.flavor,
+          namespace = excluded.namespace,
+          name = excluded.name,
+          surname = excluded.surname,
+          realm_slug = excluded.realm_slug,
+          ruleset = excluded.ruleset,
+          faction = excluded.faction,
+          level = excluded.level,
+          class_name = excluded.class_name,
+          source = 'bnet',
+          race = excluded.race,
+          portrait = excluded.portrait
       `);
       for (const c of characters) {
         insert.run(
@@ -522,6 +555,8 @@ export class SqliteStorageAdapter implements StorageAdapter {
           c.faction ?? null,
           c.level ?? null,
           c.className ?? null,
+          c.race ?? null,
+          c.portrait ?? null,
         );
       }
       this.db.exec('COMMIT');
@@ -538,7 +573,124 @@ export class SqliteStorageAdapter implements StorageAdapter {
         `SELECT * FROM characters WHERE user_id = ? ORDER BY flavor ASC, name ASC`,
       )
       .all(userId) as SqlRow[];
-    return rows.map((row) => this.mapCharacter(row));
+    return rows.map((row) => mapCharacterRow(row));
+  }
+
+  createCustomCharacter(
+    userId: string,
+    input: CustomCharacterInput,
+  ): LinkedCharacter {
+    const countRow = this.db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM characters WHERE user_id = ? AND source = 'custom'`,
+      )
+      .get(userId) as { cnt?: number | bigint } | undefined;
+    if (Number(countRow?.cnt ?? 0) >= MAX_CUSTOM_CHARACTERS) {
+      throw new RangeError(
+        `Maximum of ${MAX_CUSTOM_CHARACTERS} custom characters per account exceeded.`,
+      );
+    }
+
+    const character = buildCustomCharacterRecord(userId, input);
+    this.db
+      .prepare(
+        `INSERT INTO characters (
+          id, user_id, region, flavor, namespace, name, surname, realm_slug,
+          ruleset, faction, level, class_name, source, race, portrait
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'custom', ?, ?)`,
+      )
+      .run(
+        character.id,
+        userId,
+        character.region,
+        character.flavor,
+        character.namespace,
+        character.name,
+        character.surname ?? null,
+        character.realmSlug ?? null,
+        character.ruleset ?? null,
+        character.faction ?? null,
+        character.level ?? null,
+        character.className ?? null,
+        character.race ?? null,
+        character.portrait ?? null,
+      );
+    return character;
+  }
+
+  deleteCustomCharacter(userId: string, characterId: string): boolean {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = this.db
+        .prepare(
+          `DELETE FROM characters WHERE id = ? AND user_id = ? AND source = 'custom'`,
+        )
+        .run(characterId, userId);
+      const deleted = Number(result.changes) > 0;
+      if (deleted) {
+        this.db
+          .prepare(
+            `UPDATE user_preferences
+             SET active_character_id = NULL, updated_at = ?
+             WHERE user_id = ? AND active_character_id = ?`,
+          )
+          .run(new Date().toISOString(), userId, characterId);
+      }
+      this.db.exec('COMMIT');
+      return deleted;
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  getUserPreferences(userId: string): UserPreferences | null {
+    const row = this.db
+      .prepare(`SELECT * FROM user_preferences WHERE user_id = ?`)
+      .get(userId) as SqlRow | undefined;
+    return row ? mapPreferencesRow(row) : null;
+  }
+
+  upsertUserPreferences(
+    userId: string,
+    input: UpsertUserPreferencesInput,
+  ): UserPreferences {
+    const existing = this.getUserPreferences(userId);
+    const merged = mergeUserPreferences(existing, input);
+
+    this.db
+      .prepare(
+        `INSERT INTO user_preferences (
+          user_id, active_character_id, default_flavor, default_partition,
+          default_faction, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          active_character_id = excluded.active_character_id,
+          default_flavor = excluded.default_flavor,
+          default_partition = excluded.default_partition,
+          default_faction = excluded.default_faction,
+          scene_id = excluded.scene_id,
+          bag_icons_json = excluded.bag_icons_json,
+          chat_badge = excluded.chat_badge,
+          favorites_json = excluded.favorites_json,
+          bags_json = excluded.bags_json,
+          updated_at = excluded.updated_at`,
+      )
+      .run(
+        userId,
+        merged.activeCharacterId,
+        merged.defaultFlavor,
+        merged.defaultPartition,
+        merged.defaultFaction,
+        merged.sceneId ?? null,
+        merged.bagIcons ? JSON.stringify(merged.bagIcons) : null,
+        merged.chatBadge ?? null,
+        JSON.stringify(merged.favorites),
+        merged.bags ? JSON.stringify(merged.bags) : null,
+        merged.updatedAt,
+      );
+
+    return merged;
   }
 
   listUserLists(userId: string): SyncedListRecord[] {
@@ -547,7 +699,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         `SELECT * FROM synced_lists WHERE user_id = ? ORDER BY updated_at DESC`,
       )
       .all(userId) as SqlRow[];
-    return rows.map((row) => this.mapSyncedList(row));
+    return rows.map((row) => mapSyncedListRow(row));
   }
 
   createUserList(input: CreateSyncedListInput): SyncedListRecord {
@@ -575,7 +727,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
     const row = this.db
       .prepare(`SELECT * FROM synced_lists WHERE id = ?`)
       .get(id) as SqlRow;
-    return this.mapSyncedList(row);
+    return mapSyncedListRow(row);
   }
 
   deleteUserList(userId: string, listId: string): boolean {
@@ -591,7 +743,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         `SELECT * FROM alert_rules WHERE user_id = ? ORDER BY created_at DESC`,
       )
       .all(userId) as SqlRow[];
-    return rows.map((row) => this.mapAlertRule(row));
+    return rows.map((row) => mapAlertRuleRow(row));
   }
 
   listEnabledAlerts(flavor?: FlavorId): AlertRule[] {
@@ -606,28 +758,30 @@ export class SqliteStorageAdapter implements StorageAdapter {
             `SELECT * FROM alert_rules WHERE enabled = 1 ORDER BY created_at ASC`,
           )
           .all() as SqlRow[]);
-    return rows.map((row) => this.mapAlertRule(row));
+    return rows.map((row) => mapAlertRuleRow(row));
   }
 
   getAlertById(userId: string, alertId: string): AlertRule | null {
     const row = this.db
       .prepare(`SELECT * FROM alert_rules WHERE id = ? AND user_id = ?`)
       .get(alertId, userId) as SqlRow | undefined;
-    return row ? this.mapAlertRule(row) : null;
+    return row ? mapAlertRuleRow(row) : null;
   }
 
   createAlert(userId: string, input: CreateAlertRuleInput): AlertRule {
-    const maxPrice = assertCopperPrice(input.maxPriceCopper);
-    const condition: AlertCondition =
-      input.condition === 'above' ? 'above' : 'below';
+    const { condition, maxPriceCopper, thresholdValue } =
+      resolveCreateAlertThresholds(input);
     const id = `alt_${crypto.randomUUID()}`;
     const now = new Date().toISOString();
+    const note = input.note?.trim() ? input.note.trim() : null;
+
     this.db
       .prepare(
         `INSERT INTO alert_rules (
           id, user_id, character_id, list_id, flavor, partition_key, faction, item_key,
-          condition, max_price_copper, enabled, notify_onsite, email_enabled, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          condition, max_price_copper, threshold_value, urgent, note,
+          enabled, notify_onsite, email_enabled, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -639,7 +793,10 @@ export class SqliteStorageAdapter implements StorageAdapter {
         input.faction,
         input.itemKey,
         condition,
-        maxPrice,
+        maxPriceCopper,
+        thresholdValue,
+        input.urgent ? 1 : 0,
+        note,
         input.enabled === false ? 0 : 1,
         input.notifyOnsite === false ? 0 : 1,
         input.emailEnabled === false ? 0 : 1,
@@ -657,24 +814,24 @@ export class SqliteStorageAdapter implements StorageAdapter {
     const existing = this.getAlertById(userId, alertId);
     if (!existing) return null;
 
-    const maxPriceCopper =
-      patch.maxPriceCopper !== undefined
-        ? assertCopperPrice(patch.maxPriceCopper)
-        : existing.maxPriceCopper;
+    const { condition, maxPriceCopper, thresholdValue } =
+      resolveUpdateAlertThresholds(existing, patch);
     const characterId =
       patch.characterId === null
         ? null
-        : patch.characterId ?? existing.characterId ?? null;
+        : (patch.characterId ?? existing.characterId ?? null);
     const listId =
-      patch.listId === null ? null : patch.listId ?? existing.listId ?? null;
+      patch.listId === null ? null : (patch.listId ?? existing.listId ?? null);
     const partitionKey = patch.partitionKey ?? existing.partitionKey;
     const faction = patch.faction ?? existing.faction;
-    const condition: AlertCondition =
-      patch.condition !== undefined
-        ? patch.condition === 'above'
-          ? 'above'
-          : 'below'
-        : existing.condition;
+    const urgent =
+      patch.urgent !== undefined ? patch.urgent : Boolean(existing.urgent);
+    const note =
+      patch.note === null
+        ? null
+        : patch.note !== undefined
+          ? patch.note.trim() || null
+          : (existing.note ?? null);
     const enabled = patch.enabled !== undefined ? patch.enabled : existing.enabled;
     const notifyOnsite =
       patch.notifyOnsite !== undefined
@@ -690,8 +847,8 @@ export class SqliteStorageAdapter implements StorageAdapter {
       .prepare(
         `UPDATE alert_rules
          SET character_id = ?, list_id = ?, partition_key = ?, faction = ?,
-             condition = ?, max_price_copper = ?, enabled = ?, notify_onsite = ?,
-             email_enabled = ?, updated_at = ?
+             condition = ?, max_price_copper = ?, threshold_value = ?, urgent = ?, note = ?,
+             enabled = ?, notify_onsite = ?, email_enabled = ?, updated_at = ?
          WHERE id = ? AND user_id = ?`,
       )
       .run(
@@ -701,6 +858,9 @@ export class SqliteStorageAdapter implements StorageAdapter {
         faction,
         condition,
         maxPriceCopper,
+        thresholdValue,
+        urgent ? 1 : 0,
+        note,
         enabled ? 1 : 0,
         notifyOnsite ? 1 : 0,
         emailEnabled ? 1 : 0,
@@ -722,17 +882,12 @@ export class SqliteStorageAdapter implements StorageAdapter {
     userId: string,
     options?: { unreadOnly?: boolean; limit?: number },
   ): NotificationItem[] {
-    const rawLimit = options?.limit;
-    const safeLimit =
-      typeof rawLimit === 'number' && Number.isFinite(rawLimit)
-        ? Math.trunc(rawLimit)
-        : 100;
-    const limit = Math.min(Math.max(safeLimit, 1), 500);
+    const limit = normalizeSafeLimit(options?.limit);
     const sql = options?.unreadOnly
       ? `SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 ORDER BY created_at DESC LIMIT ?`
       : `SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`;
     const rows = this.db.prepare(sql).all(userId, limit) as SqlRow[];
-    return rows.map((row) => this.mapNotification(row));
+    return rows.map((row) => mapNotificationRow(row));
   }
 
   createNotificationIfAbsent(
@@ -740,14 +895,36 @@ export class SqliteStorageAdapter implements StorageAdapter {
   ): NotificationItem | null {
     const observed = clampCopperPrice(input.observedPriceCopper);
     const threshold = assertCopperPrice(input.thresholdPriceCopper);
+    const condition: AlertCondition =
+      input.condition && isAlertCondition(input.condition)
+        ? input.condition
+        : 'below';
+    const observedValue =
+      input.observedValue !== undefined && Number.isFinite(input.observedValue)
+        ? input.observedValue
+        : observed;
+    const thresholdValue =
+      input.thresholdValue !== undefined && Number.isFinite(input.thresholdValue)
+        ? input.thresholdValue
+        : threshold;
+    const deltaQty =
+      input.deltaQty !== undefined && Number.isFinite(input.deltaQty)
+        ? Math.trunc(input.deltaQty)
+        : null;
+    const soldPerDay =
+      input.soldPerDay !== undefined && Number.isFinite(input.soldPerDay)
+        ? input.soldPerDay
+        : null;
     const id = `ntf_${crypto.randomUUID()}`;
     const now = new Date().toISOString();
+
     const result = this.db
       .prepare(
         `INSERT OR IGNORE INTO notifications (
           id, user_id, alert_rule_id, flavor, partition_key, faction, item_key, item_name,
-          observed_price_copper, threshold_price_copper, snapshot_timestamp, is_read, emailed, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          observed_price_copper, threshold_price_copper, condition, observed_value, threshold_value,
+          delta_qty, sold_per_day, urgent, snapshot_timestamp, is_read, emailed, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -760,6 +937,12 @@ export class SqliteStorageAdapter implements StorageAdapter {
         input.itemName,
         observed,
         threshold,
+        condition,
+        observedValue,
+        thresholdValue,
+        deltaQty,
+        soldPerDay,
+        input.urgent ? 1 : 0,
         input.snapshotTimestamp,
         input.read ? 1 : 0,
         input.emailed ? 1 : 0,
@@ -771,7 +954,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
     const row = this.db
       .prepare(`SELECT * FROM notifications WHERE id = ?`)
       .get(id) as SqlRow;
-    return this.mapNotification(row);
+    return mapNotificationRow(row);
   }
 
   createNotification(input: CreateNotificationInput): NotificationItem {
@@ -784,7 +967,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         )
         .get(input.alertRuleId, input.snapshotTimestamp) as SqlRow | undefined;
       if (existing) {
-        return this.mapNotification(existing);
+        return mapNotificationRow(existing);
       }
     }
     throw new Error('Failed to create notification');
@@ -803,7 +986,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
     const row = this.db
       .prepare(`SELECT * FROM notifications WHERE id = ? AND user_id = ?`)
       .get(notificationId, userId) as SqlRow | undefined;
-    return row ? this.mapNotification(row) : null;
+    return row ? mapNotificationRow(row) : null;
   }
 
   markNotificationEmailed(notificationId: string): void {
@@ -834,14 +1017,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         `SELECT * FROM snapshot_cursors WHERE scope_key = ? AND flavor = ?`,
       )
       .get(normalizedScope, flavor) as SqlRow | undefined;
-    if (!row) return null;
-    return {
-      scopeKey: asString(row.scope_key, normalizedScope),
-      flavor: asString(row.flavor) as FlavorId,
-      snapshotPath: asString(row.snapshot_path),
-      snapshotTimestamp: asNumber(row.snapshot_timestamp),
-      evaluatedAt: asString(row.evaluated_at),
-    };
+    return row ? mapSnapshotCursorRow(row, normalizedScope) : null;
   }
 
   upsertSnapshotCursor(cursor: SnapshotCursorRecord): void {
@@ -862,6 +1038,285 @@ export class SqliteStorageAdapter implements StorageAdapter {
         cursor.snapshotTimestamp,
         cursor.evaluatedAt,
       );
+  }
+
+  listAdmins(): AdminUserRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM admin_users
+         ORDER BY CASE WHEN role = 'owner' THEN 0 ELSE 1 END, created_at ASC`,
+      )
+      .all() as SqlRow[];
+    return rows.map((row) => mapAdminUserRow(row));
+  }
+
+  getAdminByBnetId(bnetId: string): AdminUserRecord | null {
+    const row = this.db
+      .prepare(`SELECT * FROM admin_users WHERE bnet_id = ?`)
+      .get(bnetId) as SqlRow | undefined;
+    return row ? mapAdminUserRow(row) : null;
+  }
+
+  grantAdmin(input: GrantAdminInput): AdminUserRecord {
+    const role: AdminRole = input.role === 'owner' ? 'owner' : 'admin';
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO admin_users (bnet_id, battletag, role, granted_by, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(bnet_id) DO UPDATE SET
+           battletag = excluded.battletag,
+           role = CASE WHEN admin_users.role = 'owner' THEN 'owner' ELSE excluded.role END,
+           granted_by = excluded.granted_by`,
+      )
+      .run(input.bnetId, input.battletag, role, input.grantedBy, now);
+    return this.getAdminByBnetId(input.bnetId)!;
+  }
+
+  revokeAdmin(bnetId: string): boolean {
+    const result = this.db
+      .prepare(`DELETE FROM admin_users WHERE bnet_id = ? AND role != 'owner'`)
+      .run(bnetId);
+    return Number(result.changes) > 0;
+  }
+
+  searchUsers(query: string, limit = 25): UserRecord[] {
+    const safeLimit = normalizeSafeLimit(limit);
+    const pattern = buildUserSearchPattern(query);
+    const rows = pattern
+      ? (this.db
+          .prepare(
+            `SELECT * FROM users
+             WHERE LOWER(battletag) LIKE LOWER(?) ESCAPE '\\'
+                OR LOWER(bnet_id) LIKE LOWER(?) ESCAPE '\\'
+             ORDER BY updated_at DESC
+             LIMIT ?`,
+          )
+          .all(pattern, pattern, safeLimit) as SqlRow[])
+      : (this.db
+          .prepare(`SELECT * FROM users ORDER BY updated_at DESC LIMIT ?`)
+          .all(safeLimit) as SqlRow[]);
+    return rows.map((row) => mapUserRow(row));
+  }
+
+  createChatReport(input: CreateChatReportInput): ChatReportRecord {
+    const id = `rep_${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO chat_reports (
+            id, message_id, message_author, message_user_id, message_battletag,
+            message_text, message_faction, message_flavor, message_created_at,
+            reporter_user_id, reporter_battletag, reason, details,
+            status, resolved_by, resolution_note, created_at, resolved_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', NULL, NULL, ?, NULL)`,
+        )
+        .run(
+          id,
+          input.messageId,
+          input.messageAuthor,
+          input.messageUserId ?? null,
+          input.messageBattletag ?? null,
+          input.messageText,
+          input.messageFaction,
+          input.messageFlavor,
+          input.messageCreatedAt,
+          input.reporterUserId,
+          input.reporterBattletag,
+          input.reason,
+          input.details ?? null,
+          now,
+        );
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        throw new DuplicateChatReportError();
+      }
+      throw err;
+    }
+    return this.getChatReportById(id)!;
+  }
+
+  listChatReports(options?: {
+    status?: ChatReportStatus;
+    limit?: number;
+  }): ChatReportRecord[] {
+    const limit = normalizeSafeLimit(options?.limit);
+    const rows = options?.status
+      ? (this.db
+          .prepare(
+            `SELECT * FROM chat_reports WHERE status = ? ORDER BY created_at DESC LIMIT ?`,
+          )
+          .all(options.status, limit) as SqlRow[])
+      : (this.db
+          .prepare(
+            `SELECT * FROM chat_reports
+             ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_at DESC
+             LIMIT ?`,
+          )
+          .all(limit) as SqlRow[]);
+    return rows.map((row) => mapChatReportRow(row));
+  }
+
+  getChatReportById(reportId: string): ChatReportRecord | null {
+    const row = this.db
+      .prepare(`SELECT * FROM chat_reports WHERE id = ?`)
+      .get(reportId) as SqlRow | undefined;
+    return row ? mapChatReportRow(row) : null;
+  }
+
+  updateChatReport(
+    reportId: string,
+    patch: UpdateChatReportInput,
+  ): ChatReportRecord | null {
+    const existing = this.getChatReportById(reportId);
+    if (!existing) return null;
+    const resolvedAt =
+      patch.status === 'open' ? null : new Date().toISOString();
+    this.db
+      .prepare(
+        `UPDATE chat_reports
+         SET status = ?, resolved_by = ?, resolution_note = ?, resolved_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        patch.status,
+        patch.resolvedBy,
+        patch.resolutionNote ?? null,
+        resolvedAt,
+        reportId,
+      );
+    return this.getChatReportById(reportId);
+  }
+
+  createChatModeration(input: CreateChatModerationInput): ChatModerationRecord {
+    const id = `mod_${crypto.randomUUID()}`;
+    const action: ChatModerationAction =
+      input.action === 'ban' ? 'ban' : 'mute';
+    const expiresAt =
+      input.expiresAt !== undefined && input.expiresAt !== null
+        ? Math.trunc(input.expiresAt)
+        : null;
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO chat_moderations (
+          id, target_user_id, target_battletag, action, reason,
+          issued_by, expires_at, revoked_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      )
+      .run(
+        id,
+        input.targetUserId,
+        input.targetBattletag ?? null,
+        action,
+        input.reason ?? null,
+        input.issuedBy,
+        expiresAt,
+        now,
+      );
+    const row = this.db
+      .prepare(`SELECT * FROM chat_moderations WHERE id = ?`)
+      .get(id) as SqlRow;
+    return mapChatModerationRow(row);
+  }
+
+  listChatModerations(options?: {
+    activeOnly?: boolean;
+    limit?: number;
+    nowMs?: number;
+  }): ChatModerationRecord[] {
+    const limit = normalizeSafeLimit(options?.limit);
+    const nowMs = options?.nowMs ?? Date.now();
+    const rows = options?.activeOnly
+      ? (this.db
+          .prepare(
+            `SELECT * FROM chat_moderations
+             WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+             ORDER BY created_at DESC
+             LIMIT ?`,
+          )
+          .all(nowMs, limit) as SqlRow[])
+      : (this.db
+          .prepare(
+            `SELECT * FROM chat_moderations ORDER BY created_at DESC LIMIT ?`,
+          )
+          .all(limit) as SqlRow[]);
+    return rows.map((row) => mapChatModerationRow(row));
+  }
+
+  getActiveChatModeration(
+    userId: string,
+    nowMs = Date.now(),
+  ): ChatModerationStatus {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM chat_moderations
+         WHERE target_user_id = ? AND revoked_at IS NULL
+           AND (expires_at IS NULL OR expires_at > ?)
+         ORDER BY created_at DESC`,
+      )
+      .all(userId, nowMs) as SqlRow[];
+    return resolveActiveChatModerationFromRows(
+      rows.map((row) => mapChatModerationRow(row)),
+      nowMs,
+    );
+  }
+
+  revokeChatModeration(id: string): boolean {
+    const now = Date.now();
+    const result = this.db
+      .prepare(
+        `UPDATE chat_moderations
+         SET revoked_at = ?
+         WHERE id = ? AND revoked_at IS NULL
+           AND (expires_at IS NULL OR expires_at > ?)`,
+      )
+      .run(new Date(now).toISOString(), id, now);
+    return Number(result.changes) > 0;
+  }
+
+  listAnnouncements(limit = 50): AnnouncementRecord[] {
+    const safeLimit = normalizeSafeLimit(limit);
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM announcements ORDER BY pinned DESC, created_at DESC LIMIT ?`,
+      )
+      .all(safeLimit) as SqlRow[];
+    return rows.map((row) => mapAnnouncementRow(row));
+  }
+
+  createAnnouncement(input: CreateAnnouncementInput): AnnouncementRecord {
+    const id = `ann_${crypto.randomUUID()}`;
+    const category = normalizeAnnouncementCategory(input.category);
+    const pinned = input.pinned ? 1 : 0;
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO announcements (
+          id, title, body, category, pinned, author_battletag, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        input.title,
+        input.body,
+        category,
+        pinned,
+        input.authorBattletag,
+        now,
+      );
+    const row = this.db
+      .prepare(`SELECT * FROM announcements WHERE id = ?`)
+      .get(id) as SqlRow;
+    return mapAnnouncementRow(row);
+  }
+
+  deleteAnnouncement(id: string): boolean {
+    const result = this.db
+      .prepare(`DELETE FROM announcements WHERE id = ?`)
+      .run(id);
+    return Number(result.changes) > 0;
   }
 
   close(): void {

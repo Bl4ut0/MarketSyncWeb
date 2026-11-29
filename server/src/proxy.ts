@@ -1,10 +1,19 @@
 import {
+  SEED_ITEM_CATALOG,
   getWowheadEnvForFlavor,
+  getWowheadTooltipApiUrl,
   resolveItemMetadata,
   type FlavorId,
   type ItemMetadata,
+  type ItemQuality,
   type WowheadItemMatch,
 } from '@marketsync/shared';
+import {
+  extractLocalizedString,
+  getApiBaseUrl,
+  getOAuthEndpoints,
+  type BnetOAuthConfig,
+} from './auth/battlenet.js';
 
 export const DEFAULT_DATA_BASE_URL =
   'https://raw.githubusercontent.com/Bl4ut0/MarketSyncData/master';
@@ -237,34 +246,679 @@ export async function proxyDatasetCatalog(flavor: FlavorId, options: ProxyOption
   return response;
 }
 
+export interface ItemSearchOptions {
+  dataBaseUrl?: string;
+  oauth?: BnetOAuthConfig;
+  edgeCache?: EdgeCache | null;
+  executionCtx?: CfExecutionContext | null;
+}
+
+const NUMERIC_ITEM_ID_RE = /^\d{1,7}$/;
+const SAFE_ICON_SLUG_RE = /^[a-z0-9._-]{1,80}$/;
+const WOWHEAD_REQUEST_HEADERS = {
+  Accept: 'application/json',
+  'User-Agent': 'MarketSyncWeb/1.0 (+https://mstest.bl4ut0.dev)',
+} as const;
+
+const BLIZZARD_QUALITY_BY_TYPE: Record<string, ItemQuality> = {
+  POOR: 0,
+  COMMON: 1,
+  UNCOMMON: 2,
+  RARE: 3,
+  EPIC: 4,
+  LEGENDARY: 5,
+  ARTIFACT: 6,
+  HEIRLOOM: 7,
+};
+
+const blizzardAppTokenCache = new WeakMap<
+  typeof fetch,
+  Map<string, { token: string; expiresAt: number }>
+>();
+
+function normalizeItemQuality(raw: unknown): ItemQuality | undefined {
+  if (
+    typeof raw === 'number' &&
+    Number.isSafeInteger(raw) &&
+    raw >= 0 &&
+    raw <= 7
+  ) {
+    return raw as ItemQuality;
+  }
+  return undefined;
+}
+
+function normalizeBlizzardQuality(raw: unknown): ItemQuality | undefined {
+  const numeric = normalizeItemQuality(raw);
+  if (numeric !== undefined) return numeric;
+  if (typeof raw === 'string') {
+    return BLIZZARD_QUALITY_BY_TYPE[raw.trim().toUpperCase()];
+  }
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const type = (raw as { type?: unknown }).type;
+    if (typeof type === 'string') {
+      return BLIZZARD_QUALITY_BY_TYPE[type.trim().toUpperCase()];
+    }
+  }
+  return undefined;
+}
+
+function normalizeIconSlug(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const cleaned = raw.trim().toLowerCase();
+  return SAFE_ICON_SLUG_RE.test(cleaned) ? cleaned : undefined;
+}
+
+function extractBlizzardIconSlug(assets: unknown): string | undefined {
+  if (!Array.isArray(assets)) return undefined;
+  const iconAsset =
+    assets.find(
+      (entry) =>
+        entry &&
+        typeof entry === 'object' &&
+        (entry as { key?: unknown }).key === 'icon' &&
+        typeof (entry as { value?: unknown }).value === 'string',
+    ) ??
+    assets.find(
+      (entry) =>
+        entry &&
+        typeof entry === 'object' &&
+        typeof (entry as { value?: unknown }).value === 'string',
+    );
+  const rawUrl = (iconAsset as { value?: unknown } | undefined)?.value;
+  if (typeof rawUrl !== 'string') return undefined;
+  const cleanUrl = rawUrl.split('?')[0]?.split('#')[0] ?? '';
+  const segment = cleanUrl.slice(cleanUrl.lastIndexOf('/') + 1);
+  const stem = segment.replace(/\.(jpe?g|png|webp)$/i, '');
+  return normalizeIconSlug(stem);
+}
+
+function enrichItemMatch(item: WowheadItemMatch): WowheadItemMatch {
+  const seeded = SEED_ITEM_CATALOG[item.id];
+  const quality = normalizeItemQuality(item.quality) ?? seeded?.quality;
+  const icon = normalizeIconSlug(item.icon) ?? seeded?.icon;
+  return {
+    id: item.id,
+    name: item.name.trim().slice(0, 200),
+    ...(quality !== undefined ? { quality } : {}),
+    ...(icon !== undefined ? { icon } : {}),
+  };
+}
+
+function getBlizzardNamespacesForFlavor(flavor: FlavorId): string[] {
+  if (flavor === 'retail') {
+    return ['static-us'];
+  }
+  if (flavor === 'classic') {
+    return ['static-classic-us', 'static-classic1x-us', 'static-us'];
+  }
+  return ['static-classic1x-us', 'static-classic-us', 'static-us'];
+}
+
+function getCatalogFlavorForSearch(
+  flavor: FlavorId,
+): 'forever' | 'classic' | 'retail' {
+  if (flavor === 'classic' || flavor === 'retail') return flavor;
+  return 'forever';
+}
+
+function searchSeedCatalogByName(
+  query: string,
+  limit = 25,
+): WowheadItemMatch[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const matches: WowheadItemMatch[] = [];
+  for (const [idStr, entry] of Object.entries(SEED_ITEM_CATALOG)) {
+    if (entry.name.toLowerCase().includes(needle)) {
+      matches.push({
+        id: Number(idStr),
+        name: entry.name,
+        quality: entry.quality,
+        icon: entry.icon,
+      });
+      if (matches.length >= limit) break;
+    }
+  }
+  return matches;
+}
+
+export async function getBlizzardAppToken(
+  oauth: BnetOAuthConfig,
+  fetchImpl: typeof fetch,
+): Promise<string | null> {
+  if (!oauth.clientId || !oauth.clientSecret) return null;
+  const { tokenUrl } = getOAuthEndpoints(oauth);
+  const cacheKey = `${tokenUrl}::${oauth.clientId}`;
+  const now = Date.now();
+
+  let perFetchCache = blizzardAppTokenCache.get(fetchImpl);
+  if (!perFetchCache) {
+    perFetchCache = new Map();
+    blizzardAppTokenCache.set(fetchImpl, perFetchCache);
+  }
+  const cached = perFetchCache.get(cacheKey);
+  if (cached && cached.expiresAt - 30_000 > now) {
+    return cached.token;
+  }
+
+  const basicAuth = btoa(`${oauth.clientId}:${oauth.clientSecret}`);
+  const response = await fetchImpl(tokenUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${basicAuth}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: 'grant_type=client_credentials',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+  const payload = (await response.json()) as {
+    access_token?: unknown;
+    expires_in?: unknown;
+  } | null;
+  if (typeof payload?.access_token !== 'string' || !payload.access_token) {
+    return null;
+  }
+  const expiresInSec =
+    typeof payload.expires_in === 'number' && payload.expires_in > 0
+      ? payload.expires_in
+      : 3600;
+  perFetchCache.set(cacheKey, {
+    token: payload.access_token,
+    expiresAt: now + expiresInSec * 1000,
+  });
+  return payload.access_token;
+}
+
+async function tryWowheadNumericItem(
+  itemId: number,
+  flavor: FlavorId,
+  fetchImpl: typeof fetch,
+): Promise<{ ok: boolean; items: WowheadItemMatch[]; error?: Error }> {
+  const tooltipUrl = getWowheadTooltipApiUrl(itemId, flavor);
+  try {
+    const response = await fetchImpl(tooltipUrl, {
+      headers: WOWHEAD_REQUEST_HEADERS,
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+    });
+    if (response.status === 404) {
+      try {
+        await response.body?.cancel();
+      } catch {
+        // ignore
+      }
+      return { ok: true, items: [] };
+    }
+    if (!response.ok) {
+      try {
+        await response.body?.cancel();
+      } catch {
+        // ignore
+      }
+      return { ok: false, items: [] };
+    }
+    const payload = (await response.json()) as {
+      name?: unknown;
+      quality?: unknown;
+      icon?: unknown;
+    } | null;
+    if (payload && typeof payload.name === 'string' && payload.name.trim()) {
+      return {
+        ok: true,
+        items: [
+          enrichItemMatch({
+            id: itemId,
+            name: payload.name,
+            quality: normalizeItemQuality(payload.quality),
+            icon: normalizeIconSlug(payload.icon),
+          }),
+        ],
+      };
+    }
+    return { ok: false, items: [] };
+  } catch (err) {
+    return {
+      ok: false,
+      items: [],
+      error:
+        err instanceof Error
+          ? err
+          : new Error('Wowhead item search is unavailable.'),
+    };
+  }
+}
+
+async function tryWowheadTextSearch(
+  query: string,
+  flavor: FlavorId,
+  fetchImpl: typeof fetch,
+): Promise<{ ok: boolean; items: WowheadItemMatch[]; error?: Error }> {
+  const { domainPath } = getWowheadEnvForFlavor(flavor);
+  const url = new URL(
+    `https://www.wowhead.com/${domainPath}search/suggestions-template`,
+  );
+  url.searchParams.set('q', query);
+
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      headers: WOWHEAD_REQUEST_HEADERS,
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      items: [],
+      error:
+        err instanceof Error
+          ? err
+          : new Error('Wowhead item search is unavailable.'),
+    };
+  }
+
+  if (!response.ok) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // ignore
+    }
+    return {
+      ok: false,
+      items: [],
+      error: new Error('Wowhead item search is unavailable.'),
+    };
+  }
+
+  type WowheadSuggestPayload = {
+    results?: Array<{
+      type?: number;
+      id?: number;
+      name?: string;
+      quality?: unknown;
+      icon?: unknown;
+    }>;
+  } | null;
+
+  let payload: WowheadSuggestPayload = null;
+  try {
+    payload = (await response.json()) as WowheadSuggestPayload;
+  } catch {
+    return {
+      ok: false,
+      items: [],
+      error: new Error('Invalid Wowhead item results.'),
+    };
+  }
+
+  if (!Array.isArray(payload?.results)) {
+    return {
+      ok: false,
+      items: [],
+      error: new Error('Invalid Wowhead item results.'),
+    };
+  }
+
+  const items = new Map<number, WowheadItemMatch>();
+  for (const result of payload.results.slice(0, 50)) {
+    if (
+      result?.type !== 3 ||
+      typeof result.id !== 'number' ||
+      !Number.isSafeInteger(result.id) ||
+      result.id <= 0 ||
+      typeof result.name !== 'string'
+    ) {
+      continue;
+    }
+    items.set(
+      result.id,
+      enrichItemMatch({
+        id: result.id,
+        name: result.name,
+        quality: normalizeItemQuality(result.quality),
+        icon: normalizeIconSlug(result.icon),
+      }),
+    );
+  }
+  return { ok: true, items: Array.from(items.values()) };
+}
+
+async function searchBlizzardItems(
+  query: string,
+  flavor: FlavorId,
+  isNumericId: boolean,
+  oauth: BnetOAuthConfig | undefined,
+  fetchImpl: typeof fetch,
+): Promise<{ attempted: boolean; ok: boolean; items: WowheadItemMatch[] }> {
+  if (!oauth?.clientId || !oauth?.clientSecret) {
+    return { attempted: false, ok: false, items: [] };
+  }
+  const bnetFetch = oauth.fetchImpl ?? fetchImpl;
+  let token: string | null = null;
+  try {
+    token = await getBlizzardAppToken(oauth, bnetFetch);
+  } catch {
+    return { attempted: true, ok: false, items: [] };
+  }
+  if (!token) {
+    return { attempted: true, ok: false, items: [] };
+  }
+
+  const apiBase = getApiBaseUrl(oauth, 'us');
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/json',
+  };
+  let anyOk = false;
+
+  for (const namespace of getBlizzardNamespacesForFlavor(flavor)) {
+    try {
+      if (isNumericId) {
+        const itemId = Number(query);
+        const itemUrl = new URL(`${apiBase}/data/wow/item/${itemId}`);
+        itemUrl.searchParams.set('namespace', namespace);
+        itemUrl.searchParams.set('locale', 'en_US');
+        const res = await bnetFetch(itemUrl, {
+          headers,
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.status === 404) {
+          anyOk = true;
+          await res.body?.cancel().catch(() => {});
+          continue;
+        }
+        if (!res.ok) {
+          await res.body?.cancel().catch(() => {});
+          continue;
+        }
+        anyOk = true;
+        const payload = (await res.json()) as {
+          id?: unknown;
+          name?: unknown;
+          quality?: unknown;
+        } | null;
+        const name = extractLocalizedString(payload?.name);
+        if (!name) continue;
+        let icon = SEED_ITEM_CATALOG[itemId]?.icon;
+        if (!icon) {
+          try {
+            const mediaUrl = new URL(`${apiBase}/data/wow/media/item/${itemId}`);
+            mediaUrl.searchParams.set('namespace', namespace);
+            mediaUrl.searchParams.set('locale', 'en_US');
+            const mediaRes = await bnetFetch(mediaUrl, {
+              headers,
+              signal: AbortSignal.timeout(4000),
+            });
+            if (mediaRes.ok) {
+              const mediaJson = (await mediaRes.json()) as {
+                assets?: unknown;
+              } | null;
+              icon = extractBlizzardIconSlug(mediaJson?.assets);
+            } else {
+              await mediaRes.body?.cancel().catch(() => {});
+            }
+          } catch {
+            // Optional icon enrichment; item name & quality still usable.
+          }
+        }
+        return {
+          attempted: true,
+          ok: true,
+          items: [
+            enrichItemMatch({
+              id: itemId,
+              name,
+              quality: normalizeBlizzardQuality(payload?.quality),
+              icon,
+            }),
+          ],
+        };
+      }
+
+      const searchUrl = new URL(`${apiBase}/data/wow/search/item`);
+      searchUrl.searchParams.set('namespace', namespace);
+      searchUrl.searchParams.set('name.en_US', query);
+      searchUrl.searchParams.set('orderby', 'id');
+      searchUrl.searchParams.set('_pageSize', '25');
+      const res = await bnetFetch(searchUrl, {
+        headers,
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        if (res.status === 404) anyOk = true;
+        await res.body?.cancel().catch(() => {});
+        continue;
+      }
+      anyOk = true;
+      const payload = (await res.json()) as {
+        results?: Array<{
+          data?: {
+            id?: unknown;
+            name?: unknown;
+            quality?: unknown;
+          };
+        }>;
+      } | null;
+      if (!Array.isArray(payload?.results)) continue;
+
+      const items = new Map<number, WowheadItemMatch>();
+      for (const entry of payload.results.slice(0, 25)) {
+        const id = entry?.data?.id;
+        const name = extractLocalizedString(entry?.data?.name);
+        if (
+          typeof id !== 'number' ||
+          !Number.isSafeInteger(id) ||
+          id <= 0 ||
+          !name
+        ) {
+          continue;
+        }
+        items.set(
+          id,
+          enrichItemMatch({
+            id,
+            name,
+            quality: normalizeBlizzardQuality(entry?.data?.quality),
+          }),
+        );
+      }
+      if (items.size > 0) {
+        return { attempted: true, ok: true, items: Array.from(items.values()) };
+      }
+    } catch {
+      // Try next Blizzard static namespace before falling back to catalog.json.
+    }
+  }
+
+  return { attempted: true, ok: anyOk, items: [] };
+}
+
+async function searchCatalogFallback(
+  query: string,
+  flavor: FlavorId,
+  isNumericId: boolean,
+  fetchImpl: typeof fetch,
+  searchOptions?: ItemSearchOptions,
+): Promise<{ ok: boolean; items: WowheadItemMatch[] }> {
+  try {
+    const catalogFlavor = getCatalogFlavorForSearch(flavor);
+    const response = await proxyDatasetCatalog(catalogFlavor, {
+      dataBaseUrl: searchOptions?.dataBaseUrl,
+      fetchImpl,
+      edgeCache: searchOptions?.edgeCache,
+      executionCtx: searchOptions?.executionCtx,
+    });
+    if (!response.ok || response.status === 204) {
+      await response.body?.cancel().catch(() => {});
+      return { ok: false, items: [] };
+    }
+    const payload = (await response.json()) as {
+      items?: Record<string, { name?: unknown; quality?: unknown }>;
+    } | null;
+    if (
+      !payload?.items ||
+      typeof payload.items !== 'object' ||
+      Array.isArray(payload.items)
+    ) {
+      return { ok: false, items: [] };
+    }
+
+    if (isNumericId) {
+      const itemId = Number(query);
+      const entry = payload.items[String(itemId)];
+      if (entry && typeof entry.name === 'string' && entry.name.trim()) {
+        return {
+          ok: true,
+          items: [
+            enrichItemMatch({
+              id: itemId,
+              name: entry.name,
+              quality: normalizeItemQuality(entry.quality),
+            }),
+          ],
+        };
+      }
+      return { ok: true, items: [] };
+    }
+
+    const needle = query.trim().toLowerCase();
+    const prefixMatches: WowheadItemMatch[] = [];
+    const partialMatches: WowheadItemMatch[] = [];
+    for (const [idStr, entry] of Object.entries(payload.items)) {
+      const id = Number(idStr);
+      if (
+        !Number.isSafeInteger(id) ||
+        id <= 0 ||
+        !entry ||
+        typeof entry.name !== 'string' ||
+        !entry.name.trim()
+      ) {
+        continue;
+      }
+      const lower = entry.name.toLowerCase();
+      if (!lower.includes(needle)) continue;
+      const match = enrichItemMatch({
+        id,
+        name: entry.name,
+        quality: normalizeItemQuality(entry.quality),
+      });
+      if (lower.startsWith(needle)) {
+        prefixMatches.push(match);
+      } else {
+        partialMatches.push(match);
+      }
+    }
+    return {
+      ok: true,
+      items: [...prefixMatches, ...partialMatches].slice(0, 25),
+    };
+  } catch {
+    return { ok: false, items: [] };
+  }
+}
+
+/**
+ * Resolves game items by ID or substring using Wowhead first, with Blizzard
+ * Game Data API and MarketSyncData catalog fallbacks when Wowhead is blocked.
+ */
 export async function searchWowheadItems(
   name: string,
   flavor: FlavorId,
   fetchImpl: typeof fetch = fetch,
+  searchOptions?: ItemSearchOptions,
 ): Promise<WowheadItemMatch[]> {
-  const { domainPath } = getWowheadEnvForFlavor(flavor);
-  const url = new URL(`https://www.wowhead.com/${domainPath}search/suggestions-template`);
-  url.searchParams.set('q', name);
-  const response = await fetchImpl(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(5000),
-    redirect: 'error',
-  });
-  if (!response.ok) throw new Error('Wowhead item search is unavailable.');
-  const payload = await response.json() as {
-    results?: Array<{ type?: number; id?: number; name?: string }>;
-  } | null;
-  if (!Array.isArray(payload?.results)) throw new Error('Invalid Wowhead item results.');
+  const trimmed = name.trim();
+  if (!trimmed) return [];
 
-  const items = new Map<number, WowheadItemMatch>();
-  for (const result of payload.results.slice(0, 50)) {
-    if (result?.type !== 3 || typeof result.id !== 'number' ||
-        !Number.isSafeInteger(result.id) || result.id <= 0 || typeof result.name !== 'string') {
-      continue;
+  if (NUMERIC_ITEM_ID_RE.test(trimmed)) {
+    const itemId = Number(trimmed);
+    if (!Number.isSafeInteger(itemId) || itemId <= 0) {
+      return [];
     }
-    items.set(result.id, { id: result.id, name: result.name.slice(0, 200) });
+    const wowhead = await tryWowheadNumericItem(itemId, flavor, fetchImpl);
+    if (wowhead.items.length > 0) return wowhead.items;
+
+    const seeded = SEED_ITEM_CATALOG[itemId];
+    if (seeded) {
+      return [
+        {
+          id: itemId,
+          name: seeded.name,
+          quality: seeded.quality,
+          icon: seeded.icon,
+        },
+      ];
+    }
+    if (wowhead.ok) return [];
+
+    const blizzard = await searchBlizzardItems(
+      trimmed,
+      flavor,
+      true,
+      searchOptions?.oauth,
+      fetchImpl,
+    );
+    if (blizzard.items.length > 0) return blizzard.items;
+
+    const catalog = await searchCatalogFallback(
+      trimmed,
+      flavor,
+      true,
+      fetchImpl,
+      searchOptions,
+    );
+    if (catalog.items.length > 0) return catalog.items;
+
+    if (blizzard.ok || catalog.ok) return [];
+    throw wowhead.error ?? new Error('Wowhead item search is unavailable.');
   }
-  return Array.from(items.values());
+
+  const wowhead = await tryWowheadTextSearch(trimmed, flavor, fetchImpl);
+  if (wowhead.ok) {
+    return wowhead.items;
+  }
+
+  const blizzard = await searchBlizzardItems(
+    trimmed,
+    flavor,
+    false,
+    searchOptions?.oauth,
+    fetchImpl,
+  );
+  if (blizzard.items.length > 0) {
+    return blizzard.items;
+  }
+
+  const catalog = await searchCatalogFallback(
+    trimmed,
+    flavor,
+    false,
+    fetchImpl,
+    searchOptions,
+  );
+  if (catalog.items.length > 0) {
+    return catalog.items;
+  }
+
+  const local = searchSeedCatalogByName(trimmed);
+  if (local.length > 0) {
+    return local;
+  }
+
+  if (blizzard.ok || catalog.ok) {
+    return [];
+  }
+  throw wowhead.error ?? new Error('Wowhead item search is unavailable.');
 }
 
 export function resolveItemsFromQuery(

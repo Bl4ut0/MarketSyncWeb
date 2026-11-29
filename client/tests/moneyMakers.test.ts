@@ -96,6 +96,25 @@ describe('disenchanting', () => {
     expect(list[0]).toMatchObject({ itemId: 500, name: 'Bracers', cost: 1000, revenue: 1900, profit: 900,
       drops: [{ itemId: 11139, expected: 1, price: 2000 }] });
   });
+
+  it('lists every disenchant result with its chance, profit range and chance of profit', () => {
+    // Uncommon armor, item level 18: 37.5% 2 or 3 Strange Dust, 10% 1 or 2 Greater
+    // Magic Essence, 5% one Small Glimmering Shard.
+    const quotes = {
+      600: { price: 100, quantity: 3, itemClass: 4, quality: 2, itemLevel: 18, name: 'Gloves' },
+      10940: { price: 50, quantity: 99 }, 10939: { price: 300, quantity: 9 }, 10978: { price: 400, quantity: 9 },
+    };
+    const [flip] = disenchantFlips('forever', quotes);
+    expect(flip!.profit).toBe(93); // expected value: 203.75 gross, 193 after the cut, minus 100
+    expect(flip!.outcomes).toEqual([
+      { itemId: 10940, quantity: 2, probability: 0.375, profit: -5 },
+      { itemId: 10940, quantity: 3, probability: 0.375, profit: 42 },
+      { itemId: 10939, quantity: 1, probability: 0.1, profit: 185 },
+      { itemId: 10939, quantity: 2, probability: 0.1, profit: 470 },
+      { itemId: 10978, quantity: 1, probability: 0.05, profit: 280 },
+    ]);
+    expect(flip!.range).toEqual({ min: -5, max: 470, chanceOfProfit: 0.625 });
+  });
 });
 
 const analyticsItem = (key: string, overrides: Partial<MarketAnalyticsItem> & { price: number; qty?: number }) => ({

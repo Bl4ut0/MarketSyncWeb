@@ -1,0 +1,991 @@
+/* ==========================================================================
+   WINDOW 3 MODULE: MARKETSYNC ADVANCED ANALYTICS & MONEY MAKERS WINDOW
+   Classic WoW dark-bronze window hosting Website Macro Analytics:
+   Commodity Block Map, Sector Gold Share, Deals & Surges, Stable & Volume, Money Makers
+   ========================================================================== */
+.deals-frame.ms-intel-frame {
+  position: relative;
+  width: 804px;
+  height: 484px;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 10px;
+  background-color: #120f0c;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/DialogFrame/UI-DialogBox-Background-Dark.PNG");
+  border: 2px solid #9b8861;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px #261f16, 0 18px 42px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+
+.deals-drag-handle.ms-win-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: grab;
+  padding: 0 140px 6px 0;
+  border-bottom: 1px solid rgba(160, 134, 88, 0.35);
+  margin-bottom: 7px;
+  flex-shrink: 0;
+}
+.deals-drag-handle.ms-win-header:active { cursor: grabbing; }
+
+.ms-win-crest {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #d4af52;
+  flex-shrink: 0;
+}
+
+.ms-win-title-col {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.deals-drag-handle h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 13.5px;
+  color: var(--wow-gold);
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+.ms-win-sub {
+  font-size: 10px;
+  color: #b7ae9a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ms-win-horizon {
+  position: absolute;
+  right: 36px;
+  top: 8px;
+  display: inline-flex;
+  gap: 3px;
+  z-index: 12;
+}
+
+.ms-seg-btn {
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid #6b5a3c;
+  border-radius: 3px;
+  background: #17130e;
+  color: #b4aa95;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ms-seg-btn:hover { border-color: #c8a24a; color: #fff; }
+.ms-seg-btn.active { border-color: #ffd100; background: #412d12; color: #ffd100; }
+
+.deals-close-btn { right: 8px; top: 8px; }
+
+/* Sub-Tabs Bar */
+.ms-win-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 7px;
+  flex-shrink: 0;
+}
+.ms-tab-btn {
+  height: 24px;
+  padding: 0 11px;
+  border: 1px solid #6d5c3e;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #272017 0%, #15110c 100%);
+  color: #c8bfa9;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+}
+.ms-tab-btn:hover { border-color: #c9a34c; color: #ffffff; }
+.ms-tab-btn.active {
+  border-color: #ffd100;
+  color: #ffd100;
+  background: linear-gradient(180deg, #563b17 0%, #2d1e0b 100%);
+  box-shadow: inset 0 0 8px rgba(255, 209, 0, 0.25);
+}
+
+/* Macro KPI Strip */
+.ms-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+.ms-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  background: rgba(10, 9, 8, 0.85);
+  border: 1px solid rgba(132, 110, 74, 0.52);
+  border-radius: 3px;
+  min-width: 0;
+}
+.ms-kpi-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: #9e9684;
+}
+.ms-kpi-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms-kpi-sub {
+  font-size: 9px;
+  color: #9c9381;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2-Column Workspace */
+.ms-win-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+
+/* Left Sector Sidebar */
+.ms-sector-sidebar {
+  width: 158px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgba(9, 8, 7, 0.86);
+  border: 1px solid rgba(128, 107, 71, 0.55);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ms-sector-sidebar[hidden] { display: none; }
+.ms-sector-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 7px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffd100;
+  background: rgba(34, 27, 17, 0.72);
+  border-bottom: 1px solid rgba(128, 107, 71, 0.45);
+}
+.ms-sector-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5a3c transparent;
+}
+.ms-sector-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid rgba(114, 96, 66, 0.32);
+  border-radius: 3px;
+  background: rgba(18, 15, 11, 0.75);
+  color: #e6decb;
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.ms-sector-btn:hover { border-color: #c8a24a; background: rgba(40, 31, 18, 0.85); }
+.ms-sector-btn.active { border-color: #ffd100; background: rgba(68, 50, 20, 0.88); }
+.ms-sector-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ms-sector-btn.active .ms-sector-top { color: #ffd100; }
+.ms-sector-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: #9c9484;
+}
+.ms-sector-bar {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ms-sector-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #b88a2e, #ffd100);
+}
+
+/* Main Content Area */
+.ms-win-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgba(9, 8, 7, 0.86);
+  border: 1px solid rgba(128, 107, 71, 0.55);
+  border-radius: 3px;
+  padding: 7px 8px;
+  overflow: hidden;
+}
+
+.ms-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+.ms-pane-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd100;
+  text-shadow: 1px 1px 0 #000;
+}
+.ms-pane-sub { font-size: 9.5px; color: #a79e8b; }
+.ms-pane-controls { display: inline-flex; align-items: center; gap: 6px; }
+
+.ms-map-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 9px;
+  color: #bdb49f;
+}
+.ms-map-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+
+/* Squarified Treemap Block Map */
+.ms-treemap {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  width: 100%;
+  background: #0a0908;
+  border: 1px solid rgba(114, 96, 66, 0.45);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ms-tile {
+  position: absolute;
+  padding: 1.5px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+.ms-tile-inner {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(200, 155, 60, 0.35);
+  border-radius: 3px;
+  padding: 4px 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: filter 0.12s ease, border-color 0.12s ease;
+}
+.ms-tile:hover .ms-tile-inner {
+  filter: brightness(1.18);
+  border-color: #ffd100 !important;
+}
+.ms-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ms-tile-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  border: 1px solid #8a7852;
+  flex-shrink: 0;
+  display: block;
+}
+.ms-tile-ico.solo {
+  width: 20px;
+  height: 20px;
+  margin: auto;
+}
+.ms-tile-name {
+  font-size: 10px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 9.5px;
+}
+.ms-tile-delta {
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+
+/* Ranked Leaderboard Tables (Deals, Surges, Stable, Volume) */
+.ms-table-wrap {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5a3c transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.ms-rank-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+.ms-rank-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 5px 6px;
+  text-align: left;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  color: #ffd100;
+  background: #1a1510;
+  border-bottom: 1px solid rgba(140, 118, 76, 0.55);
+}
+.ms-rank-table th.num, .ms-rank-table td.num { text-align: right; }
+.ms-rank-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid rgba(114, 96, 66, 0.22);
+  vertical-align: middle;
+}
+.ms-rank-table tbody tr {
+  cursor: pointer;
+  background: rgba(16, 13, 10, 0.55);
+}
+.ms-rank-table tbody tr:nth-child(even) { background: rgba(11, 10, 8, 0.72); }
+.ms-rank-table tbody tr:hover { background: rgba(54, 42, 22, 0.82); }
+.ms-item-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ms-item-cell img {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+  border: 1px solid #756241;
+  flex-shrink: 0;
+}
+.ms-item-name {
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+.ms-item-cat { font-size: 9px; color: #9c9484; }
+.ms-sig-deal { color: #6ee7b7; font-weight: 700; }
+.ms-sig-surge { color: #fca5a5; font-weight: 700; }
+.ms-sig-stable { color: #ffd100; font-weight: 700; }
+.ms-sig-vol { color: #93c5fd; font-weight: 700; }
+.ms-muted-sm { display: block; font-size: 9px; color: #9c9484; }
+
+/* Money Makers List inside MarketSync Window */
+.deals-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5a3c transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.deal-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: rgba(14, 11, 9, 0.8); border: 1px solid rgba(132, 110, 74, 0.45); border-radius: 3px; cursor: pointer; }
+.deal-row:hover { border-color: #ffd100; background: rgba(38, 30, 18, 0.88); }
+.deal-row img.d-ico { width: 28px; height: 28px; border-radius: 2px; border: 1px solid #6b5a3d; }
+.deal-mid { flex: 1; min-width: 0; }
+.deal-name { font-size: 11.5px; font-weight: 700; text-shadow: 1px 1px 0 #000; }
+.deal-meta { font-size: 9.5px; color: #a79e8b; margin-top: 1px; }
+.deal-right { text-align: right; font-size: 11px; font-weight: 700; }
+.deal-roi { font-size: 10px; color: #1eff00; }
+
+.ms-empty-msg {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  font-size: 11px;
+  color: #b5ad9a;
+}
+
+.ms-kpi-strip[hidden],
+.ms-win-horizon[hidden] {
+  display: none;
+}
+
+.ms-win-tabs {
+  flex-wrap: wrap;
+}
+.ms-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ms-tab-badge {
+  padding: 0 5px;
+  height: 14px;
+  line-height: 14px;
+  border-radius: 7px;
+  background: #b91c1c;
+  border: 1px solid #ffd100;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+}
+.ms-tab-badge[hidden] { display: none; }
+
+/* Guest Lock Gate inside MarketSync Tabs 5 & 6 */
+.ms-guest-gate {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ms-guest-card {
+  width: 470px;
+  max-width: 100%;
+  padding: 18px 20px;
+  border-radius: 5px;
+  border: 1.5px solid #9b8861;
+  background: radial-gradient(circle at top, rgba(46, 34, 18, 0.9) 0%, rgba(12, 10, 8, 0.96) 100%);
+  box-shadow: inset 0 0 0 1px #241d15, 0 10px 28px rgba(0, 0, 0, 0.85);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+.ms-guest-icon {
+  font-size: 22px;
+  color: #ffd100;
+  text-shadow: 0 2px 6px #000;
+}
+.ms-guest-title {
+  font-family: var(--font-title);
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffd100;
+}
+.ms-guest-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #dcd3be;
+}
+.ms-guest-bullets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10.5px;
+  color: #c8bfa8;
+}
+.ms-guest-bullets li::before { content: "✓ "; color: #4ade80; font-weight: 700; }
+.ms-guest-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ms-guest-note {
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: rgba(66, 38, 12, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+  font-size: 10px;
+}
+.ms-guest-note[hidden] { display: none; }
+
+/* Shared Account Tab Controls */
+.ms-bnet-cta {
+  height: 30px;
+  padding: 0 14px;
+  border: 1.5px solid #d4af52;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #8b1e16 0%, #52100b 100%);
+  color: #ffd100;
+  font-family: var(--font-title);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+}
+.ms-bnet-cta:hover { filter: brightness(1.16); border-color: #ffe87a; }
+
+.ms-input, .ms-select-sm {
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid #6b5a3c;
+  border-radius: 3px;
+  background: #0d0b09;
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  outline: none;
+}
+.ms-input:focus, .ms-select-sm:focus { border-color: #ffd100; }
+.ms-input.sm { width: 54px; }
+.ms-input.md { width: 116px; }
+.ms-input.sm-w { width: 148px; height: 21px; font-size: 10px; }
+.ms-mono { font-family: monospace; }
+
+.ms-btn-gold {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid #c9a34c;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #6e1a13 0%, #3d0c08 100%);
+  color: #ffd100;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ms-btn-gold:hover { border-color: #ffe87a; filter: brightness(1.15); }
+.ms-btn-gold.full { width: 100%; height: 26px; }
+
+.ms-inline-banner {
+  padding: 5px 8px;
+  border-radius: 3px;
+  font-size: 10px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+.ms-inline-banner.ok { background: rgba(14, 54, 30, 0.72); border: 1px solid #4ade80; color: #bbf7d0; }
+.ms-inline-banner.err { background: rgba(96, 20, 20, 0.78); border: 1px solid #f87171; color: #fecaca; }
+
+.ms-subhead {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  color: #ffd100;
+}
+.ms-lbl { font-size: 9.5px; color: #c8bfa9; font-weight: 700; }
+.ms-muted-box {
+  padding: 12px 8px;
+  font-size: 10px;
+  color: #9c9484;
+  text-align: center;
+}
+
+/* Tab 5: Shopping Lists */
+.ms-ms1-box {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border: 1px solid rgba(132, 110, 74, 0.55);
+  border-radius: 3px;
+  background: rgba(14, 11, 8, 0.9);
+  flex-shrink: 0;
+}
+.ms-ms1-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ms-ms1-row .ms-input { flex: 1; }
+.ms-ms1-lbl { font-size: 10px; font-weight: 700; color: #ffd100; white-space: nowrap; }
+
+.ms-lists-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 222px 1fr;
+  gap: 8px;
+}
+.ms-lists-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 6px;
+  border-right: 1px solid rgba(128, 107, 71, 0.4);
+  min-height: 0;
+}
+.ms-create-list-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid rgba(128, 107, 71, 0.45);
+  border-radius: 3px;
+  background: rgba(14, 11, 9, 0.78);
+}
+.ms-lists-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5a3c transparent;
+}
+.ms-list-card {
+  display: flex;
+  align-items: center;
+  border: 1px solid rgba(114, 96, 66, 0.4);
+  border-radius: 3px;
+  background: rgba(15, 12, 9, 0.78);
+}
+.ms-list-card.active {
+  border-color: #ffd100;
+  background: rgba(68, 50, 20, 0.85);
+}
+.ms-list-card-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 7px;
+  border: none;
+  background: transparent;
+  color: #f0e6d2;
+  text-align: left;
+  cursor: pointer;
+}
+.ms-list-card-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd100;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms-list-card-meta { font-size: 9px; color: #a79e8b; }
+.ms-mini-del {
+  width: 22px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: #9c9484;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ms-mini-del:hover { color: #f87171; }
+
+.ms-lists-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 6px;
+}
+.ms-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ms-editor-title { font-size: 12px; font-weight: 700; color: #ffd100; }
+.ms-editor-sub { font-size: 9.5px; color: #9c9484; }
+
+.ms-list-add-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.ms-suggest-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.ms-suggest-wrap .ms-input { width: 100%; }
+.ms-suggest-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: rgba(12, 10, 8, 0.98);
+  border: 1px solid #9b8861;
+  border-radius: 3px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.92);
+}
+.ms-suggest-menu[hidden] { display: none; }
+.ms-suggest-opt {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px;
+  border: none;
+  background: transparent;
+  color: #e6decb;
+  font-size: 10.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ms-suggest-opt:hover { background: rgba(74, 54, 20, 0.85); }
+
+.ms-qty-inline {
+  width: 44px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid #6b5a3c;
+  border-radius: 2px;
+  background: #0d0b09;
+  color: #ffffff;
+  font-size: 10px;
+  text-align: right;
+}
+.ms-row-done { opacity: 0.55; }
+.ms-row-actions {
+  display: inline-flex;
+  gap: 3px;
+  justify-content: flex-end;
+}
+.ms-xs-btn {
+  height: 19px;
+  padding: 0 6px;
+  border: 1px solid #6b5a3c;
+  border-radius: 2px;
+  background: #1b1610;
+  color: #e6decb;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ms-xs-btn:hover { border-color: #ffd100; color: #ffd100; }
+.ms-xs-btn.del:hover { border-color: #f87171; color: #fca5a5; }
+
+/* Tab 6: Stock-Style Alerts & Notification History */
+.ms-alerts-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 274px 1fr;
+  gap: 8px;
+}
+.ms-alerts-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 6px;
+  border-right: 1px solid rgba(128, 107, 71, 0.4);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5a3c transparent;
+}
+.ms-alert-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid rgba(128, 107, 71, 0.45);
+  border-radius: 3px;
+  background: rgba(14, 11, 9, 0.78);
+}
+.ms-item-preview-pill {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: rgba(24, 19, 13, 0.9);
+  border: 1px solid rgba(155, 136, 97, 0.4);
+  font-size: 9.5px;
+  color: #d6cbb2;
+}
+.ms-item-preview-pill[hidden] { display: none; }
+
+.ms-thresh-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ms-thresh-row .ms-input { flex: 1; min-width: 0; }
+.ms-thresh-parsed { font-size: 9.5px; font-weight: 700; white-space: nowrap; }
+
+.ms-quick-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.ms-scope-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ms-scope-pills { display: inline-flex; gap: 3px; }
+.ms-inline-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.ms-delivery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+}
+.ms-check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: #ded5c0;
+  cursor: pointer;
+}
+.ms-check-inline.urgent { color: #fca5a5; font-weight: 700; }
+
+.ms-email-settings-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid rgba(128, 107, 71, 0.45);
+  border-radius: 3px;
+  background: rgba(14, 11, 9, 0.78);
+}
+.ms-email-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ms-preview-link {
+  font-size: 9.5px;
+  color: #93c5fd;
+  text-decoration: none;
+}
+.ms-preview-link:hover { text-decoration: underline; color: #bfdbfe; }
+
+.ms-alerts-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 5px;
+}
+.ms-watchlist-toolbar, .ms-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ms-row-paused { opacity: 0.56; }
+
+.ms-cond-pill {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ms-cond-pill.put { background: rgba(20, 83, 45, 0.65); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.45); }
+.ms-cond-pill.call { background: rgba(127, 29, 29, 0.65); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.45); }
+.ms-cond-pill.squeeze { background: rgba(120, 53, 15, 0.65); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.45); }
+.ms-cond-pill.flood { background: rgba(30, 58, 138, 0.65); color: #93c5fd; border: 1px solid rgba(96, 165, 250, 0.45); }
+.ms-cond-pill.vel { background: rgba(88, 28, 135, 0.65); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.45); }
+
+.ms-urg-tag {
+  padding: 0 4px;
+  border-radius: 2px;
+  background: #991b1b;
+  color: #fef08a;
+  font-size: 8.5px;
+  font-weight: 700;
+}
+
+.ms-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ms-notif-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid rgba(114, 96, 66, 0.42);
+  border-radius: 3px;
+  background: rgba(14, 11, 9, 0.78);
+  cursor: pointer;
+}
+.ms-notif-row.unread {
+  border-color: #d4af52;
+  background: rgba(54, 39, 16, 0.72);
+}
+.ms-notif-row:hover { border-color: #ffd100; }
+.ms-notif-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  border: 1px solid #756241;
+  flex-shrink: 0;
+}
+.ms-notif-body { flex: 1; min-width: 0; }
+.ms-notif-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ms-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffd100;
+  box-shadow: 0 0 6px #ffd100;
+}
+.ms-notif-item { font-size: 11px; font-weight: 700; color: #ffd100; }
+.ms-notif-time { margin-left: auto; font-size: 9px; color: #9c9484; }
+.ms-notif-sub { font-size: 9.5px; color: #c8bfa8; margin-top: 2px; }

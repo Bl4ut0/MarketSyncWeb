@@ -29,6 +29,8 @@ import {
   type Opportunity,
   type OpportunityKind,
 } from '../lib/moneyMakers.js';
+import { APPROXIMATE_DISENCHANT_NOTICE, isDisenchantTableApproximate } from '../lib/disenchant.js';
+import { describeSales, describeShelfTime, type MarketStats } from '../lib/marketStats.js';
 import { snapshotClient } from '../lib/snapshotClient.js';
 import { CopperDisplay } from './CopperDisplay.js';
 
@@ -44,7 +46,7 @@ const SECTIONS: { id: Section; label: string; blurb: string }[] = [
   { id: 'vendorFlip', label: 'AH → Vendor',
     blurb: 'Auctions listed below what a merchant pays for the item. Only items with a known vendor price (the recipe catalog) are checked.' },
   { id: 'disenchant', label: 'Disenchant',
-    blurb: `Weapons and armor worth more as disenchanted materials, sold after the ${CRAFT_SALE_FEE}% cut. Uses the addon's disenchant tables; unlisted materials count as zero.` },
+    blurb: `Weapons and armor worth more as disenchanted materials, sold after the ${CRAFT_SALE_FEE}% cut. Each disenchant gives one result: every card lists each possible result with its chance and profit, the worst and best case, and the chance of any profit; the headline is the expected profit. Uses the addon's disenchant tables (Classic and TBC; Forever uses the Classic table); unlisted materials count as zero.` },
   { id: 'buyLow', label: 'Buy Low',
     blurb: `Steady items listed well under their normal (median) price for this window. Resale is assumed at the median after the ${CRAFT_SALE_FEE}% cut.` },
   { id: 'signals', label: 'Market Signals',
@@ -90,6 +92,8 @@ export interface MoneyMakersPanelProps {
   analytics: MarketAnalyticsPayload | null;
   windowLabel: string;
   onSelectItem: (row: EnrichedAuctionRow) => void;
+  /** Sales speed for this market (last 24h); null while loading. */
+  marketStats?: MarketStats | null;
 }
 
 function Money({ value }: { value: number }) {
@@ -108,7 +112,7 @@ function iconFor(flavor: FlavorId, itemId: number, icon?: string, iconUrl?: stri
 }
 
 export function MoneyMakersPanel({
-  flavor, path, partitionKey, faction, analytics, windowLabel, onSelectItem,
+  flavor, path, partitionKey, faction, analytics, windowLabel, onSelectItem, marketStats,
 }: MoneyMakersPanelProps) {
   const [section, setSection] = useState<Section>('best');
   const [profession, setProfession] = useState<number | 'all'>('all');
@@ -250,8 +254,25 @@ export function MoneyMakersPanel({
         </header>
         <div className="ms-mm-profit">
           <span className="ms-mm-profit-value">+<Money value={o.profit} /></span>
-          <span className="ms-mm-roi">{Math.round(o.roi).toLocaleString()}% return</span>
+          <span className="ms-mm-roi">
+            {o.range ? 'expected · ' : ''}{Math.round(o.roi).toLocaleString()}% return
+          </span>
         </div>
+        {o.range && (
+          <div className="ms-mm-range" data-testid="mm-profit-range">
+            <span>
+              Worst <Money value={o.range.min} /> · Best <Money value={o.range.max} />
+            </span>
+            <span className={o.range.chanceOfProfit >= 0.5 ? 'is-up' : 'is-down'}>
+              {Math.round(o.range.chanceOfProfit * 100)}% chance of profit
+            </span>
+          </div>
+        )}
+        {o.kind === 'disenchant' && isDisenchantTableApproximate(flavor) && (
+          <span className="ms-mm-thin" title={APPROXIMATE_DISENCHANT_NOTICE}>
+            Approximate: Classic disenchant table
+          </span>
+        )}
         {isThinMarket(o) && (
           <span className="ms-mm-thin" title="One or two listings set this sale price; it may not sell at it.">
             Thin market: {o.supply ?? 0} listed
@@ -261,9 +282,52 @@ export function MoneyMakersPanel({
           <div><dt>{COST_LABELS[o.kind]}</dt><dd><Money value={o.cost} /></dd></div>
           <div><dt>{REVENUE_LABELS[o.kind]}</dt><dd><Money value={o.revenue} /></dd></div>
           {o.supply !== undefined && <div><dt>Listed</dt><dd>{o.supply.toLocaleString()}</dd></div>}
-          {o.estimate && o.estimate.output > 1 && <div><dt>Makes</dt><dd>{o.estimate.output}</dd></div>}
+          {(() => {
+            const stat = marketStats?.[o.itemId];
+            const sales = describeSales(stat?.soldPerDay ?? null);
+            if (!sales) return null;
+            const shelf = describeShelfTime(stat?.shelfDays ?? null);
+            // Crafts: profit per item made × units sold a day (supplying the whole market).
+            const perDay = o.estimate && o.estimate.output > 0 && stat?.soldPerDay
+              ? (o.profit / o.estimate.output) * stat.soldPerDay : null;
+            return (
+              <>
+                <div><dt>Sells</dt><dd>{sales}{shelf ? ` · clears in ${shelf}` : ''}</dd></div>
+                {perDay !== null && <div><dt>Profit a day</dt><dd>up to <Money value={perDay} /></dd></div>}
+              </>
+            );
+          })()}
+          {o.estimate && o.estimate.output > 1 && (
+            <div><dt>Makes</dt><dd>
+              {o.estimate.range
+                ? `${o.estimate.range.outputMin}–${o.estimate.range.outputMax} (avg ${o.estimate.output})`
+                : o.estimate.output}
+            </dd></div>
+          )}
         </dl>
-        {o.drops && (
+        {o.outcomes && o.outcomes.length > 0 ? (
+          <table className="ms-mm-outcomes" data-testid="mm-disenchant-outcomes">
+            <thead>
+              <tr><th>Chance</th><th>Result</th><th>Profit</th></tr>
+            </thead>
+            <tbody>
+              {o.outcomes.map((x, i) => (
+                <tr key={`${x.itemId}:${x.quantity}:${i}`}>
+                  <td>{(x.probability * 100).toFixed(x.probability * 100 % 1 ? 1 : 0)}%</td>
+                  <td>
+                    {x.quantity}× {materialName(x.itemId)}
+                    {o.drops?.find((d) => d.itemId === x.itemId)?.price == null && (
+                      <span className="ms-muted"> (not listed)</span>
+                    )}
+                  </td>
+                  <td className={x.profit > 0 ? 'is-up' : 'is-down'}>
+                    {x.profit > 0 ? '+' : ''}<Money value={x.profit} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : o.drops && (
           <ul className="ms-mm-drops">
             {o.drops.map((d) => (
               <li key={d.itemId}>
@@ -343,6 +407,11 @@ export function MoneyMakersPanel({
         })}
       </div>
       <p className="ms-mm-blurb">{active.blurb}</p>
+      {(section === 'disenchant' || section === 'best') && isDisenchantTableApproximate(flavor) && (
+        <p className="ms-mm-warning" role="note" data-testid="mm-approx-disenchant">
+          <strong>Approximate:</strong> {APPROXIMATE_DISENCHANT_NOTICE}
+        </p>
+      )}
 
       {usesProfessions && professionChips.length > 0 && (
         <div className="ms-mm-profs" role="group" aria-label="Filter by profession">

@@ -81,6 +81,18 @@ export interface DisenchantDrop {
   chance: number;
 }
 
+/**
+ * True where these tables are not the edition's own disenchant table. Forever
+ * runs its own (harder) enchanting rules, but no Forever table exists yet, so
+ * its results are estimated from the Classic table and must be labelled.
+ */
+export function isDisenchantTableApproximate(flavor: FlavorId): boolean {
+  return flavor === 'forever';
+}
+
+export const APPROXIMATE_DISENCHANT_NOTICE =
+  'Forever disenchant results are estimated from the Classic table, which MarketSync uses until it has Forever\'s own. Forever enchanting uses different materials (such as Soul Dust, Greater Astral Essence and Glowing and Radiant Shards), so these results, chances and profits are not reliable.';
+
 /** Item classes that can be disenchanted. */
 export const DISENCHANTABLE_CLASSES: ReadonlySet<number> = new Set([2, 4]);
 
@@ -93,6 +105,40 @@ function maxRowLevel(flavor: FlavorId, quality: number): number | null {
   if (flavor === 'retail') return null;
   if (flavor === 'forever' || flavor === 'classicEra') return quality === 4 ? 80 : 65;
   return Infinity;
+}
+
+/** One possible result of a disenchant: the chance of getting `quantity` of `itemId`. */
+export interface DisenchantOutcome {
+  itemId: number;
+  quantity: number;
+  /** 0..1; the outcomes of one disenchant sum to 1. */
+  probability: number;
+}
+
+/**
+ * Every possible result of disenchanting one item, as listed in the table.
+ * Exactly one of them happens per disenchant.
+ */
+export function disenchantOutcomes(
+  flavor: FlavorId,
+  itemClass: number | undefined,
+  quality: number | undefined,
+  itemLevel: number | undefined,
+): DisenchantOutcome[] {
+  if (itemClass === undefined || quality === undefined || itemLevel === undefined) return [];
+  const cap = maxRowLevel(flavor, quality);
+  const rows = DISENCHANT_TABLE[itemClass]?.[quality];
+  if (cap === null || !rows) return [];
+  const ilvl = Math.floor(itemLevel);
+  const row = rows.find((r) => r[1]! <= cap && ilvl >= r[0]! && ilvl <= r[1]!);
+  if (!row) return [];
+  const outcomes: DisenchantOutcome[] = [];
+  for (let i = 2; i + 2 < row.length; i += 3) {
+    const probability = Math.max(0, row[i]!) / 100;
+    const quantity = Math.max(0, row[i + 1]!);
+    if (probability > 0 && quantity > 0) outcomes.push({ itemId: row[i + 2]!, quantity, probability });
+  }
+  return outcomes;
 }
 
 /** Expected disenchant materials for one item, or an empty list when it cannot be disenchanted. */

@@ -1,21 +1,35 @@
 import type {
+  AdminUserRecord,
   AlertRule,
+  AnnouncementRecord,
+  ChatModerationRecord,
+  ChatModerationStatus,
+  ChatReportRecord,
+  ChatReportStatus,
+  CustomCharacterInput,
   FlavorId,
   LinkedCharacter,
   NotificationItem,
+  UserPreferences,
 } from '@marketsync/shared';
 import {
   PersistenceUnavailableError,
   type CreateAlertRuleInput,
+  type CreateAnnouncementInput,
+  type CreateChatModerationInput,
+  type CreateChatReportInput,
   type CreateNotificationInput,
   type CreateSyncedListInput,
+  type GrantAdminInput,
   type SessionRecord,
   type SnapshotCursorRecord,
   type StorageAdapter,
   type SyncedListRecord,
   type UpdateAlertRuleInput,
+  type UpdateChatReportInput,
   type UpdateNotificationSettingsInput,
   type UpsertUserInput,
+  type UpsertUserPreferencesInput,
   type UserRecord,
 } from './types.js';
 
@@ -67,6 +81,28 @@ export class NullStorageAdapter implements StorageAdapter {
   }
 
   listUserCharacters(_userId: string): LinkedCharacter[] {
+    return fail();
+  }
+
+  createCustomCharacter(
+    _userId: string,
+    _input: CustomCharacterInput,
+  ): LinkedCharacter {
+    return fail();
+  }
+
+  deleteCustomCharacter(_userId: string, _characterId: string): boolean {
+    return fail();
+  }
+
+  getUserPreferences(_userId: string): UserPreferences | null {
+    return fail();
+  }
+
+  upsertUserPreferences(
+    _userId: string,
+    _input: UpsertUserPreferencesInput,
+  ): UserPreferences {
     return fail();
   }
 
@@ -153,6 +189,85 @@ export class NullStorageAdapter implements StorageAdapter {
   }
 
   upsertSnapshotCursor(_cursor: SnapshotCursorRecord): void {
+    return fail();
+  }
+
+  listAdmins(): AdminUserRecord[] {
+    return fail();
+  }
+
+  getAdminByBnetId(_bnetId: string): AdminUserRecord | null {
+    return fail();
+  }
+
+  grantAdmin(_input: GrantAdminInput): AdminUserRecord {
+    return fail();
+  }
+
+  revokeAdmin(_bnetId: string): boolean {
+    return fail();
+  }
+
+  searchUsers(_query: string, _limit?: number): UserRecord[] {
+    return fail();
+  }
+
+  createChatReport(_input: CreateChatReportInput): ChatReportRecord {
+    return fail();
+  }
+
+  listChatReports(_options?: {
+    status?: ChatReportStatus;
+    limit?: number;
+  }): ChatReportRecord[] {
+    return fail();
+  }
+
+  getChatReportById(_reportId: string): ChatReportRecord | null {
+    return fail();
+  }
+
+  updateChatReport(
+    _reportId: string,
+    _patch: UpdateChatReportInput,
+  ): ChatReportRecord | null {
+    return fail();
+  }
+
+  createChatModeration(
+    _input: CreateChatModerationInput,
+  ): ChatModerationRecord {
+    return fail();
+  }
+
+  listChatModerations(_options?: {
+    activeOnly?: boolean;
+    limit?: number;
+    nowMs?: number;
+  }): ChatModerationRecord[] {
+    return fail();
+  }
+
+  getActiveChatModeration(
+    _userId: string,
+    _nowMs?: number,
+  ): ChatModerationStatus {
+    return fail();
+  }
+
+  revokeChatModeration(_id: string): boolean {
+    return fail();
+  }
+
+  listAnnouncements(_limit?: number): AnnouncementRecord[] {
+    return fail();
+  }
+
+  createAnnouncement(_input: CreateAnnouncementInput): AnnouncementRecord {
+    return fail();
+  }
+
+  deleteAnnouncement(_id: string): boolean {
     return fail();
   }
 

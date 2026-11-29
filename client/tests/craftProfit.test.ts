@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createCraftEvaluator, describeUnpricedRecipes, visibleProfessions, type CraftRecipe, type RecipeCatalog,
+  createCraftEvaluator, describeUnpricedRecipes, enchantCosts, visibleProfessions, type CraftRecipe, type RecipeCatalog,
 } from '../src/lib/craftProfit.js';
 
 const recipe = (id: number, itemId: number, count: number, reagents: [number, number][]): CraftRecipe => ({
@@ -79,5 +79,73 @@ describe('unpriced recipes', () => {
     );
     expect(describeUnpricedRecipes(professions[0]!)).toMatch(/^15 Alchemy recipes are not priced: they create no item/);
     expect(describeUnpricedRecipes({ ...professions[3]!, unsupportedCount: 1 })).toMatch(/^1 Jewelcrafting recipe is not priced/);
+  });
+});
+
+describe('routes to an item', () => {
+  // Gold Bar (20) from Smelt Gold (ore 30) or Transmute: Iron to Gold (iron bar 40).
+  const smelt = recipe(1, 20, 1, [[30, 1]]);
+  const transmute = recipe(2, 20, 1, [[40, 1]]);
+  const bolt = recipe(3, 50, 2, [[60, 3]]); // makes 2 per craft
+
+  it('lists the auction house, the vendor and every recipe, cheapest per unit first', () => {
+    const { routes } = createCraftEvaluator(catalog([smelt, transmute], { 20: 900 }), {
+      20: { price: 600, quantity: 50 }, 30: { price: 250, quantity: 50 }, 40: { price: 400, quantity: 50 },
+    });
+    const list = routes(20, 4);
+    expect(list.map((r) => r.kind === 'craft' ? r.recipe!.id : r.kind)).toEqual([1, 2, 'auction', 'vendor']);
+    expect(list[0]).toMatchObject({ kind: 'craft', cost: 1000, unitCost: 250, best: true });
+    expect(list[1]).toMatchObject({ cost: 1600, unitCost: 400 });
+    expect(list.filter((r) => r.best)).toHaveLength(1);
+  });
+
+  it('prices multi-unit crafts per unit made, rounding crafts up', () => {
+    const { routes } = createCraftEvaluator(catalog([bolt]), { 60: { price: 10, quantity: 100 } });
+    const [craft] = routes(50, 3);
+    // 3 needed, 2 per craft: 2 crafts make 4 for 6 reagents.
+    expect(craft).toMatchObject({ kind: 'craft', batches: 2, output: 4, cost: 60, unitCost: 15 });
+  });
+
+  it('does not call thin auction supply the cheapest route', () => {
+    const { routes } = createCraftEvaluator(catalog([smelt]), {
+      20: { price: 100, quantity: 2 }, 30: { price: 250, quantity: 50 },
+    });
+    const list = routes(20, 5);
+    expect(list[0]).toMatchObject({ kind: 'auction', limited: true, available: 2 });
+    expect(list[0].best).toBeUndefined();
+    expect(list[1]).toMatchObject({ kind: 'craft', best: true });
+  });
+});
+
+describe('random-yield recipes', () => {
+  it('gives the yield range, profit range and chance of profit', () => {
+    const dynamite = { ...recipe(9, 70, 3, [[80, 1]]), yieldMin: 1, yieldMax: 5 };
+    const evaluate = createCraftEvaluator(catalog([dynamite]), {
+      70: { price: 100, quantity: 50 }, 80: { price: 200, quantity: 50 },
+    });
+    const e = evaluate(dynamite, 1, 'buy');
+    // Sells 95 each after the cut; costs 200: profit needs 3+ of 1..5, a 3 in 5 chance.
+    expect(e.range).toMatchObject({ outputMin: 1, outputMax: 5, profitMin: -105, profitMax: 275 });
+    expect(e.range!.chanceOfProfit).toBeCloseTo(0.6, 5);
+  });
+});
+
+describe('enchant costs', () => {
+  it('prices each enchant from its reagents and reads the slot from its name', () => {
+    const cat = {
+      ...catalog([], { 10940: 0 }),
+      vendorPrices: { 6217: 100 },
+      enchants: [
+        { id: 1, name: 'Enchant 2H Weapon - Agility', reagents: [[16203, 2], [6217, 1]] },
+        { id: 2, name: 'Enchant  Bracer -  Minor Health', reagents: [[10940, 1], [99999, 1]] },
+        { id: 3, name: 'Accord of Critical Strike', reagents: [[16203, 1]] },
+      ],
+    } as unknown as RecipeCatalog;
+    const costs = enchantCosts(cat, { 16203: { price: 5000, quantity: 10 }, 10940: { price: 50, quantity: 99 } });
+    expect(costs.map((c) => [c.slot, c.cost, c.missing])).toEqual([
+      ['2H Weapon', 10_100, []],
+      ['Bracer', null, [99999]],
+      ['Other', 5000, []],
+    ]);
   });
 });

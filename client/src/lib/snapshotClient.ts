@@ -13,9 +13,11 @@ import type {
   SnapshotSummary,
   SortDir,
   SortField,
+  ItemMarketRow,
   WorkerRequest,
   WorkerResponse,
 } from '../workers/snapshotWorker.js';
+import type { MarketStats } from './marketStats.js';
 
 type PendingResolver = {
   resolve: (val: WorkerResponse) => void;
@@ -172,6 +174,31 @@ class SnapshotWorkerClient {
       ...params,
     }, signal);
     return { points: res.points, failedBlocks: res.failedBlocks };
+  }
+
+  /** Sales speed and typical price for every item on one market (consecutive hourly scans). */
+  async getMarketStats(
+    params: {
+      currentPath: string;
+      flavor: FlavorId;
+      blocks: Extract<WorkerRequest, { type: 'GET_MARKET_STATS' }>['blocks'];
+      partitionKey: string;
+      faction: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ stats: MarketStats; scans: number }> {
+    const res = await this.call<Extract<WorkerResponse, { type: 'GET_MARKET_STATS' }>>(
+      { type: 'GET_MARKET_STATS', ...params }, signal,
+    );
+    return { stats: res.stats, scans: res.scans };
+  }
+
+  /** One item's lowest price and supply on every market in a snapshot. */
+  async getItemMarkets(params: { path: string; flavor: FlavorId; itemId: number }): Promise<ItemMarketRow[]> {
+    const res = await this.call<Extract<WorkerResponse, { type: 'GET_ITEM_MARKETS' }>>(
+      { type: 'GET_ITEM_MARKETS', ...params },
+    );
+    return res.markets;
   }
 
   async computeMarketAnalytics(

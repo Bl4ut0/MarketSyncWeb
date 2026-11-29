@@ -2275,3 +2275,131 @@ code {
     column-gap: .4rem;
   }
 }
+
+/* Every way to obtain an item (Craft view): AH, vendor, each recipe incl. transmutes */
+.ms-craft-routes-card {
+  margin: .75rem 0;
+  padding: .6rem .75rem;
+  border: 1px solid rgba(200, 155, 60, .35);
+  border-radius: 6px;
+  background: rgba(12, 14, 20, .55);
+}
+.ms-craft-routes-card h4 {
+  margin: 0 0 .4rem;
+  color: #f3d078;
+  font-size: .9rem;
+}
+.ms-craft-routes-card h4 small { color: #9fb0c7; font-weight: 400; }
+.ms-craft-routes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+.ms-craft-route {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .75rem;
+  padding: .2rem .4rem;
+  border-radius: 4px;
+  font-size: .82rem;
+  color: #d6dde8;
+}
+.ms-craft-route.is-best { background: rgba(34, 139, 34, .16); }
+.ms-craft-route-name { min-width: 0; overflow-wrap: anywhere; }
+.ms-craft-route-name small, .ms-craft-route-cost small { color: #8fa1b8; }
+.ms-craft-route-cost { white-space: nowrap; }
+.ms-craft-route-badge {
+  display: inline-block;
+  margin-right: .35rem;
+  padding: 0 .35rem;
+  border-radius: 3px;
+  background: #1f7a3a;
+  color: #e8ffe8;
+  font-size: .7rem;
+  font-weight: 600;
+}
+.ms-craft-routes.is-compact { margin-top: .25rem; }
+.ms-craft-routes.is-compact .ms-craft-route { font-size: .74rem; padding: .1rem .3rem; }
+@media (max-width: 640px) {
+  .ms-craft-route { flex-direction: column; gap: .1rem; }
+}
+
+/* Random outcomes: profit range and per-result table (disenchants, random-yield crafts) */
+.ms-profit-range {
+  display: block;
+  margin-top: .2rem;
+  font-size: .72rem;
+  color: #b8c4d6;
+}
+.ms-mm-range {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  margin: .25rem 0 .35rem;
+  font-size: .78rem;
+  color: #b8c4d6;
+}
+.ms-mm-range .is-up, .ms-mm-outcomes .is-up { color: #6ee7b7; }
+.ms-mm-range .is-down, .ms-mm-outcomes .is-down { color: #fca5a5; }
+.ms-mm-outcomes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .76rem;
+  margin-top: .3rem;
+}
+.ms-mm-outcomes th {
+  text-align: left;
+  font-weight: 600;
+  color: #9fb0c7;
+  border-bottom: 1px solid rgba(159, 176, 199, .25);
+  padding: .15rem .3rem;
+}
+.ms-mm-outcomes td { padding: .15rem .3rem; color: #d6dde8; }
+.ms-mm-outcomes th:last-child, .ms-mm-outcomes td:last-child { text-align: right; white-space: nowrap; }
+.ms-mm-outcomes th:first-child, .ms-mm-outcomes td:first-child { width: 3.5rem; white-space: nowrap; }
+
+.ms-mm-warning {
+  margin: .25rem 0 .6rem;
+  padding: .45rem .65rem;
+  border: 1px solid rgba(234, 179, 8, .45);
+  border-left-width: 3px;
+  border-radius: 4px;
+  background: rgba(234, 179, 8, .08);
+  color: #f5e3a3;
+  font-size: .8rem;
+}
+
+.ms-craft-unconfirmed { color: #fbbf24; }
+
+/* Item view: sales, every market, recipes that make or use the item */
+.ms-item-insights { display: grid; gap: .9rem; margin: .9rem 0; }
+.ms-item-insights h3 { margin: 0 0 .35rem; font-size: .92rem; color: #f3d078; }
+.ms-item-insights p { margin: .15rem 0; font-size: .84rem; }
+.ms-item-insights-note { font-size: .74rem !important; }
+.ms-insights-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.ms-insights-table th { text-align: left; color: #9fb0c7; font-weight: 600; padding: .2rem .4rem;
+  border-bottom: 1px solid rgba(159, 176, 199, .25); }
+.ms-insights-table td { padding: .18rem .4rem; color: #d6dde8; }
+.ms-insights-table td:not(:first-child), .ms-insights-table th:not(:first-child) { text-align: right; white-space: nowrap; }
+.ms-insights-table tr.is-current td { background: rgba(200, 155, 60, .14); font-weight: 600; }
+.ms-item-insights-route { padding: .4rem .55rem; border-radius: 4px; background: rgba(34, 139, 34, .14); }
+.ms-item-insights-recipes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.ms-item-insights-recipes li { display: flex; justify-content: space-between; gap: .75rem; font-size: .8rem; }
+.ms-item-insights-recipes li small { color: #8fa1b8; }
+.ms-item-insights .is-up { color: #6ee7b7; }
+.ms-item-insights .is-down { color: #fca5a5; }
+
+/* Enchant reagent costs (Craft view, Enchanting) */
+.ms-enchant-costs { margin: .6rem 0; padding: .5rem .7rem; border: 1px solid rgba(200, 155, 60, .3); border-radius: 6px; }
+.ms-enchant-costs summary { cursor: pointer; color: #f3d078; font-weight: 600; font-size: .88rem; }
+.ms-enchant-slot h4 { margin: .6rem 0 .25rem; font-size: .82rem; color: #9fb0c7; }
+.ms-enchant-slot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.ms-enchant-slot li { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr auto; gap: .6rem; font-size: .78rem; align-items: baseline; }
+.ms-enchant-reagents { color: #8fa1b8; }
+.ms-enchant-cost { white-space: nowrap; text-align: right; }
+@media (max-width: 640px) { .ms-enchant-slot li { grid-template-columns: 1fr auto; } .ms-enchant-reagents { grid-column: 1 / -1; } }

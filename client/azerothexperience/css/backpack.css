@@ -1,0 +1,202 @@
+/* ==========================================================================
+   WINDOW 4 MODULE: DRAGGABLE CLASSIC MULTI-BAG CONTAINER (14 / 16 / 20 Slots)
+   Exact pixel-measured sockets from ContainerFrame/UI-BackpackBackground.PNG,
+   UI-Bag-3x4+2.PNG (14), UI-Bag-4x4.PNG (16), and UI-Bag-5x4.PNG (20).
+   ========================================================================== */
+.bag-windows-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.backpack-window {
+  width: 191px;
+  height: 237px;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.88));
+}
+
+/* Exact measured circular bag emblem hole: (4..46, 4..47) across all 4 textures */
+.bag-emblem-mask {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #14100d;
+  z-index: 1;
+}
+
+.bag-emblem {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+}
+
+.bag-bg-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 191px;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bag-drag-handle {
+  position: absolute;
+  left: 48px;
+  right: 28px;
+  top: 4px;
+  height: 20px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  overflow: hidden;
+}
+.bag-drag-handle:active { cursor: grabbing; }
+
+.bag-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f0e6d2;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  padding: 0 3px;
+}
+
+/* Exact pixel-measured close socket across all 4 ContainerFrame PNGs: vx=165..183, vy=7..24 */
+.bag-close-btn {
+  right: 7px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  z-index: 6;
+}
+
+/* Exact pixel-measured 4-column sockets: x=17, 59, 101, 143 (37px + 5px gap)
+   Rows start at y=47 (or y=26 on 14-slot UI-Bag-3x4+2.PNG with 2 leading spacers) */
+.bag-grid {
+  position: absolute;
+  left: 17px;
+  top: 47px;
+  width: 163px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(4, 37px);
+  grid-auto-rows: 37px;
+  column-gap: 5px;
+  row-gap: 4px;
+}
+
+.bag-cell-spacer {
+  width: 37px;
+  height: 37px;
+  pointer-events: none;
+}
+
+.bag-cell {
+  position: relative;
+  width: 37px;
+  height: 37px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 2px;
+  touch-action: none;
+  transition: opacity 0.12s ease;
+}
+
+.bag-cell.empty { cursor: default; }
+.bag-cell:not(.empty) { cursor: grab; }
+.bag-cell:not(.empty):active { cursor: grabbing; }
+
+.bag-cell img {
+  width: 35px;
+  height: 35px;
+  margin: 1px;
+  border-radius: 2px;
+  display: block;
+  pointer-events: none;
+}
+
+.bag-cell:not(.empty):hover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffd100;
+  box-shadow: inset 0 0 8px rgba(255, 209, 0, 0.55);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* Visual feedback during mouse & touch item dragging */
+.bag-cell.dragging {
+  opacity: 0.36;
+}
+
+.bag-cell.drop-target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #4cff4c;
+  box-shadow: inset 0 0 10px rgba(76, 255, 76, 0.65), 0 0 8px rgba(76, 255, 76, 0.55);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.bag-cell-qty {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  z-index: 3;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+.bag-money-strip {
+  position: absolute;
+  left: 14px;
+  right: 12px;
+  bottom: 8px;
+  height: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.bag-money-strip[hidden] { display: none; }
+
+/* Floating ghost icon following user's finger during touch item drag */
+.bag-drag-ghost {
+  position: fixed;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  margin-top: -20px;
+  z-index: 200;
+  pointer-events: none;
+  border: 2px solid #ffd100;
+  border-radius: 4px;
+  background: rgba(14, 11, 8, 0.9);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.88), 0 0 12px rgba(255, 209, 0, 0.65);
+  overflow: hidden;
+}
+
+.bag-drag-ghost[hidden] { display: none; }
+.bag-drag-ghost img { width: 100%; height: 100%; display: block; object-fit: cover; }

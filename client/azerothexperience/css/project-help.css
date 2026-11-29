@@ -1,0 +1,161 @@
+.project-help-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 10px;
+  color: #e7ddc4;
+  font-size: 13px;
+  line-height: 1.45;
+  scrollbar-width: thin;
+  scrollbar-color: #89704a #1b1711;
+}
+
+.project-help-content h3,
+.project-help-content h4,
+.project-help-content strong { color: #ffe097; }
+.project-help-content h3 { margin: 0 0 6px; font: 700 16px var(--font-title); }
+.project-help-content h4 { margin: 15px 0 4px; font: 700 13px var(--font-title); }
+.project-help-content p { max-width: 65ch; margin: 0 0 10px; }
+.project-help-content [hidden] { display: none; }
+
+.project-help-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.project-help-link.wow-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 80px;
+  min-height: 24px;
+  padding: 0 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.project-help-callout {
+  margin: 16px 0 12px;
+  padding: 10px;
+  border: 1px solid #67583e;
+  background: #211b13c9;
+}
+
+.project-help-callout p { margin-top: 4px; }
+.project-help-credit { margin-inline: 4px; color: #dec794; font-size: 11px; }
+
+.project-help-pack-core {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #65543a;
+}
+
+.project-help-pack-core > div { flex: 1 1 250px; }
+.project-help-pack-core p { margin-bottom: 0; }
+
+.project-help-pack-list,
+.project-help-controls {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.project-help-pack-list li {
+  display: grid;
+  grid-template-columns: minmax(74px, 1fr) minmax(70px, 108px) minmax(70px, 108px);
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  border-bottom: 1px solid #574932;
+  background: #201b14a8;
+}
+
+.project-help-pack-list .project-help-link { min-width: 0; }
+.project-help-pack-list .is-pending,
+.project-help-pack-soon {
+  opacity: 0.55;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Classic: one cross-faction pack per connected realm, so a compact grid. */
+.project-help-pack-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 3px 8px;
+}
+.project-help-pack-grid li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid #574932;
+  background: #201b14a8;
+}
+.project-help-pack-grid .project-help-pack-region {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  color: #ffde86;
+  background: none;
+  font-weight: 600;
+  padding-top: 8px;
+}
+.project-help-pack-soon {
+  font-size: 0.85em;
+  color: #b8ab92;
+}
+/* Other regions: one collapsible block per region so the tab stays short. */
+.project-help-pack-regionset {
+  margin: 0 0 4px;
+  border-bottom: 1px solid #574932;
+}
+.project-help-pack-regionset > summary {
+  cursor: pointer;
+  padding: 5px 6px;
+  color: #ffde86;
+  font-weight: 600;
+  background: #201b14a8;
+}
+.project-help-pack-regionset > summary span {
+  margin-left: 6px;
+  color: #b8ab92;
+  font-weight: 400;
+  font-size: 0.9em;
+}
+.project-help-pack-regionset > summary:focus-visible { outline: 1px solid #ffde86; }
+.project-help-pack-regionset .project-help-pack-grid { padding: 2px 0 6px; }
+.project-help-pack-note {
+  margin-top: 10px;
+  color: #b8ab92;
+  font-size: 0.92em;
+}
+.project-help-controls li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid #574932;
+}
+.project-help-controls p { margin: 0; }
+.project-help-controls kbd {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: #ffde86;
+  background: #251b11;
+  border: 1px solid #89704a;
+  border-radius: 3px;
+}

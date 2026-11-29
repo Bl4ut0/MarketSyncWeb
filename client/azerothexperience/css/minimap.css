@@ -1,0 +1,463 @@
+/* ==========================================================================
+   TOP-RIGHT MODULE: GAME FLAVOR MEDALLION MINIMAP + ADDON RIM BUTTONS
+   Keeps native UI-MINIMAP-BORDER.PNG, addon rim buttons, +/- zoom & clock intact;
+   replaces only the inner circular map with the clickable Game Flavor logo.
+   ========================================================================== */
+.hud-minimap {
+  position: fixed;
+  right: 8px;
+  top: 6px;
+  width: 174px;
+  height: 183px;
+  z-index: 42;
+  transform-origin: top right;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.85));
+}
+
+/* Exact measured inner circle of UI-MINIMAP-BORDER.PNG: 138x138 centered at (86, 106) */
+.minimap-flavor-btn {
+  position: absolute;
+  left: 17px;
+  top: 37px;
+  width: 138px;
+  height: 138px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: #110e0b;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flavor-bg-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 44%, #1f5222 0%, #0e2810 58%, #061007 100%);
+  transition: background 0.35s ease;
+}
+
+body[data-flavor="forever"] .flavor-bg-glow {
+  background: radial-gradient(circle at 50% 44%, #155370 0%, #0b293b 58%, #05111a 100%);
+}
+body[data-flavor="classicEra"] .flavor-bg-glow {
+  background: radial-gradient(circle at 50% 44%, #18427a 0%, #0b2040 58%, #050d1a 100%);
+}
+body[data-flavor="anniversary"] .flavor-bg-glow {
+  background: radial-gradient(circle at 50% 44%, #205720 0%, #0f2c10 58%, #061207 100%);
+}
+body[data-flavor="classic"] .flavor-bg-glow {
+  background: radial-gradient(circle at 50% 44%, #145c49 0%, #092e25 58%, #041410 100%);
+}
+body[data-flavor="retail"] .flavor-bg-glow {
+  background: radial-gradient(circle at 50% 44%, #2d2175 0%, #16103d 58%, #080619 100%);
+}
+
+.flavor-emblem-img {
+  position: relative;
+  z-index: 2;
+  object-fit: contain;
+  margin-top: 0;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.95));
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+/* Official Blizzard expansion logos tuned to sit crisp & dead-center inside the 138px circle */
+.flavor-emblem-img.logo-crest {
+  width: 116px;
+  height: 102px;
+}
+
+.flavor-emblem-img.logo-wide {
+  width: 126px;
+  height: 78px;
+}
+
+.flavor-emblem-img.logo-tall {
+  width: 120px;
+  height: 88px;
+}
+
+.minimap-flavor-btn:hover .flavor-emblem-img {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 12px rgba(255, 209, 0, 0.65));
+}
+
+.minimap-border-art {
+  position: absolute;
+  inset: 0;
+  width: 174px;
+  height: 183px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Top Minimap Bar = Clickable Realm / Playstyle Selector (left pill x=8..143 + right square socket x=152..166) */
+.minimap-realm-btn {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  width: 163px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+}
+
+.minimap-realm-label {
+  width: 136px;
+  padding: 0 5px;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffd100;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.minimap-realm-btn:hover .minimap-realm-label,
+.minimap-realm-btn[aria-expanded="true"] .minimap-realm-label {
+  color: #fff2a8;
+}
+
+/* Blizzard dropdown arrow seated directly inside the right square socket of UI-MINIMAP-BORDER.PNG */
+.minimap-realm-arrow {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/CHATFRAME/UI-ChatIcon-ScrollDown-Up.PNG");
+  background-size: 18px 18px;
+  background-repeat: no-repeat;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.minimap-realm-btn:hover .minimap-realm-arrow {
+  filter: brightness(1.25);
+}
+
+.minimap-realm-btn[aria-expanded="true"] .minimap-realm-arrow {
+  transform: rotate(180deg);
+  filter: brightness(1.28);
+}
+
+/* Native Minimap Addon Rim Buttons (extensible for future minimap addons!) */
+.minimap-ms-btn {
+  position: absolute;
+  left: 8px;
+  top: 116px;
+  width: 34px;
+  height: 34px;
+  z-index: 6;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.minimap-ms-btn .ms-btn-ico {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.minimap-ms-btn .ms-btn-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 52px;
+  height: 52px;
+  pointer-events: none;
+}
+
+.minimap-ms-btn:hover .ms-btn-ico { filter: brightness(1.25); }
+
+/* Minimap Rim Alerts / Notifications Bell Button */
+.minimap-alerts-btn {
+  position: absolute;
+  left: 1px;
+  top: 76px;
+  width: 34px;
+  height: 34px;
+  z-index: 6;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.minimap-alerts-btn .ms-btn-ico {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.minimap-alerts-btn .ms-btn-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 52px;
+  height: 52px;
+  pointer-events: none;
+}
+.minimap-alerts-btn:hover .ms-btn-ico { filter: brightness(1.25); }
+.minimap-alerts-btn.locked .ms-btn-ico { filter: saturate(0.45) brightness(0.8); }
+.minimap-alerts-btn.has-unread .ms-btn-ico {
+  box-shadow: 0 0 8px rgba(255, 209, 0, 0.85);
+}
+.minimap-alerts-badge {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  border: 1px solid #ffd100;
+  background: #b91c1c;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  text-shadow: 1px 1px 0 #000;
+  z-index: 8;
+  pointer-events: none;
+}
+.minimap-alerts-badge[hidden] { display: none; }
+
+.minimap-zoom {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  z-index: 6;
+  border: none;
+  padding: 0;
+  background-color: transparent;
+  background-size: 24px 24px;
+  cursor: pointer;
+}
+
+.minimap-zoom.in  { right: 16px; top: 136px; background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MINIMAP/UI-Minimap-ZoomInButton-Up.PNG"); }
+.minimap-zoom.out { right: 36px; top: 152px; background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MINIMAP/UI-Minimap-ZoomOutButton-Up.PNG"); }
+.minimap-zoom:hover { filter: brightness(1.22); }
+
+.minimap-clock {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-44%);
+  z-index: 6;
+  padding: 2px 8px;
+  background: rgba(14, 12, 10, 0.92);
+  border: 1px solid #8a7852;
+  border-radius: 9px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f0e4c8;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Popout Game Flavor Navigation Menu */
+.flavor-nav-menu {
+  position: absolute;
+  right: 4px;
+  top: 184px;
+  width: 262px;
+  padding: 10px 9px 9px;
+  z-index: 95;
+  background-color: #110e0b;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/DialogFrame/UI-DialogBox-Background-Dark.PNG");
+  border: 2px solid #9d895f;
+  border-radius: 6px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.94), inset 0 0 0 1px #2a2217;
+}
+
+.flavor-nav-menu[hidden] { display: none; }
+
+.flavor-nav-header {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px 7px;
+  border-bottom: 1px solid rgba(180, 150, 92, 0.32);
+  margin-bottom: 6px;
+}
+
+.flavor-nav-header > span:first-child {
+  font-family: var(--font-title);
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd100;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.flavor-nav-sub {
+  font-size: 9.5px;
+  color: #a89f8b;
+  margin-top: 1px;
+}
+
+.flavor-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.flavor-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid rgba(114, 96, 66, 0.42);
+  border-radius: 4px;
+  background: rgba(16, 13, 10, 0.78);
+  color: #f0e6d2;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.flavor-nav-item:hover {
+  border-color: #d8af4b;
+  background: rgba(42, 33, 20, 0.9);
+}
+
+.flavor-nav-item.active {
+  border-color: #ffd100;
+  background: linear-gradient(90deg, rgba(84, 62, 22, 0.85) 0%, rgba(34, 25, 12, 0.9) 100%);
+  box-shadow: inset 0 0 8px rgba(255, 209, 0, 0.25);
+}
+
+.fn-ico-wrap {
+  width: 52px;
+  height: 34px;
+  border-radius: 4px;
+  border: 1px solid rgba(138, 118, 76, 0.72);
+  background: radial-gradient(circle at 50% 50%, #241e16 0%, #0d0a08 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 3px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.fn-ico {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+}
+
+.fn-meta { flex: 1; min-width: 0; }
+.fn-name { font-size: 11px; font-weight: 700; color: #fff; text-shadow: 1px 1px 0 #000; }
+.flavor-nav-item.active .fn-name { color: #ffd100; }
+.fn-era { font-size: 9.5px; color: #aaa18e; margin-top: 1px; }
+.fn-check { font-size: 12px; color: #1eff00; font-weight: 700; }
+
+.flavor-nav-divider {
+  height: 1px;
+  background: rgba(180, 150, 92, 0.28);
+  margin: 8px 0 7px;
+}
+
+.flavor-nav-factions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.fn-fac-btn {
+  padding: 5px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid #6b5a3c;
+  border-radius: 3px;
+  background: rgba(18, 15, 11, 0.88);
+  color: #d6cbb2;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.fn-fac-btn:hover { border-color: #ffd100; color: #ffd100; }
+.fn-fac-btn.active { border-color: #ffd100; color: #ffd100; background: rgba(74, 54, 20, 0.85); }
+
+/* Popout Realm / Playstyle Menu anchored neatly beneath the Minimap Header Bar */
+.realm-nav-menu {
+  top: 28px;
+  width: 226px;
+  z-index: 98;
+}
+
+.realm-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid rgba(114, 96, 66, 0.42);
+  border-radius: 4px;
+  background: rgba(16, 13, 10, 0.82);
+  color: #f0e6d2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  text-shadow: 1px 1px 0 #000;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.realm-nav-item:hover {
+  border-color: #d8af4b;
+  background: rgba(42, 33, 20, 0.92);
+}
+
+.realm-nav-item.active {
+  border-color: #ffd100;
+  color: #ffd100;
+  background: linear-gradient(90deg, rgba(84, 62, 22, 0.88) 0%, rgba(34, 25, 12, 0.92) 100%);
+  box-shadow: inset 0 0 8px rgba(255, 209, 0, 0.25);
+}
+
+.realm-switch-flavor-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #6b5a3c;
+  border-radius: 3px;
+  background: rgba(24, 19, 13, 0.9);
+  color: #ffe37a;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.realm-switch-flavor-btn:hover {
+  border-color: #ffd100;
+  background: rgba(62, 46, 18, 0.88);
+}

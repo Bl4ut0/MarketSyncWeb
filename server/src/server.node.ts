@@ -5,13 +5,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Hono } from 'hono';
-import { createApp } from './app.js';
+import { createApp, parseEnvAllowlist } from './app.js';
 import type { BnetOAuthConfig } from './auth/battlenet.js';
+import type { CfDurableObjectStub } from './barrensChat.js';
 import {
-  NullEmailAdapter,
   WebhookEmailAdapter,
   type EmailAdapter,
 } from './notifications/email.js';
+import {
+  createEmailAdapterFromEnv,
+  resolvePublicBaseUrl,
+} from './notifications/provider.js';
 import { SmtpEmailAdapter } from './notifications/smtp.node.js';
 import { DEFAULT_DATA_BASE_URL } from './proxy.js';
 import { SqliteStorageAdapter } from './storage/sqlite.js';
@@ -22,6 +26,7 @@ export interface NodeServerOptions {
   hostname?: string;
   dbPath?: string;
   dataBaseUrl?: string;
+  publicBaseUrl?: string;
   clientDistDir?: string;
   oauth?: BnetOAuthConfig;
   emailAdapter?: EmailAdapter;
@@ -29,6 +34,9 @@ export interface NodeServerOptions {
   allowedOrigins?: string | readonly string[];
   fetchImpl?: typeof fetch;
   version?: string;
+  barrensChat?: CfDurableObjectStub;
+  bootstrapAdminBnetIds?: readonly string[];
+  bootstrapAdminBattletags?: readonly string[];
 }
 
 export interface RunningNodeServer {
@@ -51,10 +59,45 @@ export function resolveEmailAdapterFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   fetchImpl?: typeof fetch,
 ): EmailAdapter {
+  const fromProvider = createEmailAdapterFromEnv(env, {
+    fetchImpl,
+    createSmtpAdapter: (normalizedEnv) => {
+      const host =
+        normalizedEnv.SMTP_HOST?.trim() ||
+        normalizedEnv.MARKETSYNC_SMTP_HOST?.trim();
+      if (!host) return null;
+
+      const rawPort =
+        normalizedEnv.SMTP_PORT || normalizedEnv.MARKETSYNC_SMTP_PORT || '587';
+      const port = Number(rawPort);
+      const secureRaw =
+        normalizedEnv.SMTP_SECURE || normalizedEnv.MARKETSYNC_SMTP_SECURE;
+
+      return new SmtpEmailAdapter({
+        host,
+        port: Number.isFinite(port) && port > 0 ? port : 587,
+        from:
+          normalizedEnv.EMAIL_FROM_ADDRESS ||
+          normalizedEnv.MARKETSYNC_EMAIL_FROM ||
+          normalizedEnv.MARKETSYNC_SMTP_FROM,
+        secure: secureRaw === '1' || secureRaw === 'true',
+        username:
+          normalizedEnv.SMTP_USER || normalizedEnv.MARKETSYNC_SMTP_USER,
+        password:
+          normalizedEnv.SMTP_PASS || normalizedEnv.MARKETSYNC_SMTP_PASS,
+      });
+    },
+  });
+
+  if (fromProvider.configured || env.EMAIL_PROVIDER?.trim().toLowerCase() === 'none') {
+    return fromProvider;
+  }
+
+  // Legacy MARKETSYNC_* environment variable fallback when EMAIL_PROVIDER is unset
   if (env.MARKETSYNC_EMAIL_WEBHOOK_URL) {
     return new WebhookEmailAdapter({
       webhookUrl: env.MARKETSYNC_EMAIL_WEBHOOK_URL,
-      from: env.MARKETSYNC_EMAIL_FROM,
+      from: env.MARKETSYNC_EMAIL_FROM || env.EMAIL_FROM_ADDRESS,
       authToken: env.MARKETSYNC_EMAIL_WEBHOOK_TOKEN,
       fetchImpl,
     });
@@ -65,14 +108,19 @@ export function resolveEmailAdapterFromEnv(
     return new SmtpEmailAdapter({
       host: env.MARKETSYNC_SMTP_HOST,
       port: Number.isFinite(port) && port > 0 ? port : 587,
-      from: env.MARKETSYNC_EMAIL_FROM || env.MARKETSYNC_SMTP_FROM,
-      secure: env.MARKETSYNC_SMTP_SECURE === '1' || env.MARKETSYNC_SMTP_SECURE === 'true',
+      from:
+        env.MARKETSYNC_EMAIL_FROM ||
+        env.MARKETSYNC_SMTP_FROM ||
+        env.EMAIL_FROM_ADDRESS,
+      secure:
+        env.MARKETSYNC_SMTP_SECURE === '1' ||
+        env.MARKETSYNC_SMTP_SECURE === 'true',
       username: env.MARKETSYNC_SMTP_USER,
       password: env.MARKETSYNC_SMTP_PASS,
     });
   }
 
-  return new NullEmailAdapter();
+  return fromProvider;
 }
 
 export function resolveOAuthConfigFromEnv(
@@ -102,6 +150,8 @@ export function createNodeApp(options: NodeServerOptions = {}): {
     options.dataBaseUrl ??
     process.env.MARKETSYNC_DATA_BASE_URL ??
     DEFAULT_DATA_BASE_URL;
+  const publicBaseUrl =
+    options.publicBaseUrl ?? resolvePublicBaseUrl(process.env);
   const oauth = options.oauth ?? resolveOAuthConfigFromEnv(process.env);
 
   const app = createApp({
@@ -110,12 +160,20 @@ export function createNodeApp(options: NodeServerOptions = {}): {
     storage,
     emailAdapter,
     dataBaseUrl,
+    publicBaseUrl,
     oauth,
     fetchImpl: options.fetchImpl,
     evaluateSecret:
       options.evaluateSecret ?? process.env.MARKETSYNC_EVALUATE_KEY,
     allowedOrigins:
       options.allowedOrigins ?? process.env.MARKETSYNC_ALLOWED_ORIGINS,
+    barrensChat: options.barrensChat,
+    bootstrapAdminBnetIds:
+      options.bootstrapAdminBnetIds ??
+      parseEnvAllowlist(process.env.MARKETSYNC_ADMIN_BNET_IDS),
+    bootstrapAdminBattletags:
+      options.bootstrapAdminBattletags ??
+      parseEnvAllowlist(process.env.MARKETSYNC_ADMIN_BATTLETAGS),
   });
 
   const clientDistDir =

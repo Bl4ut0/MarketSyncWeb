@@ -30,6 +30,10 @@ import {
 import { baseItemName, enrichEntry, groupAuctionVariants, sumMarketRows, type EnrichedAuctionRow } from '../lib/auctionRows.js';
 import { analyzeMarket, indexMarketObservations, MAX_ANALYTICS_CAPTURES, type MarketAnalyticsPayload, type MarketObservations } from '../lib/marketAnalytics.js';
 import type { CraftQuotes } from '../lib/craftProfit.js';
+import { computeMarketStats, type MarketStats } from '../lib/marketStats.js';
+
+import type { ItemMarketRow } from '../lib/itemInsights.js';
+export type { ItemMarketRow } from '../lib/itemInsights.js';
 
 export type { EnrichedAuctionRow } from '../lib/auctionRows.js';
 export type { MarketAnalyticsCategory, MarketAnalyticsItem, MarketAnalyticsPayload } from '../lib/marketAnalytics.js';
@@ -127,6 +131,22 @@ export type WorkerRequest =
       faction: string;
       ahCategory?: string;
     }
+  | {
+      reqId: string;
+      type: 'GET_MARKET_STATS';
+      currentPath: string;
+      flavor: FlavorId;
+      blocks: AnalyticsHistoryBlock[];
+      partitionKey: string;
+      faction: string;
+    }
+  | {
+      reqId: string;
+      type: 'GET_ITEM_MARKETS';
+      path: string;
+      flavor: FlavorId;
+      itemId: number;
+    }
   | { reqId: string; type: 'CANCEL_ITEM_HISTORY' }
   | {
       reqId: string;
@@ -170,6 +190,19 @@ export type WorkerResponse =
       ok: true;
       type: 'COMPUTE_MARKET_ANALYTICS';
       analytics: MarketAnalyticsPayload;
+    }
+  | {
+      reqId: string;
+      ok: true;
+      type: 'GET_MARKET_STATS';
+      stats: MarketStats;
+      scans: number;
+    }
+  | {
+      reqId: string;
+      ok: true;
+      type: 'GET_ITEM_MARKETS';
+      markets: ItemMarketRow[];
     }
   | {
       reqId: string;
@@ -795,6 +828,54 @@ async function handleComputeMarketAnalytics(
   }
 }
 
+// Sales speed and typical price for every item on one market, from the
+// consecutive hourly scans in `blocks` (newest first) plus the current one.
+async function handleGetMarketStats(
+  msg: Extract<WorkerRequest, { type: 'GET_MARKET_STATS' }>,
+): Promise<Extract<WorkerResponse, { type: 'GET_MARKET_STATS' }>> {
+  const controller = new AbortController();
+  const { signal } = controller;
+  activeHistory.set(msg.reqId, controller);
+  try {
+    const { snapshot } = await loadAndCacheSnapshot(msg.currentPath, msg.flavor);
+    const current = snapshot.partitions[msg.partitionKey]?.factions[msg.faction];
+    const samples: MarketObservations[] = [];
+    if (current) samples.push(indexMarketObservations(snapshot.timestamp, current));
+    const market = { partitionKey: msg.partitionKey, faction: msg.faction };
+    const blocks = msg.blocks.filter((block) => block.path !== msg.currentPath);
+    for (let i = 0; i < blocks.length && !signal.aborted; i += 4) {
+      const batch = await Promise.all(blocks.slice(i, i + 4).map(
+        (block) => loadAnalyticsMarket(block, market, signal).catch(() => null),
+      ));
+      for (const sample of batch) if (sample) samples.push(sample);
+    }
+    return { reqId: msg.reqId, ok: true, type: 'GET_MARKET_STATS', stats: computeMarketStats(samples), scans: samples.length };
+  } finally {
+    activeHistory.delete(msg.reqId);
+  }
+}
+
+// One item's lowest price and supply on every market in the snapshot.
+async function handleGetItemMarkets(
+  msg: Extract<WorkerRequest, { type: 'GET_ITEM_MARKETS' }>,
+): Promise<Extract<WorkerResponse, { type: 'GET_ITEM_MARKETS' }>> {
+  const { snapshot } = await loadAndCacheSnapshot(msg.path, msg.flavor);
+  const markets: ItemMarketRow[] = [];
+  for (const [partitionKey, partition] of Object.entries(snapshot.partitions)) {
+    for (const [faction, entries] of Object.entries(partition.factions)) {
+      let minPrice = Infinity;
+      let totalQty = 0;
+      for (const entry of Object.values(entries ?? {})) {
+        if (entry.itemId !== msg.itemId || entry.isPetCage) continue;
+        if (entry.minPrice > 0) minPrice = Math.min(minPrice, entry.minPrice);
+        totalQty += entry.totalQty;
+      }
+      if (totalQty > 0 && Number.isFinite(minPrice)) markets.push({ partitionKey, faction, minPrice, totalQty });
+    }
+  }
+  return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_MARKETS', markets };
+}
+
 const workerScope = globalThis as unknown as {
   onmessage: ((ev: MessageEvent<WorkerRequest>) => void) | null;
   postMessage: (msg: WorkerResponse) => void;
@@ -847,6 +928,10 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
         workerScope.postMessage(await handleGetItemHistory(msg));
       } else if (msg.type === 'COMPUTE_MARKET_ANALYTICS') {
         workerScope.postMessage(await handleComputeMarketAnalytics(msg));
+      } else if (msg.type === 'GET_MARKET_STATS') {
+        workerScope.postMessage(await handleGetMarketStats(msg));
+      } else if (msg.type === 'GET_ITEM_MARKETS') {
+        workerScope.postMessage(await handleGetItemMarkets(msg));
       } else if (msg.type === 'CANCEL_ITEM_HISTORY') {
         activeHistory.get(msg.reqId)?.abort();
       } else if (msg.type === 'HYDRATE_WOWHEAD_ITEMS') {

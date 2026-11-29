@@ -1,0 +1,430 @@
+/* ==========================================================================
+   BOTTOM MODULE: AUTHENTIC CLASSIC WOW MAINMENUBAR (1024x55 + GRYPHONS)
+   Exact Blizzard Band Order: [Band 3 (1-6), Band 2 (7-12), Band 1 (Micro), Band 0 (Bags)]
+   - XP Fill sits BEHIND the 20 built-in transparent metallic pill windows (y=1..11)
+   - Latency Fill sits BEHIND the 3 built-in transparent segments in Band 0 (x=783..789)
+   - All 12 Spell Sockets & 5 Bag Sockets sit on exact 42px pitch inside stone bezels
+   - Empty spell slots reveal Blizzard's native engraved stone gryphons seamlessly
+   ========================================================================== */
+.hud-actionbar-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 38;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mainmenubar-wrap {
+  position: relative;
+  width: 1024px;
+  height: 55px;
+  flex: none;
+  transform-origin: bottom center;
+  pointer-events: auto;
+  filter: drop-shadow(0 -4px 16px rgba(0, 0, 0, 0.85));
+}
+
+/* Gryphon / Lion endcaps resting flush on outer bar edges */
+.menubar-endcap {
+  position: absolute;
+  bottom: 0;
+  width: 128px;
+  height: 128px;
+  pointer-events: none;
+  z-index: 9;
+}
+.menubar-endcap.left  { left: -96px; }
+.menubar-endcap.right { right: -96px; transform: scaleX(-1); }
+
+/* Layer 1 (z=1): Solid dark stone backing so zero stray pixels bleed through */
+.menubar-backing {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 12px;
+  bottom: 2px;
+  background: #0c0a08;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Layer 1 (z=2): Integrated Purple Rested XP Fill BEHIND the 20 Blizzard iron cutouts */
+.menubar-xp-track {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  height: 10px;
+  background: #140c1f;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.menubar-xp-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #8638eb 0%, #5a1ca8 52%, #38106e 100%);
+}
+
+/* Layer 1 (z=2): Emerald Green Sync/Latency Meter BEHIND Band 0's 3 transparent cutouts */
+.menubar-latency-fill {
+  position: absolute;
+  left: 781px;
+  top: 15px;
+  width: 11px;
+  height: 37px;
+  background: linear-gradient(180deg, #4cff4c 0%, #19c719 52%, #0e820e 100%);
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Layer 2 (z=3): Seamless 4-Tile Blizzard MainMenuBar Iron Frame (1024x55) */
+.menubar-bg-tiles {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1024px;
+  height: 55px;
+  display: flex;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.menubar-bg-tiles svg {
+  width: 256px;
+  height: 55px;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Layer 3 (z=5): Crisp XP Bar Caption Centered Over the 20 Metallic Windows */
+.menubar-xp-label {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 1px;
+  height: 12px;
+  line-height: 12px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+  color: #f6eed8;
+  text-shadow: 1px 1px 0 #000, -1px 0 1px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* 12 Navigation Spell Sockets seated inside Band 3 (1-6) & Band 2 (7-12) */
+.actionbar-spells {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 512px;
+  height: 55px;
+  z-index: 5;
+}
+
+.spell-slot {
+  position: absolute;
+  top: 15px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  background: #0d0b09;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+/* Authentic Empty Classic Slot: transparent so carved stone gryphon shines through! */
+.spell-slot.empty {
+  background: transparent;
+  cursor: default;
+}
+
+.spell-slot.empty .spell-hotkey {
+  color: rgba(215, 206, 184, 0.45);
+}
+
+.spell-slot img.spell-ico {
+  width: 34px;
+  height: 34px;
+  margin: 1px;
+  border-radius: 2px;
+  display: block;
+}
+
+/* Pure transparent Classic WoW golden glow — never paints a black box over the bar! */
+@keyframes wowSpellGlowPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px #ffd100,
+      0 0 7px 1px rgba(255, 210, 30, 0.85),
+      0 0 13px 2px rgba(255, 168, 0, 0.42);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px #fff08a,
+      0 0 10px 2px rgba(255, 224, 70, 0.98),
+      0 0 18px 4px rgba(255, 180, 20, 0.58);
+  }
+}
+
+.spell-slot.active {
+  z-index: 2;
+  animation: wowSpellGlowPulse 2.2s ease-in-out infinite;
+}
+
+.spell-slot.active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  border: 1.5px solid #ffe86b;
+  box-shadow:
+    inset 0 0 9px rgba(255, 224, 96, 0.78),
+    inset 0 0 2px rgba(255, 255, 220, 0.9);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.spell-slot[data-market] .spell-ico {
+  object-fit: contain;
+}
+
+.spell-slot[data-market][aria-disabled="true"] {
+  opacity: .55;
+  cursor: default;
+}
+
+.spell-slot[data-market].active {
+  animation: none;
+}
+
+.spell-slot[data-market].active::before {
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid #c69527;
+  border-top-color: #fff4a4;
+  border-right-color: #ffd752;
+  box-shadow: 0 0 6px #f1b92e;
+  animation: rotate-market-ring 2.4s linear infinite;
+}
+
+@keyframes rotate-market-ring {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spell-slot[data-market].active::before { animation: none; }
+}
+
+.spell-slot:not(.empty):hover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffe878;
+  box-shadow:
+    inset 0 0 10px rgba(255, 224, 110, 0.62),
+    0 0 7px rgba(255, 215, 0, 0.55);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.spell-slot:not(.empty):active img.spell-ico { transform: scale(0.92); }
+
+.spell-hotkey {
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  z-index: 5;
+  font-size: 9px;
+  font-weight: 700;
+  color: #e6e2d8;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+.spell-tag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  z-index: 5;
+  text-align: center;
+  font-size: 8px;
+  font-weight: 700;
+  color: #ffd100;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+/* Band 1 Left: Action Bar Page Up/Down Arrows (x=512..529) & Page Plaque (x=533..547) */
+.actionbar-page-btn {
+  position: absolute;
+  left: 512px;
+  width: 18px;
+  height: 17px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.actionbar-page-btn.up   { top: 16px; }
+.actionbar-page-btn.down { top: 35px; }
+.actionbar-page-btn svg  { width: 18px; height: 17px; display: block; }
+.actionbar-page-btn:hover  { filter: brightness(1.25); }
+.actionbar-page-btn:active { transform: translateY(1px); }
+
+.actionbar-page-num {
+  position: absolute;
+  left: 533px;
+  top: 28px;
+  width: 15px;
+  text-align: center;
+  z-index: 6;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd100;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+/* Band 1 trough interior, between the page plaque and the right stone border. */
+.actionbar-micro {
+  position: absolute;
+  left: 550px;
+  top: 14px;
+  width: 217px;
+  height: 40px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  z-index: 6;
+}
+
+.micro-btn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.micro-btn svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.micro-btn:hover  { filter: brightness(1.28); }
+.micro-btn:active { transform: translateY(1px); }
+
+/* Band 0 Latency Hover Target (over 3-bar emerald sync meter at x=781..791) */
+.actionbar-latency-hit {
+  position: absolute;
+  left: 778px;
+  top: 15px;
+  width: 17px;
+  height: 37px;
+  z-index: 6;
+  cursor: help;
+}
+
+/* Band 0 Right: 5 Classic Bag Sockets on exact 42px pitch (x=813, 855, 897, 939, 981) */
+.actionbar-bags {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1024px;
+  height: 55px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.bag-slot-btn {
+  position: absolute;
+  top: 15px;
+  width: 36px;
+  height: 36px;
+  padding: 1px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: #0d0a08;
+  cursor: pointer;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.bag-slot-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 2px; display: block; pointer-events: none; }
+.bag-slot-btn.active {
+  border-color: #ffd100;
+  box-shadow: 0 0 0 1px #ffd100, 0 0 9px 1px rgba(255, 209, 0, 0.8);
+}
+.bag-slot-btn:hover { border-color: #ffe878; }
+.bag-slot-btn.drop-target {
+  border-color: #4cff4c;
+  box-shadow: 0 0 0 1px #4cff4c, 0 0 11px 2px rgba(76, 255, 76, 0.82);
+  transform: scale(1.06);
+}
+
+.bag-free-count {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+.bag-free-count.full-flash {
+  color: #ff5555;
+}
+
+.bag-slot-btn.locked img {
+  filter: grayscale(0.85) brightness(0.42);
+}
+.bag-slot-btn.locked:hover {
+  border-color: #9b8861;
+}
+.bag-lock-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 8, 6, 0.42);
+  color: #ffd100;
+  pointer-events: none;
+}
+.bag-slot-btn.locked .bag-lock-overlay {
+  display: flex;
+}
+.bag-lock-overlay svg {
+  width: 16px;
+  height: 16px;
+  filter: drop-shadow(0 1px 2px #000);
+}
+
+@media (max-width: 900px) {
+  .menubar-endcap { display: none; }
+}

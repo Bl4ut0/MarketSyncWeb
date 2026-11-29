@@ -1,0 +1,673 @@
+/* ==========================================================================
+   WINDOW 1 MODULE: EXACT 832x447 CLASSIC AUCTION HOUSE FRAME
+   ========================================================================== */
+.auction-frame {
+  position: relative;
+  width: 832px;
+  height: 447px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: #ffffff;
+}
+
+/* Exact measured AuctionFrame portrait hole: (8,6)..(71,71) */
+.ah-portrait-mask {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #14100d;
+  z-index: 1;
+}
+
+.ah-portrait-img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); }
+
+.ah-bg-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ah-tile { position: absolute; display: block; pointer-events: none; }
+.tile-tl { left: 0;     top: 0;     width: 256px; height: 256px; }
+.tile-t  { left: 256px; top: 0;     width: 320px; height: 256px; }
+.tile-tr { left: 576px; top: 0;     width: 256px; height: 256px; }
+.tile-bl { left: 0;     top: 256px; width: 256px; height: 256px; }
+.tile-b  { left: 256px; top: 256px; width: 417px; height: 256px; z-index: 1; }
+.tile-br { left: 673px; top: 256px; width: 159px; height: 256px; }
+
+.ah-drag-handle {
+  position: absolute;
+  left: 72px;
+  top: 10px;
+  right: 34px;
+  height: 26px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+
+.ah-drag-handle:active { cursor: grabbing; }
+
+.ah-window-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wow-gold);
+  letter-spacing: 0.4px;
+  text-shadow: 1px 1px 0 #000, -1px 0 1px rgba(0, 0, 0, 0.8);
+}
+
+.ah-tab-view { position: absolute; inset: 0; z-index: 6; display: none; }
+.ah-tab-view.active { display: block; }
+.ah-field-label { position: absolute; font-size: 10.5px; color: #ffffff; text-shadow: 1px 1px 0 #000; }
+.ah-level-dash { position: absolute; font-size: 12px; color: #e0d6be; text-shadow: 1px 1px 0 #000; }
+
+.ah-page-controls {
+  position: absolute;
+  left: 656px;
+  top: 52px;
+  width: 169px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ah-page-btn {
+  position: relative;
+  width: 28px; height: 28px;
+  border: none; padding: 0;
+  background-color: transparent;
+  background-size: 28px 28px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ah-page-btn.prev { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-SpellbookIcon-PrevPage-Up.PNG"); }
+.ah-page-btn.prev:active:not(:disabled) { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-SpellbookIcon-PrevPage-Down.PNG"); }
+.ah-page-btn.prev:disabled { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-SpellbookIcon-PrevPage-Disabled.PNG"); cursor: default; }
+.ah-page-btn.next { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-SpellbookIcon-NextPage-Up.PNG"); }
+.ah-page-btn.next:active:not(:disabled) { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-SpellbookIcon-NextPage-Down.PNG"); }
+.ah-page-btn.next:disabled { background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-SpellbookIcon-NextPage-Disabled.PNG"); cursor: default; }
+
+.ah-page-btn:not(:disabled):hover::after {
+  content: ""; position: absolute; inset: 0;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-Common-MouseHilight.PNG");
+  background-size: 28px 28px; mix-blend-mode: screen;
+}
+
+.ah-page-label { font-size: 10px; color: #ffffff; text-shadow: 1px 1px 0 #000; }
+.ah-page-label.disabled { color: #7c7c7c; }
+.ah-page-counter { font-size: 10px; color: #d8cfa8; text-shadow: 1px 1px 0 #000; }
+
+.ah-category-sidebar { position: absolute; left: 22px; top: 104px; width: 158px; height: 304px; display: flex; }
+.ah-category-list { width: 138px; height: 304px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ah-category-list::-webkit-scrollbar { display: none; }
+
+.ah-cat-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 136px;
+  height: 20px;
+  padding: 0 6px 0 8px;
+  border: none;
+  background-color: transparent;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/AUCTIONFRAME/UI-AuctionFrame-FilterBg.PNG");
+  background-size: 256px 32px;
+  color: var(--wow-gold);
+  font-size: 11px;
+  font-family: var(--font-ui);
+  text-align: left;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ah-cat-btn.sub { padding-left: 20px; color: #e8e2d0; font-size: 10.5px; background-image: none; background-color: rgba(10, 9, 8, 0.35); }
+.ah-cat-btn.sub::before {
+  content: ""; position: absolute; left: 10px; top: 0; width: 7px; height: 20px;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/AUCTIONFRAME/UI-AuctionFrame-FilterLines.PNG");
+  background-size: 16px 32px;
+}
+.ah-cat-btn:hover::after, .ah-cat-btn.selected::after {
+  content: ""; position: absolute; inset: 0;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/PaperDollInfoFrame/UI-Character-Tab-Highlight.PNG");
+  background-size: 100% 100%; mix-blend-mode: screen; pointer-events: none;
+}
+.ah-cat-btn.selected { color: #ffffff; }
+.ah-cat-count { margin-left: auto; font-size: 9.5px; color: #9e9685; padding-left: 4px; }
+
+.ah-sort-headers { position: absolute; inset: 0; pointer-events: none; }
+
+.ah-sort-btn {
+  position: absolute; top: 82px; height: 19px;
+  display: inline-flex; align-items: center; padding: 0 8px;
+  border: none; background: transparent; cursor: pointer; pointer-events: auto;
+  color: #ffffff; font-size: 10.5px; font-family: var(--font-ui); text-shadow: 1px 1px 0 #000;
+}
+.ah-sort-btn.static { cursor: default; }
+.ah-sort-btn .sort-skin { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.ah-sort-btn .sort-skin svg { height: 100%; display: block; }
+.ah-sort-btn .sort-skin .sl { width: 5px; flex-shrink: 0; }
+.ah-sort-btn .sort-skin .sm { flex: 1; min-width: 1px; }
+.ah-sort-btn .sort-skin .sr { width: 4px; flex-shrink: 0; }
+.ah-sort-btn:not(.static):hover::after {
+  content: ""; position: absolute; inset: -2px 0;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/PaperDollInfoFrame/UI-Character-Tab-Highlight.PNG");
+  background-size: 100% 100%; mix-blend-mode: screen; pointer-events: none;
+}
+.ah-sort-label { position: relative; z-index: 2; }
+.ah-sort-btn.active .ah-sort-label { color: var(--wow-gold); }
+.ah-sort-arrow {
+  position: relative; z-index: 2; display: none; width: 9px; height: 8px; margin-left: 5px;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-SortArrow.PNG");
+  background-size: 16px 8px;
+}
+.ah-sort-btn.active .ah-sort-arrow { display: inline-block; }
+.ah-sort-btn.active.asc .ah-sort-arrow { transform: scaleY(-1); }
+
+.ah-results-viewport { position: absolute; left: 193px; top: 108px; width: 602px; height: 298px; overflow: hidden; }
+.ah-results-rows { display: flex; flex-direction: column; }
+.browse-row { position: relative; width: 597px; height: 37px; display: flex; align-items: center; cursor: pointer; }
+
+.row-icon-btn { position: relative; width: 32px; height: 32px; margin-top: -2px; flex-shrink: 0; }
+.row-icon-img { width: 32px; height: 32px; display: block; border-radius: 2px; }
+.row-icon-frame { position: absolute; left: -14px; top: -14px; width: 60px; height: 60px; pointer-events: none; }
+.row-stack-count {
+  position: absolute; right: 2px; bottom: 1px; font-size: 11px; font-weight: 700; color: #ffffff;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; pointer-events: none;
+}
+
+.row-bar { position: relative; margin-left: 2px; margin-top: -2px; width: 563px; height: 32px; display: flex; align-items: center; }
+.row-bar-skin { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.row-bar-skin svg { height: 100%; display: block; }
+.row-bar-skin .rl { width: 10px; flex-shrink: 0; }
+.row-bar-skin .rm { flex: 1; min-width: 1px; }
+.row-bar-skin .rr { width: 10px; flex-shrink: 0; }
+
+.browse-row:hover .row-bar::after, .browse-row.selected .row-bar::after {
+  content: ""; position: absolute; inset: -1px -1px -1px -2px;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/HELPFRAME/HelpFrameButton-Highlight.PNG");
+  background-size: 100% 173%; mix-blend-mode: screen; opacity: 0.52; pointer-events: none;
+}
+.browse-row.selected .row-bar::after { opacity: 0.88; }
+
+.row-cell { position: relative; z-index: 2; text-shadow: 1px 1px 0 #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-name { width: 168px; padding-left: 9px; font-size: 11.5px; }
+.row-name-sub { display: block; font-size: 9.5px; color: #a89e8c; margin-top: 1px; }
+.row-lvl { width: 54px; text-align: center; font-size: 11px; }
+.row-dur { width: 89px; text-align: center; font-size: 10.5px; color: #e6dfc8; }
+.row-dur.short { color: #ff6644; }
+.row-dur.medium { color: #ffcb4d; }
+.row-seller { width: 78px; text-align: center; font-size: 10.5px; color: #e6e0d0; }
+.row-prices { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; padding-right: 10px; gap: 1px; }
+.price-line { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; line-height: 1.15; }
+.price-tag { font-size: 9.5px; color: #ffd100; }
+.price-tag.bid-tag { color: #82e682; }
+
+.ah-empty-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+.ah-empty-state[hidden] { display: none; }
+.ah-empty-title { font-size: 13px; color: var(--wow-gold); text-shadow: 1px 1px 0 #000; margin-bottom: 4px; }
+.ah-empty-sub { font-size: 11px; color: #beb6a4; text-shadow: 1px 1px 0 #000; }
+
+.ah-results-count-footer { position: absolute; left: 194px; bottom: 17px; font-size: 10px; color: #d6cbb2; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+.ah-player-money { position: absolute; left: 22px; bottom: 16px; width: 158px; height: 18px; z-index: 12; display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; font-size: 11.5px; font-weight: 700; }
+.ah-bid-controls { position: absolute; right: 10px; bottom: 13px; display: flex; align-items: center; gap: 4px; }
+.ah-bid-caption { font-size: 10.5px; color: var(--wow-gold); text-shadow: 1px 1px 0 #000; margin-right: 2px; }
+.wow-money-input { display: inline-flex; align-items: center; gap: 2px; margin-right: 4px; }
+
+.ah-bottom-tabs { position: absolute; left: 15px; top: 434px; display: flex; align-items: flex-start; z-index: 8; }
+.ah-bottom-tab {
+  position: relative; height: 32px; min-width: 92px; padding: 0 18px; margin-right: -8px;
+  border: none; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; z-index: 1;
+}
+.ah-bottom-tab.active { z-index: 4; margin-top: -1px; }
+.ah-bottom-tab .tab-skin { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.ah-bottom-tab .tab-skin svg { height: 100%; display: block; }
+.ah-bottom-tab .tab-skin .tl { width: 20px; flex-shrink: 0; }
+.ah-bottom-tab .tab-skin .tm { flex: 1; min-width: 1px; }
+.ah-bottom-tab .tab-skin .tr { width: 20px; flex-shrink: 0; }
+.ah-bottom-tab .tab-active { display: none; }
+.ah-bottom-tab.active .tab-active { display: flex; }
+.ah-bottom-tab.active .tab-inactive { display: none; }
+.ah-bottom-tab:not(.active):hover::after {
+  content: ""; position: absolute; left: 8px; right: 8px; top: 4px; bottom: 4px;
+  background-image: url("https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/PaperDollInfoFrame/UI-Character-Tab-Highlight.PNG");
+  background-size: 100% 100%; mix-blend-mode: screen; opacity: 0.7; pointer-events: none;
+}
+.ah-tab-text { position: relative; z-index: 2; font-family: var(--font-ui); font-size: 11px; font-weight: 700; color: var(--wow-gold); text-shadow: 1px 1px 0 #000; transform: translateY(-2px); }
+.ah-bottom-tab.active .ah-tab-text { color: #ffffff; transform: translateY(-3px); }
+.ah-bottom-tab.tab-shortcut .ah-tab-text { color: #8ad8ff; }
+
+/* Bids & Auctions Tabs */
+.ah-bidtab-header { position: absolute; left: 74px; top: 46px; right: 24px; }
+.ah-bidtab-note { font-size: 11px; color: #d7cfb8; text-shadow: 1px 1px 0 #000; }
+.ah-bids-list { position: absolute; left: 68px; top: 108px; width: 730px; height: 296px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; -webkit-overflow-scrolling: touch; }
+.bids-empty { left: 68px; top: 108px; width: 730px; height: 296px; }
+.bid-row { display: flex; align-items: center; height: 36px; padding: 0 8px 0 4px; background: rgba(14, 12, 10, 0.72); border: 1px solid rgba(112, 96, 68, 0.55); border-radius: 3px; }
+.bid-row:hover { border-color: #c8a24a; background: rgba(34, 28, 18, 0.85); }
+.bid-status-pill { display: inline-block; padding: 2px 7px; border-radius: 2px; font-size: 10px; font-weight: 700; text-shadow: 1px 1px 0 #000; }
+.bid-status-pill.won { background: rgba(30, 180, 70, 0.25); border: 1px solid #30cc55; color: #55ff77; }
+.bid-status-pill.high { background: rgba(255, 200, 40, 0.2); border: 1px solid #d4a830; color: #ffd100; }
+.bids-footer { right: 12px; bottom: 13px; }
+
+/* ==========================================================================
+   TAB 3: IN-GAME MARKETSYNC ANALYTICS PANEL (Matches MarketSync UI_Analytics.lua)
+   Full seamless dark-bronze stone canvas inside the 832x447 Classic AH frame
+   ========================================================================== */
+.an-canvas {
+  position: absolute;
+  left: 17px;
+  top: 40px;
+  right: 11px;
+  bottom: 39px;
+  z-index: 8;
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  background: linear-gradient(180deg, #161310 0%, #0f0d0b 100%);
+  border: 1px solid rgba(128, 107, 71, 0.72);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(204, 173, 108, 0.25), inset 0 0 16px rgba(0, 0, 0, 0.78);
+}
+
+.an-left-inset {
+  width: 222px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  background: rgba(9, 8, 7, 0.9);
+  border: 1px solid rgba(128, 107, 71, 0.8);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(160, 134, 88, 0.35);
+}
+
+.an-left-inset.drop-over,
+.an-right-inset.drop-over {
+  border-color: #ffd100;
+  box-shadow: inset 0 0 14px rgba(255, 209, 0, 0.35);
+}
+
+.an-mode-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.an-mini-btn {
+  height: 21px;
+  border: 1px solid #6e5d3e;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #2a2118 0%, #17120d 100%);
+  color: #a89f8d;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+}
+.an-mini-btn:hover { border-color: #b89855; color: #f0e6d2; }
+.an-mini-btn.active {
+  border-color: #ffd100;
+  color: #ffd100;
+  background: linear-gradient(180deg, #4b3416 0%, #271a0b 100%);
+}
+
+.an-search-wrap {
+  display: flex;
+}
+
+.an-search-input {
+  width: 100%;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid #6d5c3e;
+  border-radius: 2px;
+  background: rgba(6, 5, 5, 0.94);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  outline: none;
+}
+.an-search-input::placeholder { color: #7e7667; }
+.an-search-input:focus { border-color: #ffd100; }
+
+.an-item-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5a3c transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.an-list-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 5px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: rgba(20, 17, 14, 0.55);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.an-list-row:nth-child(even) { background: rgba(14, 12, 10, 0.72); }
+.an-list-row:hover { background: rgba(56, 44, 24, 0.78); }
+.an-list-row.selected {
+  background: rgba(64, 48, 22, 0.88);
+  border-color: rgba(255, 209, 0, 0.9);
+}
+.an-list-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  display: block;
+}
+.an-list-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 1px 1px 0 #000;
+}
+.an-list-price {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  color: #ded6c3;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 1px 1px 0 #000;
+}
+.an-list-empty {
+  padding: 24px 10px;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #8f8877;
+}
+
+.an-right-inset {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 7px 10px 6px;
+  background: rgba(9, 8, 7, 0.9);
+  border: 1px solid rgba(128, 107, 71, 0.8);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(160, 134, 88, 0.35);
+  overflow: hidden;
+}
+
+.an-empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+}
+.an-empty-state[hidden] { display: none; }
+.an-empty-icon-wrap { position: relative; width: 42px; height: 42px; margin-bottom: 10px; }
+.an-empty-icon-wrap img:first-child { width: 42px; height: 42px; border-radius: 3px; display: block; }
+.an-empty-frame { position: absolute; left: -15px; top: -15px; width: 72px; height: 72px; pointer-events: none; }
+.an-empty-title { font-family: var(--font-title); font-size: 13.5px; font-weight: 700; color: #ffd100; text-shadow: 1px 1px 0 #000; }
+.an-empty-sub { font-size: 11.5px; color: #ffffff; margin: 4px 0 8px; }
+.an-empty-desc { max-width: 400px; font-size: 10.5px; line-height: 1.45; color: #9c9484; }
+
+.an-detail-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.an-detail-wrap[hidden] { display: none; }
+
+/* 1. Top Detail Banner */
+.an-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(128, 107, 71, 0.55);
+  flex-shrink: 0;
+}
+.an-banner-ico-wrap { position: relative; width: 36px; height: 36px; flex-shrink: 0; }
+.an-banner-ico-wrap img:first-child { width: 36px; height: 36px; border-radius: 2px; display: block; }
+.an-banner-ico-frame { position: absolute; left: -13px; top: -13px; width: 62px; height: 62px; pointer-events: none; }
+.an-banner-meta { flex: 1; min-width: 0; }
+.an-banner-name {
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.an-banner-sub {
+  font-size: 10px;
+  color: #b5ad99;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.an-banner-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.an-banner-btns { display: flex; gap: 4px; }
+.an-action-btn {
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid #8c7040;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #5d1b14 0%, #380e0a 100%);
+  color: #ffd100;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #000;
+  cursor: pointer;
+}
+.an-action-btn:hover { border-color: #ffd100; color: #fff2a8; filter: brightness(1.12); }
+.an-action-btn.favorited {
+  background: linear-gradient(180deg, #584316 0%, #30220a 100%);
+  border-color: #ffd100;
+  color: #ffe875;
+}
+.an-action-btn.alert-btn {
+  background: linear-gradient(180deg, #4b3112 0%, #2a1a08 100%);
+  border-color: #b48a3e;
+}
+.an-action-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.an-horizon-row { display: inline-flex; gap: 2px; }
+.an-seg-btn {
+  height: 17px;
+  padding: 0 7px;
+  border: 1px solid #5e5038;
+  border-radius: 2px;
+  background: #181410;
+  color: #a69e8d;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.an-seg-btn:hover { border-color: #b09152; color: #f0e6d2; }
+.an-seg-btn.active { border-color: #ffd100; background: #3b2a11; color: #ffd100; }
+
+/* 2. Historical Price Trend Graph Card */
+.an-graph-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 0 6px;
+  border-bottom: 1px solid rgba(128, 107, 71, 0.55);
+}
+.an-graph-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.an-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd100;
+  text-shadow: 1px 1px 0 #000;
+}
+.an-section-title.sm { font-size: 10.5px; margin-bottom: 3px; }
+.an-graph-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 9.5px;
+  margin-top: 2px;
+}
+.an-leg-daily { color: #33ff33; font-weight: 700; }
+.an-leg-snap { color: #33b2ff; display: inline-flex; align-items: center; gap: 4px; }
+.an-sq { display: inline-block; width: 6px; height: 6px; background: #33b2ff; }
+.an-hover-readout { color: #ffe899; font-size: 9.5px; margin-left: 4px; }
+
+.an-filter-groups { display: flex; align-items: center; }
+.an-filter-group { display: flex; align-items: center; gap: 3px; }
+.an-filter-group[hidden] { display: none; }
+.an-flt-btn {
+  height: 19px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 1px solid #6b593c;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #2b2218 0%, #17120d 100%);
+  color: #ded6c4;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.an-flt-btn:hover { border-color: #c8a24a; color: #fff; }
+.an-flt-btn.active { border-color: #ffd100; color: #ffd100; background: #3c2b12; }
+.an-flt-input {
+  width: 72px;
+  height: 19px;
+  padding: 0 4px;
+  border: 1px solid #6b593c;
+  border-radius: 2px;
+  background: #0a0908;
+  color: #ffffff;
+  font-size: 9.5px;
+  outline: none;
+}
+.an-flt-input.sm { width: 46px; text-align: center; }
+.an-flt-input:focus { border-color: #ffd100; }
+.an-flt-sep, .an-flt-note { font-size: 9.5px; color: #9c9484; }
+.an-flt-label { font-size: 10px; color: #f0e6d2; padding: 0 5px; white-space: nowrap; }
+
+.an-filter-modes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.an-mode-pill {
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid #5c4e36;
+  border-radius: 2px;
+  background: #1a1510;
+  color: #b5ad9a;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.an-mode-pill:hover { border-color: #b89855; color: #fff; }
+.an-mode-pill.active { border-color: #ffd100; color: #ffd100; background: #3b2a11; }
+.an-chart-sub-inline {
+  margin-left: auto;
+  font-size: 9.5px;
+  color: #9e9684;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.an-chart-box {
+  flex: 1;
+  min-height: 98px;
+  background: rgba(6, 7, 9, 0.78);
+  border: 1px solid rgba(114, 96, 66, 0.45);
+  border-radius: 2px;
+  padding: 2px;
+}
+.an-chart-box svg { width: 100%; height: 100%; display: block; }
+
+/* 3. Bottom 2-Column Metrics & Insights Card */
+.an-metrics-card {
+  padding-top: 6px;
+  flex-shrink: 0;
+}
+.an-metrics-cols {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+.an-metrics-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.an-metrics-divider {
+  width: 1px;
+  background: rgba(128, 107, 71, 0.55);
+  flex-shrink: 0;
+}
+.an-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.35;
+}
+.an-metric-row > span { color: #d8c796; white-space: nowrap; }
+.an-metric-row > strong {
+  color: #ffffff;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 1px 1px 0 #000;
+}
+.an-metrics-note {
+  margin-top: 4px;
+  font-size: 9px;
+  color: #888276;
+  text-align: right;
+}

@@ -5,8 +5,23 @@ export interface CraftRecipe {
   profession: number;
   name: string;
   itemId: number;
+  /** Items per craft. For a random amount this is the average of yieldMin..yieldMax. */
   yield: number;
+  /** Set when one craft makes a random amount, each count from min to max equally likely. */
+  yieldMin?: number;
+  yieldMax?: number;
   reagents: [itemId: number, amount: number][];
+}
+
+/** Outcome range of a recipe that makes a random amount. */
+export interface YieldRange {
+  outputMin: number;
+  outputMax: number;
+  /** Null when the item has no Auction House price. */
+  profitMin: number | null;
+  profitMax: number | null;
+  /** Chance (0..1) that the batches make a profit after the Auction House cut. */
+  chanceOfProfit: number | null;
 }
 
 export interface RecipeCatalog {
@@ -18,6 +33,41 @@ export interface RecipeCatalog {
   items: Record<number, string>;
   vendorPrices: Record<number, number>;
   sellPrices?: Record<number, number>;
+  /** Enchantments: no item to sell, so only their reagent cost is shown. */
+  enchants?: CatalogEnchant[];
+}
+
+export interface CatalogEnchant {
+  id: number;
+  name: string;
+  reagents: [itemId: number, amount: number][];
+}
+
+export interface EnchantCost {
+  enchant: CatalogEnchant;
+  /** "2H Weapon", "Bracer"…, from the spell name; "Other" when it has none. */
+  slot: string;
+  /** Total reagent cost at the lowest listing or vendor price; null when a reagent is unpriced. */
+  cost: number | null;
+  /** Reagents with no listing and no vendor price. */
+  missing: number[];
+}
+
+/** Reagent cost of every enchant, grouped by the slot named in the spell. */
+export function enchantCosts(catalog: RecipeCatalog, quotes: CraftQuotes): EnchantCost[] {
+  return (catalog.enchants ?? []).map((enchant) => {
+    let cost = 0;
+    const missing: number[] = [];
+    for (const [itemId, amount] of enchant.reagents) {
+      const auction = quotes[itemId]?.price;
+      const vendor = catalog.vendorPrices[itemId];
+      const price = Math.min(auction ?? Infinity, vendor ?? Infinity);
+      if (price === Infinity) missing.push(itemId);
+      else cost += price * amount;
+    }
+    const slot = /^Enchant\s+(.+?)\s+-\s+/.exec(enchant.name.replace(/\s+/g, ' '))?.[1] ?? 'Other';
+    return { enchant, slot, cost: missing.length ? null : cost, missing };
+  });
 }
 
 export interface CraftQuote {
@@ -77,6 +127,67 @@ export interface CraftEstimate {
   vendorSale: number | null;
   vendorProfit: number | null;
   vendorRoi: number | null;
+  /** Present for recipes that make a random amount; profit above is the expected value. */
+  range?: YieldRange;
+}
+
+/** Batches above this use a normal approximation for the chance of profit. */
+const EXACT_DISTRIBUTION_BATCHES = 60;
+
+/**
+ * Probability that `batches` crafts, each making a whole number from min to max
+ * with equal chance, make at least `needed` items in total.
+ */
+export function chanceOfAtLeast(min: number, max: number, batches: number, needed: number): number {
+  if (needed <= min * batches) return 1;
+  if (needed > max * batches) return 0;
+  const sides = max - min + 1;
+  if (batches <= EXACT_DISTRIBUTION_BATCHES) {
+    // Exact: distribution of the sum of the extra amounts above min.
+    let dist: number[] = [1];
+    for (let b = 0; b < batches; b++) {
+      const next: number[] = new Array<number>(dist.length + sides - 1).fill(0);
+      dist.forEach((p, i) => {
+        if (!p) return;
+        for (let s = 0; s < sides; s++) next[i + s] = (next[i + s] ?? 0) + p / sides;
+      });
+      dist = next;
+    }
+    const offset = Math.max(0, needed - min * batches);
+    const total = dist.slice(offset).reduce((sum, p) => sum + p, 0);
+    return Math.min(1, total);
+  }
+  // Normal approximation with a continuity correction.
+  const mean = batches * (min + max) / 2;
+  const variance = batches * (sides * sides - 1) / 12;
+  const z = (needed - 0.5 - mean) / Math.sqrt(variance);
+  return 1 - normalCdf(z);
+}
+
+function normalCdf(z: number): number {
+  // Abramowitz-Stegun 7.1.26 approximation of erf.
+  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592)
+    * t * Math.exp(-(z * z) / 2);
+  return 0.5 * (1 + (z >= 0 ? erf : -erf));
+}
+
+/** One way to obtain an item: buy it, or make it with a specific recipe. */
+export interface CraftRoute {
+  kind: 'auction' | 'vendor' | 'craft';
+  /** Total for the requested quantity; null when a material has no price. */
+  cost: number | null;
+  /** Per unit obtained (a craft can make more than needed). */
+  unitCost: number | null;
+  recipe?: CraftRecipe;
+  batches?: number;
+  output?: number;
+  materials?: CraftMaterial[];
+  /** Auction House listings cannot cover the full quantity. */
+  limited?: boolean;
+  available?: number;
+  /** Cheapest route that can supply the whole quantity. */
+  best?: boolean;
 }
 
 export type CatalogProfession = RecipeCatalog['professions'][number];
@@ -150,7 +261,15 @@ function sumCosts(materials: CraftMaterial[]): number | null {
 
 export const CRAFT_SALE_FEE = 5;
 
-export function createCraftEvaluator(catalog: RecipeCatalog, quotes: CraftQuotes) {
+export interface CraftEvaluatorOptions {
+  /**
+   * Price one crafted item sells for, before the Auction House cut. Defaults to
+   * its lowest current listing; the Craft view can use the typical (median) price.
+   */
+  salePrice?: (itemId: number) => number | null | undefined;
+}
+
+export function createCraftEvaluator(catalog: RecipeCatalog, quotes: CraftQuotes, options: CraftEvaluatorOptions = {}) {
   const producers = new Map<number, CraftRecipe[]>();
   for (const recipe of catalog.recipes) {
     const candidates = producers.get(recipe.itemId);
@@ -216,7 +335,37 @@ export function createCraftEvaluator(catalog: RecipeCatalog, quotes: CraftQuotes
     return { material: buy, stock };
   }
 
-  return (recipe: CraftRecipe, batches: number, strategy: CraftStrategy): CraftEstimate => {
+  // Every way to obtain `quantity` of an item: the Auction House, a vendor, and
+  // each recipe that makes it (transmutes included), each priced with its own
+  // cheapest materials. Sorted cheapest per unit first; the first priced route
+  // that can supply the whole quantity is marked best.
+  function routes(itemId: number, quantity: number): CraftRoute[] {
+    const list: CraftRoute[] = [];
+    const quote = quotes[itemId];
+    if (quote && quote.price > 0) {
+      list.push({
+        kind: 'auction', cost: quote.price * quantity, unitCost: quote.price,
+        limited: quote.quantity < quantity, available: quote.quantity,
+      });
+    }
+    const vendor = catalog.vendorPrices[itemId];
+    if (vendor) list.push({ kind: 'vendor', cost: vendor * quantity, unitCost: vendor });
+    for (const recipe of producers.get(itemId) ?? []) {
+      const batches = Math.ceil(quantity / recipe.yield);
+      const output = batches * recipe.yield;
+      const materials = planMaterials(recipe, batches, 'lowest',
+        { bought: new Map(), surplus: new Map() }, new Set([itemId]));
+      const cost = sumCosts(materials);
+      list.push({ kind: 'craft', recipe, batches, output, materials, cost,
+        unitCost: cost === null ? null : cost / output });
+    }
+    list.sort((a, b) => (a.unitCost ?? Infinity) - (b.unitCost ?? Infinity));
+    const best = list.find((route) => route.unitCost !== null && !route.limited);
+    if (best) best.best = true;
+    return list;
+  }
+
+  const evaluate = (recipe: CraftRecipe, batches: number, strategy: CraftStrategy): CraftEstimate => {
     const materials = planMaterials(recipe, batches, strategy,
       { bought: new Map(), surplus: new Map() }, new Set([recipe.itemId]));
     const cost = sumCosts(materials);
@@ -224,14 +373,36 @@ export function createCraftEvaluator(catalog: RecipeCatalog, quotes: CraftQuotes
       ? cost
       : sumCosts(planMaterials(recipe, batches, 'buy', { bought: new Map(), surplus: new Map() }, new Set([recipe.itemId])));
     const output = recipe.yield * batches;
-    const unitSalePrice = quotes[recipe.itemId]?.price ?? null;
+    const unitSalePrice = options.salePrice?.(recipe.itemId) ?? quotes[recipe.itemId]?.price ?? null;
     const netSale = unitSalePrice === null ? null : Math.floor(unitSalePrice * output * (100 - CRAFT_SALE_FEE) / 100);
     const profit = cost === null || netSale === null ? null : netSale - cost;
     const rawSell = catalog.sellPrices?.[recipe.itemId];
     const unitVendorPrice = typeof rawSell === 'number' && rawSell > 0 ? rawSell : null;
     const vendorSale = unitVendorPrice === null ? null : unitVendorPrice * output;
     const vendorProfit = cost === null || vendorSale === null ? null : vendorSale - cost;
+    let range: YieldRange | undefined;
+    if (recipe.yieldMin !== undefined && recipe.yieldMax !== undefined && recipe.yieldMax > recipe.yieldMin) {
+      const outputMin = recipe.yieldMin * batches;
+      const outputMax = recipe.yieldMax * batches;
+      const net = (count: number) => unitSalePrice === null ? null
+        : Math.floor(unitSalePrice * count * (100 - CRAFT_SALE_FEE) / 100);
+      const saleMin = net(outputMin);
+      const saleMax = net(outputMax);
+      let chanceOfProfit: number | null = null;
+      if (cost !== null && unitSalePrice !== null && unitSalePrice > 0) {
+        // Fewest items whose sale (after the cut) covers the cost.
+        const breakEven = Math.floor(cost * 100 / (unitSalePrice * (100 - CRAFT_SALE_FEE))) + 1;
+        chanceOfProfit = chanceOfAtLeast(recipe.yieldMin, recipe.yieldMax, batches, breakEven);
+      }
+      range = {
+        outputMin, outputMax,
+        profitMin: cost === null || saleMin === null ? null : saleMin - cost,
+        profitMax: cost === null || saleMax === null ? null : saleMax - cost,
+        chanceOfProfit,
+      };
+    }
     return {
+      ...(range ? { range } : {}),
       recipe,
       batches,
       output,
@@ -248,4 +419,5 @@ export function createCraftEvaluator(catalog: RecipeCatalog, quotes: CraftQuotes
       vendorRoi: vendorProfit !== null && cost && cost > 0 ? (100 * vendorProfit) / cost : null,
     };
   };
+  return Object.assign(evaluate, { routes });
 }

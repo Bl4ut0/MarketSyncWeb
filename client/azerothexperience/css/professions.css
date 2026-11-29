@@ -1,0 +1,90 @@
+/* ==========================================================================
+   WINDOW 2 MODULE: CLASSIC PROFESSIONS / TRADESKILL FRAME (352x441)
+   Exact measured TradeSkill portrait hole: (8,6)..(71,71)
+   ========================================================================== */
+.tradeskill-frame { position: relative; width: 352px; height: 441px; font-family: var(--font-ui); color: #ffffff; }
+
+.ts-emblem-mask {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #14100d;
+  z-index: 1;
+}
+.ts-emblem-mask img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); }
+
+.ts-bg-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.ts-tile { position: absolute; display: block; pointer-events: none; }
+.ts-tl { left: 0;     top: 0;     width: 256px; height: 256px; }
+.ts-tr { left: 256px; top: 0;     width: 96px;  height: 256px; }
+.ts-bl { left: 0;     top: 256px; width: 256px; height: 185px; }
+.ts-br { left: 256px; top: 256px; width: 96px;  height: 185px; }
+
+.ts-drag-handle {
+  position: absolute;
+  left: 70px;
+  top: 12px;
+  right: 30px;
+  height: 24px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+.ts-drag-handle:active { cursor: grabbing; }
+.ts-title { margin: 0; font-family: var(--font-title); font-size: 12px; font-weight: 700; color: var(--wow-gold); text-shadow: 1px 1px 0 #000; }
+.ts-close-btn { right: 3px; top: 15px; }
+
+.ts-skill-bar { position: absolute; left: 75px; top: 41px; width: 247px; height: 15px; z-index: 8; background: #111018; border: 1px solid #6b6150; border-radius: 2px; overflow: hidden; }
+.ts-skill-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #3264d8 0%, #193b94 100%); }
+.ts-skill-text { position: relative; z-index: 2; display: block; text-align: center; font-size: 10px; line-height: 14px; font-weight: 700; text-shadow: 1px 1px 0 #000; }
+
+.ts-prof-pills { position: absolute; left: 24px; top: 66px; right: 16px; height: 26px; z-index: 10; display: flex; align-items: center; gap: 5px; }
+.ts-prof-pill { width: 24px; height: 24px; padding: 0; border: 1px solid #6e634e; border-radius: 3px; background: #14100c; cursor: pointer; overflow: hidden; }
+.ts-prof-pill img { width: 100%; height: 100%; display: block; }
+.ts-prof-pill.active { border-color: #ffd100; box-shadow: 0 0 6px rgba(255, 209, 0, 0.7); }
+
+.ts-mode-toggle {
+  margin-left: auto; height: 22px; padding: 0 8px;
+  border: 1px solid #8a7446; border-radius: 3px;
+  background: linear-gradient(180deg, #362917 0%, #1d160c 100%);
+  color: #ffd100; font-size: 10px; font-weight: 700; cursor: pointer; text-shadow: 1px 1px 0 #000;
+}
+.ts-mode-toggle:hover { border-color: #ffd100; }
+
+.ts-recipe-list { position: absolute; left: 22px; top: 98px; width: 306px; height: 132px; z-index: 8; overflow-y: auto; padding: 4px; background: rgba(10, 9, 8, 0.76); border: 1px solid rgba(114, 96, 66, 0.45); border-radius: 2px; -webkit-overflow-scrolling: touch; }
+.ts-recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 2px; cursor: pointer; font-size: 11px; text-shadow: 1px 1px 0 #000; }
+.ts-recipe-row:hover { background: rgba(255, 209, 0, 0.14); }
+.ts-recipe-row.selected { background: rgba(255, 209, 0, 0.25); outline: 1px solid rgba(255, 209, 0, 0.55); }
+.ts-rec-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-rec-name.orange { color: #ff8040; }
+.ts-rec-name.yellow { color: #ffff00; }
+.ts-rec-name.green  { color: #40bf40; }
+.ts-rec-profit { font-size: 10.5px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.ts-rec-profit.pos { color: #1eff00; }
+.ts-rec-profit.neg { color: #ff4a4a; }
+
+.ts-detail-pane { position: absolute; left: 22px; top: 238px; width: 306px; height: 162px; z-index: 8; padding: 8px; background: rgba(12, 10, 8, 0.84); border: 1px solid rgba(122, 102, 70, 0.5); border-radius: 2px; display: flex; flex-direction: column; }
+.ts-detail-head { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 8px; }
+.ts-detail-ico-wrap { position: relative; width: 36px; height: 36px; flex-shrink: 0; }
+.ts-detail-ico-wrap img:first-child { width: 36px; height: 36px; border-radius: 2px; display: block; }
+.ts-det-frame { position: absolute; left: -12px; top: -12px; width: 60px; height: 60px; pointer-events: none; }
+.ts-detail-title-col { min-width: 0; flex: 1; }
+.ts-detail-name { font-size: 12px; font-weight: 700; color: #ffd100; text-shadow: 1px 1px 0 #000; margin-bottom: 3px; }
+.ts-detail-metrics { font-size: 10px; line-height: 1.45; color: #d8d0be; }
+.ts-reagents-label { font-size: 10px; font-weight: 700; color: #ffd100; margin-bottom: 5px; }
+.ts-reagents-hint { font-weight: 400; color: #9c9484; font-size: 9.5px; }
+.ts-reagents-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ts-reagent-chip { display: flex; align-items: center; gap: 6px; padding: 3px 5px; background: rgba(24, 20, 15, 0.9); border: 1px solid #594b34; border-radius: 3px; cursor: pointer; text-align: left; color: #f0e6d2; font-size: 10px; }
+.ts-reagent-chip:hover { border-color: #ffd100; background: rgba(44, 36, 22, 0.95); }
+.ts-reagent-chip img { width: 22px; height: 22px; border-radius: 2px; flex-shrink: 0; }
+.ts-reagent-info { min-width: 0; line-height: 1.2; }
+.ts-reagent-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-reagent-src { display: block; font-size: 9px; color: #9e9684; }
+.ts-reagent-src.vendor { color: #69ccf0; }
+.ts-footer-actions { position: absolute; right: 22px; bottom: 13px; z-index: 10; display: flex; gap: 6px; }
