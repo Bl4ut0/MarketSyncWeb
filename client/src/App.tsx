@@ -32,6 +32,8 @@ import {
 import { AlertsPanel } from './components/AlertsPanel.js';
 import { CopperDisplay } from './components/CopperDisplay.js';
 import { CraftProfitPanel } from './components/CraftProfitPanel.js';
+import { LanguageSelect } from './components/LanguageSelect.js';
+import { t, useLanguage } from './i18n/index.js';
 import { MoneyMakersPanel } from './components/MoneyMakersPanel.js';
 import { ItemBadge } from './components/ItemBadge.js';
 import { ItemAnalyticsPage } from './components/ItemAnalyticsPage.js';
@@ -222,6 +224,7 @@ const hasExplicitUrlPartition = Boolean(initialRoute?.ruleset || initialQuery.pa
 const hasExplicitUrlFaction = Boolean(initialRoute?.faction || initialQuery.faction);
 
 export function App() {
+  useLanguage();
   const [activeTab, setActiveTab] = useState<MainViewTab>(initialTab);
   const [mapOpened, setMapOpened] = useState(false);
   const [mobileLayout, setMobileLayout] = useState(() => window.matchMedia(mobileLayoutQuery).matches);
@@ -1697,7 +1700,7 @@ export function App() {
     const readyRows = rowsReadyPath === selectedBlockPath ? rows : [];
     const mobileSort = Object.entries(mobileSortOptions).find(([, [field, direction]]) =>
       field === sortBy && direction === sortDir)?.[0] ?? '';
-    const mobileCategories = [...eraCategories, { id: 'unclassified', label: 'Unclassified' }]
+    const mobileCategories = [...eraCategories, { id: 'unclassified', label: t('UNCLASSIFIED') }]
       .map(({ id, label }) => ({ id, label, count: categoryCounts[id] ?? 0 }))
       .filter(({ id, count }) => count > 0 || id === ahCategory);
 
@@ -1850,13 +1853,14 @@ export function App() {
                   rel="noopener noreferrer"
                   className="ms-btn ms-btn-curseforge"
                   data-testid="curseforge-download-btn"
-                  title="Download the MarketSync WoW Addon from CurseForge"
+                  title={t('DOWNLOAD_TITLE')}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M18.326 9.2045C19.6608 8.4418 21.3999 7.8256 23.5 7.625H16.25L15.1562 5.375H2.5L4.0312 8.1875C5.9062 8.5312 7.2188 9.6875 7.5938 11.4062C5.9062 11.75 4.6562 12.6875 3.9688 14.125H9.1875L10.375 18.625H14.6875L15.8438 14.125H20.0625C19.5312 12.875 18.5938 11.9688 17.25 11.5312C17.4688 10.6562 17.826 9.8608 18.326 9.2045Z" />
                   </svg>
-                  <span>Download on CurseForge</span>
+                  <span>{t('DOWNLOAD_LABEL')}</span>
                 </a>
+                <LanguageSelect />
                 {harborUrl && (
                   <button type="button" className="ms-btn ms-btn-primary ms-enter-azeroth" onClick={toggleExplore}>
                     {activeTab === 'explore' ? 'Exit Azeroth' : 'Enter Azeroth'}
@@ -1926,7 +1930,7 @@ export function App() {
               })}
             </div>
 
-            <nav className="ms-main-nav" aria-label="Workspace Sections">
+            <nav className="ms-main-nav" aria-label={t('NAV_WORKSPACE')}>
               <button
                 type="button"
                 data-testid="nav-auction-house"
@@ -1936,7 +1940,7 @@ export function App() {
                   closeItem();
                 }}
               >
-                Auction House
+                {t('NAV_AUCTION_HOUSE')}
               </button>
               <button
                 type="button"
@@ -1947,7 +1951,7 @@ export function App() {
                   closeItem();
                 }}
               >
-                Analytics
+                {t('NAV_ANALYTICS')}
               </button>
               <button
                 type="button"
@@ -1955,7 +1959,7 @@ export function App() {
                 className={`ms-nav-tab ${activeTab === 'craft' ? 'is-active' : ''}`}
                 onClick={() => { setActiveTab('craft'); closeItem(); }}
               >
-                Professions
+                {t('NAV_PROFESSIONS')}
               </button>
               <button
                 type="button"
@@ -1966,7 +1970,7 @@ export function App() {
                   closeItem();
                 }}
               >
-                Shopping Lists
+                {t('NAV_SHOPPING_LISTS')}
                 <span className="ms-nav-count">{activeListItemCount}</span>
               </button>
               <button
@@ -1978,7 +1982,7 @@ export function App() {
                   closeItem();
                 }}
               >
-                Alerts &amp; Notifications
+                {t('NAV_ALERTS')}
                 {unreadNotifCount > 0 && (
                   <span className="ms-nav-count">{unreadNotifCount}</span>
                 )}
@@ -2010,7 +2014,7 @@ export function App() {
         ) : (
         <>
         {activeTab === 'ah' && (
-          <section className="ms-panel ms-auction-panel" aria-label="Auction House Browser">
+          <section className="ms-panel ms-auction-panel" aria-label={t('BROWSER_LABEL')}>
             <div className="ms-controls-bar">
               <div className="ms-field-group">
                 <label htmlFor="ruleset-select">{partitionLabel}</label>
@@ -2032,7 +2036,7 @@ export function App() {
               </div>
 
               <div className="ms-field-group ms-field-search">
-                <label htmlFor="auction-search-input">Search Items</label>
+                <label htmlFor="auction-search-input">{t('SEARCH_LABEL')}</label>
                 <div className="ms-inline-row">
                   <input
                     id="auction-search-input"
@@ -2048,7 +2052,7 @@ export function App() {
                   />
                   <label
                     className="ms-exact-toggle"
-                    title="Exact item name match (or wrap search in quotes)"
+                    title={t('SEARCH_EXACT_TITLE')}
                   >
                     <input
                       type="checkbox"
@@ -2058,7 +2062,7 @@ export function App() {
                         setPage(1);
                       }}
                     />
-                    <span>Exact</span>
+                    <span>{t('SEARCH_EXACT')}</span>
                   </label>
                 </div>
               </div>
@@ -2072,7 +2076,7 @@ export function App() {
                     type="number"
                     min={1}
                     max={999}
-                    placeholder="Min"
+                    placeholder={t('LEVEL_MIN')}
                     className="ms-input ms-input-lvl"
                     value={minLevel}
                     onChange={(e) => {
@@ -2087,8 +2091,8 @@ export function App() {
                     type="number"
                     min={1}
                     max={999}
-                    placeholder="Max"
-                    aria-label="Maximum level"
+                    placeholder={t('LEVEL_MAX')}
+                    aria-label={t('LEVEL_MAX_ARIA')}
                     className="ms-input ms-input-lvl"
                     value={maxLevel}
                     onChange={(e) => {
@@ -2100,7 +2104,7 @@ export function App() {
               </div>
 
               <div className="ms-field-group">
-                <label htmlFor="quality-filter">Rarity</label>
+                <label htmlFor="quality-filter">{t('RARITY')}</label>
                 <select
                   id="quality-filter"
                   data-testid="quality-filter"
@@ -2111,18 +2115,18 @@ export function App() {
                     setPage(1);
                   }}
                 >
-                  <option value="all">All Rarities</option>
-                  <option value="0">Poor</option>
-                  <option value="1">Common</option>
-                  <option value="2">Uncommon</option>
-                  <option value="3">Rare</option>
-                  <option value="4">Epic</option>
-                  <option value="5">Legendary</option>
+                  <option value="all">{t('RARITY_ALL')}</option>
+                  <option value="0">{t('RARITY_POOR')}</option>
+                  <option value="1">{t('RARITY_COMMON')}</option>
+                  <option value="2">{t('RARITY_UNCOMMON')}</option>
+                  <option value="3">{t('RARITY_RARE')}</option>
+                  <option value="4">{t('RARITY_EPIC')}</option>
+                  <option value="5">{t('RARITY_LEGENDARY')}</option>
                 </select>
               </div>
 
               <div className="ms-field-group">
-                <label htmlFor="sort-select">Sort By</label>
+                <label htmlFor="sort-select">{t('SORT_BY')}</label>
                 <div className="ms-inline-row">
                   <select
                     id="sort-select"
@@ -2134,14 +2138,14 @@ export function App() {
                       setPage(1);
                     }}
                   >
-                    <option value="minPrice">Unit price</option>
-                    <option value="maxPrice">Highest unit price</option>
-                    <option value="quality">Rarity</option>
+                    <option value="minPrice">{t('SORT_UNIT_PRICE')}</option>
+                    <option value="maxPrice">{t('SORT_MAX_PRICE')}</option>
+                    <option value="quality">{t('RARITY')}</option>
                     <option value="level">{flavor === 'retail' ? 'Item level' : 'Level'}</option>
-                    <option value="totalQty">Available</option>
-                    <option value="listings">Listings</option>
-                    <option value="name">Item Name</option>
-                    <option value="category">Category</option>
+                    <option value="totalQty">{t('SORT_AVAILABLE')}</option>
+                    <option value="listings">{t('SORT_LISTINGS')}</option>
+                    <option value="name">{t('SORT_NAME')}</option>
+                    <option value="category">{t('SORT_CATEGORY')}</option>
                   </select>
                   <button
                     type="button"
@@ -2178,7 +2182,7 @@ export function App() {
                     </time>
                   </span>
                 )}
-                {isSimulated && <span className="ms-badge ms-badge-simulated">Simulated</span>}
+                {isSimulated && <span className="ms-badge ms-badge-simulated">{t('SIMULATED')}</span>}
                 <button type="button" className="ms-btn ms-btn-ghost ms-btn-xs"
                   disabled={refreshingIndex} onClick={() => void loadIndex()}>
                   {refreshingIndex ? 'Refreshing…' : 'Refresh'}
@@ -2191,9 +2195,9 @@ export function App() {
                   </span>
                 )}
                 <details className="ms-capture-history" key={flavor}>
-                  <summary className="ms-btn ms-btn-ghost ms-btn-xs">History</summary>
+                  <summary className="ms-btn ms-btn-ghost ms-btn-xs">{t('HISTORY')}</summary>
                   <div className="ms-capture-menu ms-field-group">
-                    <label htmlFor="snapshot-select">Market capture</label>
+                    <label htmlFor="snapshot-select">{t('MARKET_CAPTURE')}</label>
                     <select id="snapshot-select" className="ms-select" value={archivedBlock?.path ?? ''}
                       onChange={(event) => {
                         setArchivePath(event.target.value);
@@ -2201,7 +2205,7 @@ export function App() {
                         closeItem();
                         event.currentTarget.closest('details')?.removeAttribute('open');
                       }}>
-                      <option value="">Latest market</option>
+                      <option value="">{t('LATEST_MARKET')}</option>
                       {flavorBlocks.map((block) => (
                         <option key={block.path} value={block.path}>
                           {checkedDate.format(block.timestamp * 1000)}{block.simulated ? ' · Simulated' : ''}
@@ -2218,12 +2222,12 @@ export function App() {
               {/* Era-Specific In-Game Auction House Category Tree Sidebar */}
               <aside
                 className="ms-ah-sidebar"
-                aria-label="Auction House Categories"
+                aria-label={t('CATEGORIES_ARIA')}
                 data-testid="ah-category-sidebar"
                 data-expanded={mobileCategoriesOpen}
               >
                 <div className="ms-ah-sidebar-head">
-                  <span className="ms-category-label">Categories</span>
+                  <span className="ms-category-label">{t('CATEGORIES_LABEL')}</span>
                   <button type="button" className="ms-category-toggle" aria-controls="auction-categories"
                     aria-expanded={mobileCategoriesOpen} onClick={() => setMobileCategoriesOpen((open) => !open)}>
                     {ahCategory === 'all' ? 'Categories' : eraCategories.find((category) => category.id === ahCategory)?.label ?? 'Unclassified'}
@@ -2257,7 +2261,7 @@ export function App() {
                       <span>All Categories</span>
                     </button>
                   </li>
-                  {[...eraCategories, { id: 'unclassified', label: 'Unclassified', subCategories: [] }].map((cat) => {
+                  {[...eraCategories, { id: 'unclassified', label: t('UNCLASSIFIED'), subCategories: [] }].map((cat) => {
                     const isCatActive = ahCategory === cat.id;
                     const count = categoryCounts[cat.id] ?? 0;
                     if (count === 0 && !isCatActive) return null;

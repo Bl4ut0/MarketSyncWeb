@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "defaultType": "static",
+  "types": {
+    "static": "A still image. Shown by default.",
+    "video": "A looping video (mp4 or webm). Plays only when motion is allowed and the screen is not small. Shows the poster otherwise.",
+    "animated": "Reserved for an animated image format. Currently shows the poster; no animation driver is wired yet."
+  },
+  "reducedMotion": "Each entry's poster is shown when the user or the system asks for less motion.",
+  "backgrounds": [
+    {
+      "id": "stormwind",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-stormwind.jpg",
+      "poster": "/azerothexperience/assets/scene-stormwind.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "ironforge",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-ironforge.jpg",
+      "poster": "/azerothexperience/assets/scene-ironforge.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "darnassus",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-darnassus.jpg",
+      "poster": "/azerothexperience/assets/scene-darnassus.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "orgrimmar",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-orgrimmar.jpg",
+      "poster": "/azerothexperience/assets/scene-orgrimmar.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "thunderbluff",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-thunderbluff.jpg",
+      "poster": "/azerothexperience/assets/scene-thunderbluff.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "undercity",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-undercity.jpg",
+      "poster": "/azerothexperience/assets/scene-undercity.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "bootybay",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-bootybay.jpg",
+      "poster": "/azerothexperience/assets/scene-bootybay.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "ratchet",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-ratchet.jpg",
+      "poster": "/azerothexperience/assets/scene-ratchet.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "gadgetzan",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-gadgetzan.jpg",
+      "poster": "/azerothexperience/assets/scene-gadgetzan.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "everlook",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-everlook.jpg",
+      "poster": "/azerothexperience/assets/scene-everlook.jpg",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "darkmoon-faire",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-darkmoon-island.webp",
+      "poster": "/azerothexperience/assets/scene-darkmoon-island.webp",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "blackrock-mountain",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-blackrock-mountain.webp",
+      "poster": "/azerothexperience/assets/scene-blackrock-mountain.webp",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "caverns-of-time",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-caverns-of-time.webp",
+      "poster": "/azerothexperience/assets/scene-caverns-of-time.webp",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "gm-island",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-gm-island.webp",
+      "poster": "/azerothexperience/assets/scene-gm-island.webp",
+      "reducedMotion": "poster"
+    },
+    {
+      "id": "the-chair",
+      "type": "static",
+      "src": "/azerothexperience/assets/scene-the-chair.webp",
+      "poster": "/azerothexperience/assets/scene-the-chair.webp",
+      "reducedMotion": "poster"
+    }
+  ]
+}

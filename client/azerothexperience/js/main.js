@@ -63,6 +63,9 @@ import { initDeals, renderDealsWindow } from "./win-deals.js";
 import { initBackpack } from "./win-backpack.js";
 import { closeHelpWindow, initHelpWindow, toggleHelpWindow } from "./win-help.js";
 import { closeCharacterWindow, initCharacterWindow, toggleCharacterWindow } from "./win-character.js";
+import { initLanguagePicker } from "./language.js";
+import { applyPageLanguage } from "./i18n.js";
+import { initBackground, initMotionToggle, showBackground } from "./background.js";
 
 let bootComplete = false;
 let inChair = false;
@@ -129,27 +132,7 @@ export function applyScene(sceneId, persist = true, silent = false) {
   }
   document.body.dataset.scene = scene.id;
 
-  const imgEl = document.getElementById("sceneBackdrop");
-  const vidEl = document.getElementById("sceneVideoBackdrop");
-
-  if (scene.mediaType === "video" && scene.src && vidEl) {
-    if (imgEl) imgEl.hidden = true;
-    if (vidEl.getAttribute("src") !== scene.src) {
-      vidEl.src = scene.src;
-    }
-    vidEl.hidden = false;
-    void vidEl.play?.().catch(() => {});
-  } else {
-    if (vidEl) {
-      vidEl.pause?.();
-      vidEl.removeAttribute("src");
-      vidEl.hidden = true;
-    }
-    if (imgEl) {
-      if (scene.src) imgEl.src = scene.src;
-      imgEl.hidden = !scene.src;
-    }
-  }
+  showBackground(scene.id, scene.src);
 
   if (arrivingAtIsland) {
     state.windows.ah = false;
@@ -381,6 +364,10 @@ function init() {
   initGlueScreens();
   initGameMenu();
   initWorldMap();
+  applyPageLanguage();
+  initLanguagePicker(document.getElementById("helpLanguagePicker"));
+  initMotionToggle(document.getElementById("helpLanguagePicker"));
+  initBackground();
   initHelpWindow();
   initCharacterWindow();
   document.getElementById("chairLogoutBtn").addEventListener("click", () => void logoutAccount());

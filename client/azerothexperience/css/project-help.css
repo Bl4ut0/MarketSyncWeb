@@ -128,7 +128,7 @@
   font-weight: 600;
   background: #201b14a8;
 }
-.project-help-pack-regionset > summary span {
+.project-help-pack-regionset > summary .project-help-pack-count {
   margin-left: 6px;
   color: #b8ab92;
   font-weight: 400;
@@ -159,3 +159,34 @@
   border: 1px solid #89704a;
   border-radius: 3px;
 }
+.help-language-picker {
+  position: absolute;
+  top: 12px;
+  right: 34px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+.help-language-picker select {
+  max-width: 150px;
+  padding: 2px 4px;
+  color: #ffde86;
+  background: #1a130c;
+  border: 1px solid #7a5a2a;
+  border-radius: 2px;
+  font: 11px/1.3 Arial, sans-serif;
+}
+.help-language-picker select:focus-visible { outline: 1px solid #ffde86; }
+.help-motion-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #e7ddc4;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.help-motion-toggle input { margin: 0; accent-color: #c9a04a; }
+.help-motion-toggle:has(input:disabled) { opacity: 0.6; cursor: default; }

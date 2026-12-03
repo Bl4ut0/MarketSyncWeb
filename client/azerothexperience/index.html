@@ -35,9 +35,9 @@
 </head>
 <body data-faction="alliance" data-flavor="forever" data-scene="stormwind">
   <!-- Full-Screen First-Person World Scene (decoupled from AH Market tabs) -->
-  <div class="world-scene" id="worldScene" style="visibility: hidden">
+  <div class="world-scene az-bg" id="worldScene" style="visibility: hidden">
     <img class="scene-backdrop-img" id="sceneBackdrop" src="/azerothexperience/assets/scene-stormwind.jpg" alt="" draggable="false" />
-    <video class="scene-backdrop-video" id="sceneVideoBackdrop" autoplay loop muted playsinline hidden></video>
+    <video class="scene-backdrop-video" id="sceneVideoBackdrop" loop muted playsinline preload="none" hidden></video>
   </div>
   <div class="world-vignette" id="worldVignette"></div>
   <section class="chair-notice" id="chairNotice" aria-labelledby="chairTitle" hidden>
@@ -173,7 +173,7 @@
       <div class="flavor-nav-list" id="realmNavList"></div>
       <div class="flavor-nav-divider"></div>
       <button type="button" class="realm-switch-flavor-btn" id="realmSwitchFlavorBtn">
-        <span>Switch Game Flavor</span>
+        <span data-i18n="NAV_SWITCH_FLAVOR">Switch Game Flavor</span>
         <span>▸</span>
       </button>
     </nav>
@@ -181,8 +181,8 @@
     <!-- Popout Game Flavor Navigation Menu -->
     <nav class="flavor-nav-menu" id="flavorNavMenu" role="menu" aria-label="Choose Game Flavor" hidden>
       <div class="flavor-nav-header">
-        <span>Select Game Flavor</span>
-        <span class="flavor-nav-sub">Updates realms &amp; economy</span>
+        <span data-i18n="NAV_SELECT_FLAVOR">Select Game Flavor</span>
+        <span class="flavor-nav-sub" data-i18n="NAV_FLAVOR_SUB">Updates realms &amp; economy</span>
       </div>
       <div class="flavor-nav-list" id="flavorNavList"></div>
       <div class="flavor-nav-divider"></div>
@@ -193,7 +193,7 @@
       </div>
       <div class="flavor-nav-divider"></div>
       <button type="button" class="realm-switch-flavor-btn" id="flavorOpenWorldMapBtn">
-        <span>Azeroth World Map [M]</span>
+        <span data-i18n="NAV_WORLD_MAP">Azeroth World Map [M]</span>
         <span>▸</span>
       </button>
     </nav>
@@ -229,12 +229,12 @@
 
         <!-- TAB 1: BROWSE -->
         <div class="ah-tab-view active" id="viewBrowse" data-view="browse">
-          <label class="ah-field-label" style="left:80px; top:38px;" for="browseNameInput">Name</label>
+          <label class="ah-field-label" style="left:80px; top:38px;" for="browseNameInput" data-i18n="AH_NAME">Name</label>
           <div class="wow-input-wrap" style="left:79px; top:51px; width:144px;">
             <input id="browseNameInput" type="text" class="wow-input" placeholder="Search items..." autocomplete="off" />
           </div>
 
-          <label class="ah-field-label" style="left:230px; top:38px;" for="browseMinLvl">Level Range</label>
+          <label class="ah-field-label" style="left:230px; top:38px;" for="browseMinLvl" data-i18n="AH_LEVEL_RANGE">Level Range</label>
           <div class="wow-input-wrap" style="left:229px; top:51px; width:30px;">
             <input id="browseMinLvl" type="text" inputmode="numeric" maxlength="2" class="wow-input center" />
           </div>
@@ -243,37 +243,37 @@
             <input id="browseMaxLvl" type="text" inputmode="numeric" maxlength="2" class="wow-input center" />
           </div>
 
-          <span class="ah-field-label" style="left:311px; top:38px;">Rarity</span>
+          <span class="ah-field-label" style="left:311px; top:38px;" data-i18n="RARITY">Rarity</span>
           <div class="wow-dropdown" id="rarityDropdown" style="left:309px; top:50px; width:128px;">
             <button type="button" class="wow-dropdown-trigger" id="rarityDropdownBtn">
               <span class="wow-dropdown-text" id="rarityDropdownLabel">All</span>
               <span class="wow-dropdown-arrow"></span>
             </button>
             <div class="wow-dropdown-menu" id="rarityDropdownMenu" role="listbox">
-              <button type="button" class="wow-dropdown-opt selected" data-rarity="-1" style="color:#ffffff;">All</button>
-              <button type="button" class="wow-dropdown-opt" data-rarity="0" style="color:#9d9d9d;">Poor</button>
-              <button type="button" class="wow-dropdown-opt" data-rarity="1" style="color:#ffffff;">Common</button>
-              <button type="button" class="wow-dropdown-opt" data-rarity="2" style="color:#1eff00;">Uncommon</button>
-              <button type="button" class="wow-dropdown-opt" data-rarity="3" style="color:#0070dd;">Rare</button>
-              <button type="button" class="wow-dropdown-opt" data-rarity="4" style="color:#a335ee;">Epic</button>
-              <button type="button" class="wow-dropdown-opt" data-rarity="5" style="color:#ff8000;">Legendary</button>
+              <button type="button" class="wow-dropdown-opt selected" data-rarity="-1" style="color:#ffffff;" data-i18n="AH_ALL">All</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="0" style="color:#9d9d9d;" data-i18n="RARITY_POOR">Poor</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="1" style="color:#ffffff;" data-i18n="RARITY_COMMON">Common</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="2" style="color:#1eff00;" data-i18n="RARITY_UNCOMMON">Uncommon</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="3" style="color:#0070dd;" data-i18n="RARITY_RARE">Rare</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="4" style="color:#a335ee;" data-i18n="RARITY_EPIC">Epic</button>
+              <button type="button" class="wow-dropdown-opt" data-rarity="5" style="color:#ff8000;" data-i18n="RARITY_LEGENDARY">Legendary</button>
             </div>
           </div>
 
           <label class="wow-check" style="left:447px; top:48px;">
             <input type="checkbox" id="exactMatchCheck" />
             <span class="wow-check-box"></span>
-            <span class="wow-check-label">Exact Match</span>
+            <span class="wow-check-label" data-i18n="AH_EXACT_MATCH">Exact Match</span>
           </label>
 
-          <button type="button" class="wow-btn" id="browseSearchBtn" style="left:703px; top:38px; width:80px; height:22px;"><span class="wow-btn-text">Search</span></button>
-          <button type="button" class="wow-btn" id="browseResetBtn" style="left:46px; top:76px; width:80px; height:22px;"><span class="wow-btn-text">Reset</span></button>
+          <button type="button" class="wow-btn" id="browseSearchBtn" style="left:703px; top:38px; width:80px; height:22px;"><span class="wow-btn-text" data-i18n="AH_SEARCH">Search</span></button>
+          <button type="button" class="wow-btn" id="browseResetBtn" style="left:46px; top:76px; width:80px; height:22px;"><span class="wow-btn-text" data-i18n="AH_RESET">Reset</span></button>
 
           <div class="ah-page-controls">
             <button type="button" class="ah-page-btn prev" id="prevPageBtn" title="Previous Page"></button>
-            <span class="ah-page-label prev-lbl" id="prevPageLbl">Prev</span>
+            <span class="ah-page-label prev-lbl" id="prevPageLbl" data-i18n="AH_PREV">Prev</span>
             <span class="ah-page-counter" id="pageCounterText">1 / 1</span>
-            <span class="ah-page-label next-lbl" id="nextPageLbl">Next</span>
+            <span class="ah-page-label next-lbl" id="nextPageLbl" data-i18n="AH_NEXT">Next</span>
             <button type="button" class="ah-page-btn next" id="nextPageBtn" title="Next Page"></button>
           </div>
 
@@ -289,9 +289,9 @@
           <div class="ah-sort-headers" role="row">
             <button type="button" class="ah-sort-btn" data-sort="quality" style="left:186px; width:214px;"><span class="ah-sort-label">Rarity</span><span class="ah-sort-arrow"></span></button>
             <button type="button" class="ah-sort-btn" data-sort="level" style="left:398px; width:57px;"><span class="ah-sort-label">Lvl</span><span class="ah-sort-arrow"></span></button>
-            <button type="button" class="ah-sort-btn" data-sort="totalQty" style="left:453px; width:91px;"><span class="ah-sort-label">Available</span><span class="ah-sort-arrow"></span></button>
-            <button type="button" class="ah-sort-btn" data-sort="category" style="left:542px; width:76px;"><span class="ah-sort-label">Category</span><span class="ah-sort-arrow"></span></button>
-            <button type="button" class="ah-sort-btn active asc" data-sort="minPrice" style="left:616px; width:207px;"><span class="ah-sort-label">Min / Max Price</span><span class="ah-sort-arrow"></span></button>
+            <button type="button" class="ah-sort-btn" data-sort="totalQty" style="left:453px; width:91px;"><span class="ah-sort-label" data-i18n="SORT_AVAILABLE">Available</span><span class="ah-sort-arrow"></span></button>
+            <button type="button" class="ah-sort-btn" data-sort="category" style="left:542px; width:76px;"><span class="ah-sort-label" data-i18n="SORT_CATEGORY">Category</span><span class="ah-sort-arrow"></span></button>
+            <button type="button" class="ah-sort-btn active asc" data-sort="minPrice" style="left:616px; width:207px;"><span class="ah-sort-label" data-i18n="AH_MIN_MAX_PRICE">Min / Max Price</span><span class="ah-sort-arrow"></span></button>
           </div>
 
           <div class="ah-results-viewport" id="browseResultsViewport">
@@ -320,31 +320,31 @@
               <div class="wow-input-wrap mini sm"><input id="bidCopperInput" type="text" inputmode="numeric" maxlength="2" class="wow-input right" value="00" /></div>
               <img class="coin-ico" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MONEYFRAME/UI-CopperIcon.PNG" alt="c" />
             </div>
-            <button type="button" class="wow-btn" id="browseBidBtn" disabled style="width:74px; height:22px;"><span class="wow-btn-text">Bid</span></button>
-            <button type="button" class="wow-btn" id="browseBuyoutBtn" disabled style="width:78px; height:22px;"><span class="wow-btn-text">Buyout</span></button>
-            <button type="button" class="wow-btn" id="browseInspectBtn" disabled style="width:74px; height:22px;"><span class="wow-btn-text">History</span></button>
-            <button type="button" class="wow-btn" id="browseCloseBtn" style="width:74px; height:22px;"><span class="wow-btn-text">Close</span></button>
+            <button type="button" class="wow-btn" id="browseBidBtn" disabled style="width:74px; height:22px;"><span class="wow-btn-text" data-i18n="AH_BID">Bid</span></button>
+            <button type="button" class="wow-btn" id="browseBuyoutBtn" disabled style="width:78px; height:22px;"><span class="wow-btn-text" data-i18n="AH_BUYOUT">Buyout</span></button>
+            <button type="button" class="wow-btn" id="browseInspectBtn" disabled style="width:74px; height:22px;"><span class="wow-btn-text" data-i18n="HISTORY">History</span></button>
+            <button type="button" class="wow-btn" id="browseCloseBtn" style="width:74px; height:22px;"><span class="wow-btn-text" data-i18n="AH_CLOSE">Close</span></button>
           </div>
         </div>
 
         <!-- TAB 2: BIDS -->
         <div class="ah-tab-view" id="viewBids" data-view="bids">
-          <div class="ah-bidtab-header"><span class="ah-bidtab-note">Active bids &amp; won auctions from this session</span></div>
+          <div class="ah-bidtab-header"><span class="ah-bidtab-note" data-i18n="AH_BIDS_NOTE">Active bids &amp; won auctions from this session</span></div>
           <div class="ah-sort-headers bids-headers">
-            <div class="ah-sort-btn static" style="left:66px; width:234px;"><span class="ah-sort-label">Item</span></div>
+            <div class="ah-sort-btn static" style="left:66px; width:234px;"><span class="ah-sort-label" data-i18n="AH_COL_ITEM">Item</span></div>
             <div class="ah-sort-btn static" style="left:298px; width:56px;"><span class="ah-sort-label">Lvl</span></div>
-            <div class="ah-sort-btn static" style="left:352px; width:92px;"><span class="ah-sort-label">Time Left</span></div>
-            <div class="ah-sort-btn static" style="left:442px; width:112px;"><span class="ah-sort-label">Status</span></div>
-            <div class="ah-sort-btn static" style="left:552px; width:246px;"><span class="ah-sort-label">Your Bid / Buyout</span></div>
+            <div class="ah-sort-btn static" style="left:352px; width:92px;"><span class="ah-sort-label" data-i18n="AH_COL_TIME_LEFT">Time Left</span></div>
+            <div class="ah-sort-btn static" style="left:442px; width:112px;"><span class="ah-sort-label" data-i18n="AH_COL_STATUS">Status</span></div>
+            <div class="ah-sort-btn static" style="left:552px; width:246px;"><span class="ah-sort-label" data-i18n="AH_COL_YOUR_BID">Your Bid / Buyout</span></div>
           </div>
           <div class="ah-bids-list" id="bidsList"></div>
           <div class="ah-empty-state bids-empty" id="bidsEmptyState">
-            <div class="ah-empty-title">No active bids yet.</div>
-            <div class="ah-empty-sub">Select any listing on Browse and tap Bid or Buyout to track it here.</div>
+            <div class="ah-empty-title" data-i18n="AH_NO_BIDS">No active bids yet.</div>
+            <div class="ah-empty-sub" data-i18n="AH_NO_BIDS_SUB">Select any listing on Browse and tap Bid or Buyout to track it here.</div>
           </div>
           <div class="ah-bid-controls bids-footer">
-            <button type="button" class="wow-btn" id="bidsReturnBrowseBtn" style="width:118px; height:22px;"><span class="wow-btn-text">Back to Browse</span></button>
-            <button type="button" class="wow-btn" id="bidsCloseBtn" style="width:80px; height:22px;"><span class="wow-btn-text">Close</span></button>
+            <button type="button" class="wow-btn" id="bidsReturnBrowseBtn" style="width:118px; height:22px;"><span class="wow-btn-text" data-i18n="AH_BACK_TO_BROWSE">Back to Browse</span></button>
+            <button type="button" class="wow-btn" id="bidsCloseBtn" style="width:80px; height:22px;"><span class="wow-btn-text" data-i18n="AH_CLOSE">Close</span></button>
           </div>
         </div>
 
@@ -497,10 +497,10 @@
         <div class="ah-player-money" id="playerMoneyDisplay" title="Simulated Character Gold Balance"></div>
 
         <nav class="ah-bottom-tabs" role="tablist" aria-label="Auction House Tabs">
-          <button type="button" class="ah-bottom-tab active" role="tab" aria-selected="true" data-tab="browse"><span class="ah-tab-text">Browse</span></button>
-          <button type="button" class="ah-bottom-tab" role="tab" aria-selected="false" data-tab="bids"><span class="ah-tab-text">Bids <span id="bidsTabBadge"></span></span></button>
-          <button type="button" class="ah-bottom-tab" role="tab" aria-selected="false" data-tab="auctions" title="MarketSync Price Analytics &amp; Historiography [3]"><span class="ah-tab-text">Analytics</span></button>
-          <button type="button" class="ah-bottom-tab tab-shortcut" id="ahProfTabShortcut" title="Open Classic Professions &amp; Craft Profit Window [2]"><span class="ah-tab-text">Professions ↗</span></button>
+          <button type="button" class="ah-bottom-tab active" role="tab" aria-selected="true" data-tab="browse"><span class="ah-tab-text" data-i18n="AH_TAB_BROWSE">Browse</span></button>
+          <button type="button" class="ah-bottom-tab" role="tab" aria-selected="false" data-tab="bids"><span class="ah-tab-text"><span data-i18n="AH_TAB_BIDS">Bids</span> <span id="bidsTabBadge"></span></span></button>
+          <button type="button" class="ah-bottom-tab" role="tab" aria-selected="false" data-tab="auctions" title="MarketSync Price Analytics &amp; Historiography [3]"><span class="ah-tab-text" data-i18n="AH_TAB_ANALYTICS">Analytics</span></button>
+          <button type="button" class="ah-bottom-tab tab-shortcut" id="ahProfTabShortcut" title="Open Classic Professions &amp; Craft Profit Window [2]"><span class="ah-tab-text" data-i18n="AH_TAB_PROFESSIONS">Professions ↗</span></button>
         </nav>
       </section>
     </div>
@@ -652,180 +652,181 @@
       <div class="native-window-frame">
         <header class="native-window-header" id="helpDragHandle">
           <span class="native-window-portrait"><img src="/azerothexperience/assets/classic/ICONS/INV_Misc_Book_11.PNG" alt="" draggable="false" /></span>
-          <h2 id="helpWindowTitle">MarketSync Project &amp; Help</h2>
+          <h2 id="helpWindowTitle" data-i18n="HELP_WINDOW_TITLE">MarketSync Project &amp; Help</h2>
         </header>
-        <button type="button" class="ah-close-btn native-window-close" id="helpCloseBtn" aria-label="Close Project and Help"></button>
+        <button type="button" class="ah-close-btn native-window-close" id="helpCloseBtn" data-i18n-aria="HELP_CLOSE_LABEL" aria-label="Close Project and Help"></button>
+        <div class="help-language-picker" id="helpLanguagePicker"></div>
         <div class="project-help-content">
           <section id="helpProjectPanel" role="tabpanel" aria-labelledby="helpProjectTab" tabindex="0">
             <h3>The Azeroth Experience</h3>
-            <p>Browse Auction House snapshots, compare prices across markets, and track items with shopping lists and alerts. The in-game MarketSync addon can record personal scans and share prices with your guild.</p>
+            <p data-i18n="HELP_INTRO">Browse Auction House snapshots, compare prices across markets, and track items with shopping lists and alerts. The in-game MarketSync addon can record personal scans and share prices with your guild.</p>
             <div class="project-help-actions">
-              <a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">MarketSync on CurseForge</span></a>
-              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSync" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Addon on GitHub</span></a>
-              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSyncWeb" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Web on GitHub</span></a>
+              <a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text" data-i18n="HELP_LINK_CURSEFORGE">MarketSync on CurseForge</span></a>
+              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSync" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text" data-i18n="HELP_LINK_ADDON_GITHUB">Addon on GitHub</span></a>
+              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSyncWeb" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text" data-i18n="HELP_LINK_WEB_GITHUB">Web on GitHub</span></a>
             </div>
             <div class="project-help-callout">
-              <strong>In-game price history</strong>
-              <p>MarketSyncData gives the addon historical prices for your WoW client. Forever packs are also available by ruleset and faction.</p>
-              <button type="button" class="wow-btn project-help-link" data-open-help-tab="packs"><span class="wow-btn-text">Browse Data Packs</span></button>
+              <strong data-i18n="HELP_HISTORY_TITLE">In-game price history</strong>
+              <p data-i18n="HELP_HISTORY_TEXT">MarketSyncData gives the addon historical prices for your WoW client. Forever packs are also available by ruleset and faction.</p>
+              <button type="button" class="wow-btn project-help-link" data-open-help-tab="packs"><span class="wow-btn-text" data-i18n="HELP_BROWSE_PACKS">Browse Data Packs</span></button>
             </div>
             <div class="project-help-actions">
-              <button type="button" class="wow-btn project-help-link" data-open-help-tab="guide"><span class="wow-btn-text">How to Use MarketSync</span></button>
-              <a class="project-help-credit" href="https://github.com/Bl4ut0/wow-ui-textures/tree/classic" target="_blank" rel="noopener noreferrer">Classic UI textures</a>
-              <a class="project-help-credit" href="https://github.com/Bl4ut0/wow-ui-textures/tree/forever" target="_blank" rel="noopener noreferrer">Forever UI textures</a>
+              <button type="button" class="wow-btn project-help-link" data-open-help-tab="guide"><span class="wow-btn-text" data-i18n="HELP_HOW_TO_USE">How to Use MarketSync</span></button>
+              <a class="project-help-credit" href="https://github.com/Bl4ut0/wow-ui-textures/tree/classic" target="_blank" rel="noopener noreferrer" data-i18n="HELP_CREDIT_CLASSIC">Classic UI textures</a>
+              <a class="project-help-credit" href="https://github.com/Bl4ut0/wow-ui-textures/tree/forever" target="_blank" rel="noopener noreferrer" data-i18n="HELP_CREDIT_FOREVER">Forever UI textures</a>
             </div>
           </section>
           <section id="helpPacksPanel" role="tabpanel" aria-labelledby="helpPacksTab" tabindex="0" hidden>
             <div class="project-help-pack-core">
               <div>
                 <h3>MarketSyncData</h3>
-                <p>Install the core package for your WoW client. Choose your game version under Files on CurseForge.</p>
+                <p data-i18n="HELP_CORE_TEXT">Install the core package for your WoW client. Choose your game version under Files on CurseForge.</p>
               </div>
-              <a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsyncdata" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Core Downloads</span></a>
+              <a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsyncdata" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text" data-i18n="HELP_CORE_DOWNLOADS">Core Downloads</span></a>
             </div>
-            <h4>Forever Data Packs</h4>
-            <p>Install the pack matching your character’s ruleset and faction alongside the core package.</p>
-            <ul class="project-help-pack-list" aria-label="Forever data pack downloads">
-                  <li><strong>Normal</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-normal-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Normal Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-normal-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Normal Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
-                  <li><strong>PvP</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever PvP Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever PvP Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
-                  <li><strong>Roleplay</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-roleplay-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Roleplay Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-roleplay-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Roleplay Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
-                  <li><strong>RP-PvP</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-rp-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever RP-PvP Alliance on CurseForge"><span class="wow-btn-text">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-rp-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever RP-PvP Horde on CurseForge"><span class="wow-btn-text">Horde</span></a></li>
-                  <li><strong>Hardcore</strong><span class="wow-btn project-help-link is-pending" aria-disabled="true" title="Coming when the Hardcore ruleset launches"><span class="wow-btn-text">Soon</span></span><span class="wow-btn project-help-link is-pending" aria-disabled="true" title="Coming when the Hardcore ruleset launches"><span class="wow-btn-text">Soon</span></span></li>
+            <h4 data-i18n="HELP_FOREVER_TITLE">Forever Data Packs</h4>
+            <p data-i18n="HELP_FOREVER_TEXT">Install the pack matching your character’s ruleset and faction alongside the core package.</p>
+            <ul class="project-help-pack-list" data-i18n-aria="HELP_FOREVER_LIST_LABEL" aria-label="Forever data pack downloads">
+                  <li><strong data-i18n="HELP_RULESET_NORMAL">Normal</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-normal-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Normal Alliance on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_ALLIANCE">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-normal-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Normal Horde on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_HORDE">Horde</span></a></li>
+                  <li><strong data-i18n="HELP_RULESET_PVP">PvP</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever PvP Alliance on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_ALLIANCE">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever PvP Horde on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_HORDE">Horde</span></a></li>
+                  <li><strong data-i18n="HELP_RULESET_ROLEPLAY">Roleplay</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-roleplay-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Roleplay Alliance on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_ALLIANCE">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-roleplay-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever Roleplay Horde on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_HORDE">Horde</span></a></li>
+                  <li><strong data-i18n="HELP_RULESET_RPPVP">RP-PvP</strong><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-rp-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever RP-PvP Alliance on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_ALLIANCE">Alliance</span></a><a class="wow-btn project-help-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-rp-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever RP-PvP Horde on CurseForge"><span class="wow-btn-text" data-i18n="HELP_FACTION_HORDE">Horde</span></a></li>
+                  <li><strong data-i18n="HELP_RULESET_HARDCORE">Hardcore</strong><span class="wow-btn project-help-link is-pending" aria-disabled="true" data-i18n-title="HELP_SOON_TITLE" title="Coming when the Hardcore ruleset launches"><span class="wow-btn-text">Soon</span></span><span class="wow-btn project-help-link is-pending" aria-disabled="true" data-i18n-title="HELP_SOON_TITLE" title="Coming when the Hardcore ruleset launches"><span class="wow-btn-text">Soon</span></span></li>
             </ul>
-            <h4>Classic Data Packs</h4>
-            <p>Mists of Pandaria Classic. One pack per connected realm, covering both factions. Packs are being set up and will link here when they are published.</p>
-            <ul class="project-help-pack-grid" aria-label="Classic data packs by connected realm">
-              <li class="project-help-pack-region">Americas</li>
-              <li><span>Angerforge</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Ashkandi</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Atiesh</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Azuresong</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Benediction</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Bloodsail Buccaneers</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Earthfury</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Eranikus</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Faerlina</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Grobbulus</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Maladath</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Mankrik</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Myzrael</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Old Blanchy</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span title="Connected with Nazgrim, Galakras, Raden, Lei Shen and Immerseus">Pagle +5</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Skyfury</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Sulfuras</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Westfall</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Whitemane</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Windseeker</span><span class="project-help-pack-soon">Soon</span></li>
-              <li class="project-help-pack-region">Oceanic</li>
-              <li><span>Arugal</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Remulos</span><span class="project-help-pack-soon">Soon</span></li>
-              <li><span>Yojamba</span><span class="project-help-pack-soon">Soon</span></li>
+            <h4 data-i18n="HELP_CLASSIC_TITLE">Classic Data Packs</h4>
+            <p data-i18n="HELP_CLASSIC_TEXT">Mists of Pandaria Classic. One pack per connected realm, covering both factions. Packs are being set up and will link here when they are published.</p>
+            <ul class="project-help-pack-grid" data-i18n-aria="HELP_CLASSIC_LIST_LABEL" aria-label="Classic data packs by connected realm">
+              <li class="project-help-pack-region" data-i18n="HELP_REGION_AMERICAS">Americas</li>
+              <li><span>Angerforge</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Ashkandi</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Atiesh</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Azuresong</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Benediction</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Bloodsail Buccaneers</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Earthfury</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Eranikus</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Faerlina</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Grobbulus</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Maladath</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Mankrik</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Myzrael</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Old Blanchy</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span data-i18n-title="HELP_PAGLE_LINKED" title="Connected with Nazgrim, Galakras, Raden, Lei Shen and Immerseus">Pagle +5</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Skyfury</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Sulfuras</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Westfall</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Whitemane</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Windseeker</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li class="project-help-pack-region" data-i18n="HELP_REGION_OCEANIC">Oceanic</li>
+              <li><span>Arugal</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Remulos</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+              <li><span>Yojamba</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
             </ul>
-            <h4>Retail Data Pack</h4>
-            <ul class="project-help-pack-list" aria-label="Retail data pack downloads">
+            <h4 data-i18n="HELP_RETAIL_TITLE">Retail Data Pack</h4>
+            <ul class="project-help-pack-list" data-i18n-aria="HELP_RETAIL_LIST_LABEL" aria-label="Retail data pack downloads">
                   <li><strong>US Commodities</strong><span class="wow-btn project-help-link is-pending" aria-disabled="true" title="Being set up"><span class="wow-btn-text">Soon</span></span></li>
             </ul>
-            <h4>Other Regions</h4>
-            <p>Europe, Korea and Taiwan. MarketSync collects their auction data every hour. Packs will link here when they are published.</p>
+            <h4 data-i18n="HELP_OTHER_TITLE">Other Regions</h4>
+            <p data-i18n="HELP_OTHER_TEXT">Europe, Korea and Taiwan. MarketSync collects their auction data every hour. Packs will link here when they are published.</p>
             <details class="project-help-pack-regionset">
-              <summary>Europe <span>30 Classic realms, Forever, Retail</span></summary>
-              <ul class="project-help-pack-grid" aria-label="Europe data packs">
+              <summary><span data-i18n="HELP_REGION_EUROPE">Europe</span> <span class="project-help-pack-count" data-i18n="HELP_REALMS_COUNT" data-count="30">30 Classic realms, Forever, Retail</span></summary>
+              <ul class="project-help-pack-grid" data-i18n-aria="HELP_EU_LIST_LABEL" aria-label="Europe data packs">
                 <li class="project-help-pack-region">Mists of Pandaria Classic</li>
-                <li><span title="Legacy realm, locked to new characters">Amnennar</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Ashbringer</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Auberdine</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Russian realm">Chromie</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Earthshaker</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Everlook</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Firemaw</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Russian realm">Flamegor</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Garalon</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Gehennas</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Giantstalker</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Golemagg</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Hoptallus</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Hydraxian Waterlords</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Jin&#39;do</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Lakeshire</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Spanish realm">Mandokir</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Mirage Raceway</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Mograine</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Nethergarde Keep</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Norushen</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Ook Ook</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Patchwerk</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Pyrewood Village</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Razorfen</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Shek&#39;zeer</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Sulfuron</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Thekal</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Transcendence</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span title="Legacy realm, locked to new characters">Venoxis</span><span class="project-help-pack-soon">Soon</span></li>
-                <li class="project-help-pack-region">Forever (Alliance and Horde)</li>
-                <li><span>Normal</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>PvP</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Roleplay</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>RP-PvP</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Amnennar</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Ashbringer</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Auberdine</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_RUSSIAN_REALM" title="Russian realm">Chromie</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Earthshaker</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Everlook</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Firemaw</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_RUSSIAN_REALM" title="Russian realm">Flamegor</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Garalon</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Gehennas</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Giantstalker</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Golemagg</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Hoptallus</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Hydraxian Waterlords</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Jin&#39;do</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Lakeshire</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_SPANISH_REALM" title="Spanish realm">Mandokir</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Mirage Raceway</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Mograine</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Nethergarde Keep</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Norushen</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Ook Ook</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Patchwerk</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Pyrewood Village</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Razorfen</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Shek&#39;zeer</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Sulfuron</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Thekal</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Transcendence</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n-title="HELP_LEGACY_REALM" title="Legacy realm, locked to new characters">Venoxis</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li class="project-help-pack-region" data-i18n="HELP_FOREVER_GROUP">Forever (Alliance and Horde)</li>
+                <li><span data-i18n="HELP_RULESET_NORMAL">Normal</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n="HELP_RULESET_PVP">PvP</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n="HELP_RULESET_ROLEPLAY">Roleplay</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n="HELP_RULESET_RPPVP">RP-PvP</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
                 <li class="project-help-pack-region">Retail</li>
-                <li><span>EU Commodities</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>EU Commodities</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
               </ul>
             </details>
             <details class="project-help-pack-regionset">
-              <summary>Korea <span>5 Classic realms, Forever, Retail</span></summary>
-              <ul class="project-help-pack-grid" aria-label="Korea data packs">
+              <summary><span data-i18n="HELP_REGION_KOREA">Korea</span> <span class="project-help-pack-count" data-i18n="HELP_REALMS_COUNT" data-count="5">5 Classic realms, Forever, Retail</span></summary>
+              <ul class="project-help-pack-grid" data-i18n-aria="HELP_KR_LIST_LABEL" aria-label="Korea data packs">
                 <li class="project-help-pack-region">Mists of Pandaria Classic</li>
-                <li><span>Frostmourne</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Iceblood</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Lokholar</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Ragnaros</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Shimmering Flats</span><span class="project-help-pack-soon">Soon</span></li>
-                <li class="project-help-pack-region">Forever (Alliance and Horde)</li>
-                <li><span>Normal</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>PvP</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Frostmourne</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Iceblood</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Lokholar</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Ragnaros</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Shimmering Flats</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li class="project-help-pack-region" data-i18n="HELP_FOREVER_GROUP">Forever (Alliance and Horde)</li>
+                <li><span data-i18n="HELP_RULESET_NORMAL">Normal</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n="HELP_RULESET_PVP">PvP</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
                 <li class="project-help-pack-region">Retail</li>
-                <li><span>KR Commodities</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>KR Commodities</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
               </ul>
             </details>
             <details class="project-help-pack-regionset">
-              <summary>Taiwan <span>8 Classic realms, Forever, Retail</span></summary>
-              <ul class="project-help-pack-grid" aria-label="Taiwan data packs">
+              <summary><span data-i18n="HELP_REGION_TAIWAN">Taiwan</span> <span class="project-help-pack-count" data-i18n="HELP_REALMS_COUNT" data-count="8">8 Classic realms, Forever, Retail</span></summary>
+              <ul class="project-help-pack-grid" data-i18n-aria="HELP_TW_LIST_LABEL" aria-label="Taiwan data packs">
                 <li class="project-help-pack-region">Mists of Pandaria Classic</li>
-                <li><span>Arathi Basin</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Golemagg</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Ivus</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Maraudon</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Murloc</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Windseeker</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Wushoolay</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>Zeliek</span><span class="project-help-pack-soon">Soon</span></li>
-                <li class="project-help-pack-region">Forever (Alliance and Horde)</li>
-                <li><span>Normal</span><span class="project-help-pack-soon">Soon</span></li>
-                <li><span>PvP</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>Arathi Basin</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Golemagg</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Ivus</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Maraudon</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Murloc</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Windseeker</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Wushoolay</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span>Zeliek</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li class="project-help-pack-region" data-i18n="HELP_FOREVER_GROUP">Forever (Alliance and Horde)</li>
+                <li><span data-i18n="HELP_RULESET_NORMAL">Normal</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
+                <li><span data-i18n="HELP_RULESET_PVP">PvP</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
                 <li class="project-help-pack-region">Retail</li>
-                <li><span>TW Commodities</span><span class="project-help-pack-soon">Soon</span></li>
+                <li><span>TW Commodities</span><span class="project-help-pack-soon" data-i18n="HELP_SOON">Soon</span></li>
               </ul>
             </details>
-            <p class="project-help-pack-note">Anniversary and Classic Era have no data packs yet: Blizzard's auction data doesn't cover those clients. Prices there come from MarketSync scans in game.</p>
+            <p class="project-help-pack-note" data-i18n="HELP_PACKS_NOTE">Anniversary and Classic Era have no data packs yet: Blizzard's auction data doesn't cover those clients. Prices there come from MarketSync scans in game.</p>
             <div class="project-help-actions">
-              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSyncData" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text">Data Pack Source</span></a>
+              <a class="wow-btn project-help-link" href="https://github.com/Bl4ut0/MarketSyncData" target="_blank" rel="noopener noreferrer"><span class="wow-btn-text" data-i18n="HELP_SOURCE_LINK">Data Pack Source</span></a>
             </div>
           </section>
           <section id="helpGuidePanel" role="tabpanel" aria-labelledby="helpGuideTab" tabindex="0" hidden>
-            <h3>Getting Around</h3>
+            <h3 data-i18n="HELP_GUIDE_TITLE">Getting Around</h3>
             <ul class="project-help-controls">
-              <li><kbd>1</kbd><div><strong>Auction House</strong><p>Choose a client, realm, and faction, then search for items and inspect prices.</p></div></li>
-              <li><kbd>2</kbd><div><strong>Professions</strong><p>Compare recipe costs and crafting profits using the selected market.</p></div></li>
-              <li><kbd>4</kbd><div><strong>MarketSync</strong><p>Explore market trends. Sign in with Battle.net to save lists and manage alerts.</p></div></li>
-              <li><kbd>M</kbd><div><strong>World Map</strong><p>Pick a destination on the map and select Travel.</p></div></li>
-              <li><kbd>B</kbd><div><strong>Backpack</strong><p>Open your bags and keep items you want to look up again.</p></div></li>
+              <li><kbd>1</kbd><div><strong data-i18n="HELP_GUIDE_AH_TITLE">Auction House</strong><p data-i18n="HELP_GUIDE_AH_TEXT">Choose a client, realm, and faction, then search for items and inspect prices.</p></div></li>
+              <li><kbd>2</kbd><div><strong data-i18n="HELP_GUIDE_PROF_TITLE">Professions</strong><p data-i18n="HELP_GUIDE_PROF_TEXT">Compare recipe costs and crafting profits using the selected market.</p></div></li>
+              <li><kbd>4</kbd><div><strong>MarketSync</strong><p data-i18n="HELP_GUIDE_MS_TEXT">Explore market trends. Sign in with Battle.net to save lists and manage alerts.</p></div></li>
+              <li><kbd>M</kbd><div><strong data-i18n="HELP_GUIDE_MAP_TITLE">World Map</strong><p data-i18n="HELP_GUIDE_MAP_TEXT">Pick a destination on the map and select Travel.</p></div></li>
+              <li><kbd>B</kbd><div><strong data-i18n="HELP_GUIDE_BAG_TITLE">Backpack</strong><p data-i18n="HELP_GUIDE_BAG_TEXT">Open your bags and keep items you want to look up again.</p></div></li>
             </ul>
           </section>
         </div>
       </div>
-      <nav class="native-window-tabs" id="helpTabs" role="tablist" aria-label="Project and Help sections">
-        <button type="button" class="ah-bottom-tab active" id="helpProjectTab" data-help-tab="project" role="tab" aria-selected="true" aria-controls="helpProjectPanel"><span class="ah-tab-text">Project</span></button>
-        <button type="button" class="ah-bottom-tab" id="helpPacksTab" data-help-tab="packs" role="tab" aria-selected="false" aria-controls="helpPacksPanel" tabindex="-1"><span class="ah-tab-text">Data Packs</span></button>
-        <button type="button" class="ah-bottom-tab" id="helpGuideTab" data-help-tab="guide" role="tab" aria-selected="false" aria-controls="helpGuidePanel" tabindex="-1"><span class="ah-tab-text">Help</span></button>
+      <nav class="native-window-tabs" id="helpTabs" role="tablist" data-i18n-aria="HELP_TABS_LABEL" aria-label="Project and Help sections">
+        <button type="button" class="ah-bottom-tab active" id="helpProjectTab" data-help-tab="project" role="tab" aria-selected="true" aria-controls="helpProjectPanel"><span class="ah-tab-text" data-i18n="HELP_TAB_PROJECT">Project</span></button>
+        <button type="button" class="ah-bottom-tab" id="helpPacksTab" data-help-tab="packs" role="tab" aria-selected="false" aria-controls="helpPacksPanel" tabindex="-1"><span class="ah-tab-text" data-i18n="HELP_TAB_PACKS">Data Packs</span></button>
+        <button type="button" class="ah-bottom-tab" id="helpGuideTab" data-help-tab="guide" role="tab" aria-selected="false" aria-controls="helpGuidePanel" tabindex="-1"><span class="ah-tab-text" data-i18n="HELP_TAB_GUIDE">Help</span></button>
       </nav>
     </section>
     <section class="window-shell native-window character-window" id="characterWindowShell" role="dialog" aria-labelledby="characterWindowTitle" hidden>

@@ -2754,3 +2754,21 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Language picker (client/src/components/LanguageSelect.tsx) */
+.ms-language-select select {
+  min-width: 9.5rem;
+  max-width: 12rem;
+}
+.ms-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
