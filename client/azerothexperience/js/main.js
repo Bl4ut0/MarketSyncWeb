@@ -102,10 +102,12 @@ function syncModeration() {
   syncWindowVisibility();
 }
 
+// Travelling to GM Island (from the pass, the world map, or the bag) is a visit.
+// It does not save the island as the home location and does not open the admin
+// window, so the next sign-in still returns to the saved location.
 function enterGmIsland() {
   if (!canTravelToScene(getSceneObj(GM_ISLAND))) return;
-  applyScene(GM_ISLAND);
-  if (isSuperAdmin()) openAdminWindow("presence");
+  applyScene(GM_ISLAND, false);
 }
 
 export function applyScene(sceneId, persist = true, silent = false) {
@@ -402,7 +404,19 @@ function init() {
     const persist = typeof payload === "string" ? true : payload?.persist !== false;
     applyScene(nextId, persist);
   });
-  bus.on("scene:hydrate", (sceneId) => applyScene(sceneId, false, true));
+  // The world scene starts hidden in index.html, so the default scene (which the
+  // body's data-scene class also paints) never shows before the saved one. It is
+  // revealed once the account has loaded.
+  const showBackdrop = () => {
+    const world = document.getElementById("worldScene");
+    if (world) world.style.visibility = "";
+  };
+  bus.on("scene:hydrate", (sceneId) => {
+    applyScene(sceneId, false, true);
+    showBackdrop();
+  });
+  // Safety net: never leave the backdrop hidden if the account request stalls.
+  setTimeout(showBackdrop, 8000);
   bus.on("worldMap:travel", (locId) => travelToLocation(locId));
   bus.on("tab:changed", (tabId) => {
     if (!bootComplete) return;

@@ -164,16 +164,34 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
       </div>
       {points.length > 1 && (
         <details className="ms-history-data">
-          <summary>View observations</summary>
+          <summary>View observations ({points.length})</summary>
           <table className="ms-table">
-            <thead><tr><th scope="col">Captured</th><th scope="col">{seriesA}</th><th scope="col">{seriesB}</th></tr></thead>
-            <tbody>{points.map((point) => (
-              <tr key={point.timestamp}>
-                <td><time dateTime={point.isoDate}>{captureDate.format(point.timestamp * 1000)}</time></td>
-                <td>{formatValue(valueA(point))}</td>
-                <td>{formatValue(valueB(point))}</td>
+            <thead>
+              <tr>
+                <th scope="col">Captured</th>
+                <th scope="col">{seriesA}</th>
+                <th scope="col">{seriesB}</th>
+                <th scope="col">Δ vs prev</th>
               </tr>
-            ))}</tbody>
+            </thead>
+            <tbody>{points.map((point, index) => {
+              const prev = index > 0 ? points[index - 1] : undefined;
+              const delta = prev ? valueA(point) - valueA(prev) : null;
+              const deltaText = delta === null
+                ? '—'
+                : delta === 0
+                  ? '0'
+                  : `${delta > 0 ? '+' : '−'}${formatValue(Math.abs(delta))}`;
+              const deltaClass = delta === null || delta === 0 ? '' : delta > 0 ? 'is-up' : 'is-down';
+              return (
+                <tr key={point.timestamp}>
+                  <td><time dateTime={point.isoDate}>{captureDate.format(point.timestamp * 1000)}</time></td>
+                  <td>{formatValue(valueA(point))}</td>
+                  <td>{formatValue(valueB(point))}</td>
+                  <td className={`ms-mono ${deltaClass}`}>{deltaText}</td>
+                </tr>
+              );
+            })}</tbody>
           </table>
         </details>
       )}

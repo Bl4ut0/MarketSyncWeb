@@ -147,6 +147,15 @@ export type WorkerRequest =
       flavor: FlavorId;
       itemId: number;
     }
+  | {
+      reqId: string;
+      type: 'GET_ITEM_ENTRY';
+      path: string;
+      flavor: FlavorId;
+      partitionKey: string;
+      faction: string;
+      itemKey: string;
+    }
   | { reqId: string; type: 'CANCEL_ITEM_HISTORY' }
   | {
       reqId: string;
@@ -203,6 +212,13 @@ export type WorkerResponse =
       ok: true;
       type: 'GET_ITEM_MARKETS';
       markets: ItemMarketRow[];
+    }
+  | {
+      reqId: string;
+      ok: true;
+      type: 'GET_ITEM_ENTRY';
+      item: EnrichedAuctionRow | null;
+      parentItem?: EnrichedAuctionRow;
     }
   | {
       reqId: string;
@@ -876,6 +892,76 @@ async function handleGetItemMarkets(
   return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_MARKETS', markets };
 }
 
+// Exact lookup of one item (or suffix variant + its grouped parent) in a market,
+// independent of browse pagination or sort order (used by direct links and cross-market switches).
+async function handleGetItemEntry(
+  msg: Extract<WorkerRequest, { type: 'GET_ITEM_ENTRY' }>,
+): Promise<Extract<WorkerResponse, { type: 'GET_ITEM_ENTRY' }>> {
+  await ensureTooltipsPreloaded();
+  const [{ snapshot }, catalog] = await Promise.all([
+    loadAndCacheSnapshot(msg.path, msg.flavor),
+    getItemCatalog(msg.flavor),
+  ]);
+  const factionMap = snapshot.partitions[msg.partitionKey]?.factions[msg.faction];
+  if (!factionMap) {
+    return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_ENTRY', item: null };
+  }
+
+  const keyLower = msg.itemKey.trim().toLowerCase();
+  const exactDirect = factionMap[msg.itemKey] ?? Object.values(factionMap).find(
+    (entry) => entry.itemKey.toLowerCase() === keyLower,
+  );
+  const parsedBaseId = /^\d+(?::\d+)?$/.test(keyLower)
+    ? Number.parseInt(keyLower, 10)
+    : Number.NaN;
+
+  const matches: EnrichedAuctionRow[] = [];
+  for (const entry of Object.values(factionMap)) {
+    const sameKey = entry.itemKey.toLowerCase() === keyLower;
+    const sameBase =
+      !entry.isPetCage &&
+      Number.isFinite(parsedBaseId) &&
+      entry.itemId === parsedBaseId;
+    if (sameKey || sameBase) {
+      matches.push(enrichEntry(entry, msg.flavor, catalog[entry.itemId]));
+    }
+  }
+
+  if (matches.length === 0) {
+    return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_ENTRY', item: null };
+  }
+
+  const grouped = groupAuctionVariants(matches);
+  const topExact = grouped.find((row) => row.itemKey.toLowerCase() === keyLower);
+  if (topExact) {
+    return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_ENTRY', item: topExact };
+  }
+
+  for (const group of grouped) {
+    const variant = group.variants?.find((v) => v.itemKey.toLowerCase() === keyLower);
+    if (variant) {
+      return {
+        reqId: msg.reqId,
+        ok: true,
+        type: 'GET_ITEM_ENTRY',
+        item: variant,
+        parentItem: group,
+      };
+    }
+  }
+
+  if (exactDirect) {
+    return {
+      reqId: msg.reqId,
+      ok: true,
+      type: 'GET_ITEM_ENTRY',
+      item: enrichEntry(exactDirect, msg.flavor, catalog[exactDirect.itemId]),
+    };
+  }
+
+  return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_ENTRY', item: grouped[0] ?? null };
+}
+
 const workerScope = globalThis as unknown as {
   onmessage: ((ev: MessageEvent<WorkerRequest>) => void) | null;
   postMessage: (msg: WorkerResponse) => void;
@@ -932,6 +1018,8 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
         workerScope.postMessage(await handleGetMarketStats(msg));
       } else if (msg.type === 'GET_ITEM_MARKETS') {
         workerScope.postMessage(await handleGetItemMarkets(msg));
+      } else if (msg.type === 'GET_ITEM_ENTRY') {
+        workerScope.postMessage(await handleGetItemEntry(msg));
       } else if (msg.type === 'CANCEL_ITEM_HISTORY') {
         activeHistory.get(msg.reqId)?.abort();
       } else if (msg.type === 'HYDRATE_WOWHEAD_ITEMS') {

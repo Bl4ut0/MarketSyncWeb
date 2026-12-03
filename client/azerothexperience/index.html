@@ -1,9 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-interface-theme="forever">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MarketSync — The Azeroth Experience</title>
+  <script>
+    // Open the hosted app when this entry point is double-clicked as a local file.
+    if (window.location.protocol === "file:") {
+      document.documentElement.hidden = true;
+      window.location.replace("https://mstest.bl4ut0.dev/azerothexperience/");
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
@@ -24,10 +31,11 @@
   <link rel="stylesheet" href="css/native-windows.css" />
   <link rel="stylesheet" href="css/project-help.css" />
   <link rel="stylesheet" href="css/character-window.css" />
+  <link rel="stylesheet" href="css/interface-theme.css" />
 </head>
 <body data-faction="alliance" data-flavor="forever" data-scene="stormwind">
   <!-- Full-Screen First-Person World Scene (decoupled from AH Market tabs) -->
-  <div class="world-scene" id="worldScene">
+  <div class="world-scene" id="worldScene" style="visibility: hidden">
     <img class="scene-backdrop-img" id="sceneBackdrop" src="/azerothexperience/assets/scene-stormwind.jpg" alt="" draggable="false" />
     <video class="scene-backdrop-video" id="sceneVideoBackdrop" autoplay loop muted playsinline hidden></video>
   </div>
@@ -539,7 +547,10 @@
               <div class="ts-detail-metrics" id="profDetMetrics"></div>
             </div>
           </div>
-          <div class="ts-reagents-label">Reagents <span class="ts-reagents-hint">(tap any reagent to search AH)</span></div>
+          <div class="ts-reagents-row">
+            <div class="ts-reagents-label">Reagents <span class="ts-reagents-hint">(tap to search AH)</span></div>
+            <button type="button" class="ts-strategy-toggle" id="profStrategyBtn" title="Toggle Buy All Reagents (exact AH/Vendor prices) vs Sub-Craft (recursive cheapest craft/transmute path)">Buy AH</button>
+          </div>
           <div class="ts-reagents-grid" id="profReagentsGrid"></div>
         </div>
 
@@ -661,6 +672,7 @@
             <div class="project-help-actions">
               <button type="button" class="wow-btn project-help-link" data-open-help-tab="guide"><span class="wow-btn-text">How to Use MarketSync</span></button>
               <a class="project-help-credit" href="https://github.com/Bl4ut0/wow-ui-textures/tree/classic" target="_blank" rel="noopener noreferrer">Classic UI textures</a>
+              <a class="project-help-credit" href="https://github.com/Bl4ut0/wow-ui-textures/tree/forever" target="_blank" rel="noopener noreferrer">Forever UI textures</a>
             </div>
           </section>
           <section id="helpPacksPanel" role="tabpanel" aria-labelledby="helpPacksTab" tabindex="0" hidden>
@@ -823,13 +835,21 @@
           <h2 id="characterWindowTitle">Character</h2>
         </header>
         <button type="button" class="ah-close-btn native-window-close" id="characterCloseBtn" aria-label="Close Character"></button>
+        <label class="interface-theme-field character-theme-field">
+          <span>Interface</span>
+          <select data-interface-theme-select>
+            <option value="forever">Forever</option>
+            <option value="legacy">Legacy</option>
+          </select>
+        </label>
+        <div class="character-heading" id="characterHeaderSummary" hidden></div>
         <div class="character-window-content" id="characterWindowContent" role="tabpanel" aria-labelledby="characterTab-profile" tabindex="0"></div>
       </div>
-      <nav class="native-window-tabs" id="characterTabs" role="tablist" aria-label="Character sheet">
-        <button type="button" class="ah-bottom-tab active" id="characterTab-profile" data-character-tab="profile" role="tab" aria-selected="true" aria-controls="characterWindowContent"><span class="ah-tab-text">Character</span></button>
-        <button type="button" class="ah-bottom-tab" id="characterTab-professions" data-character-tab="professions" role="tab" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><span class="ah-tab-text">Professions</span></button>
-        <button type="button" class="ah-bottom-tab" id="characterTab-talents" data-character-tab="talents" role="tab" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><span class="ah-tab-text">Talents</span></button>
-        <button type="button" class="ah-bottom-tab" id="characterTab-pvp" data-character-tab="pvp" role="tab" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><span class="ah-tab-text">PvP</span></button>
+      <nav class="character-tabs" id="characterTabs" role="tablist" aria-label="Character sheet" aria-orientation="vertical">
+        <button type="button" class="character-tab active" id="characterTab-profile" data-character-tab="profile" role="tab" aria-label="Character" aria-selected="true" aria-controls="characterWindowContent"><img id="characterProfileTabIcon" src="/azerothexperience/assets/classic/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-HUMAN.PNG" data-character-portrait alt="" draggable="false" /></button>
+        <button type="button" class="character-tab" id="characterTab-professions" data-character-tab="professions" role="tab" aria-label="Professions" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><img src="/azerothexperience/assets/forever/character-tab-professions.png" alt="" draggable="false" /></button>
+        <button type="button" class="character-tab" id="characterTab-talents" data-character-tab="talents" role="tab" aria-label="Talents" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><img src="/azerothexperience/assets/forever/character-tab-talents.png" alt="" draggable="false" /></button>
+        <button type="button" class="character-tab" id="characterTab-pvp" data-character-tab="pvp" role="tab" aria-label="PvP" aria-selected="false" aria-controls="characterWindowContent" tabindex="-1" hidden><img src="/azerothexperience/assets/forever/character-tab-pvp.png" alt="" draggable="false" /></button>
       </nav>
     </section>
   </main>
@@ -963,27 +983,27 @@
       <!-- 5 Classic Bag Slots on exact 42px pitch inside Band 0 (813, 855, 897, 939, 981) -->
       <div class="actionbar-bags">
         <button type="button" class="bag-slot-btn" style="left:813px;" data-bag="bag4" title="Mooncloth Bag (16 Slots) — Click to open or drop items here">
-          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_MISC_BAG_10_BLUE.PNG" alt="Mooncloth Bag" draggable="false" />
+          <img src="/azerothexperience/assets/classic/ICONS/INV_MISC_BAG_10_BLUE.PNG" alt="Mooncloth Bag" draggable="false" />
           <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
           <span class="bag-free-count" data-bag-count="bag4">0/16</span>
         </button>
         <button type="button" class="bag-slot-btn" style="left:855px;" data-bag="bag3" title="Enchanted Runecloth Bag (20 Slots) — Click to open or drop items here">
-          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Bag_EnchantedRunecloth.PNG" alt="Enchanted Runecloth Bag" draggable="false" />
+          <img src="/azerothexperience/assets/classic/ICONS/INV_Misc_Bag_EnchantedRunecloth.PNG" alt="Enchanted Runecloth Bag" draggable="false" />
           <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
           <span class="bag-free-count" data-bag-count="bag3">0/20</span>
         </button>
         <button type="button" class="bag-slot-btn" style="left:897px;" data-bag="bag2" title="Traveler's Backpack (16 Slots) — Click to open or drop items here">
-          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Bag_17.PNG" alt="Traveler's Backpack" draggable="false" />
+          <img src="/azerothexperience/assets/classic/ICONS/INV_Misc_Bag_17.PNG" alt="Traveler's Backpack" draggable="false" />
           <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
           <span class="bag-free-count" data-bag-count="bag2">0/16</span>
         </button>
         <button type="button" class="bag-slot-btn" style="left:939px;" data-bag="bag1" title="Runecloth Bag (14 Slots) — Click to open or drop items here">
-          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Bag_10.PNG" alt="Runecloth Bag" draggable="false" />
+          <img src="/azerothexperience/assets/classic/ICONS/INV_Misc_Bag_10.PNG" alt="Runecloth Bag" draggable="false" />
           <span class="bag-lock-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 0 1 4 0v2h-4V7Zm2 9a1.5 1.5 0 0 1-.75-2.8V12h1.5v1.2A1.5 1.5 0 0 1 12 16Z"/></svg></span>
           <span class="bag-free-count" data-bag-count="bag1">0/14</span>
         </button>
         <button type="button" class="bag-slot-btn backpack active" style="left:981px;" data-bag="backpack" id="backpackBarBtn" title="Backpack [B] — Click to open or drop items here">
-          <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/Button-Backpack-Up.PNG" alt="Backpack" draggable="false" />
+          <img src="/azerothexperience/assets/classic/Buttons/Button-Backpack-Up.PNG" alt="Backpack" draggable="false" />
           <span class="bag-free-count" id="bagFreeCount" data-bag-count="backpack">12/16</span>
         </button>
       </div>
@@ -1326,6 +1346,13 @@
       <div class="gm-menu-stack">
         <button type="button" class="gm-menu-btn" id="gmSceneBtn">World Map &amp; Locations [M]</button>
         <button type="button" class="gm-menu-btn" id="gmBagCustomBtn">Bag Icons &amp; Sound</button>
+        <label class="interface-theme-field gm-interface-field">
+          <span>Interface</span>
+          <select data-interface-theme-select>
+            <option value="forever">Forever</option>
+            <option value="legacy">Legacy</option>
+          </select>
+        </label>
         <button type="button" class="gm-menu-btn" id="gmItemSearchBtn">Search All WoW Items</button>
         <button type="button" class="gm-menu-btn" id="gmChangeCharBtn" hidden>Change Character</button>
         <button type="button" class="gm-menu-btn highlight" id="gmLoginBtn">Log in with Battle.net</button>

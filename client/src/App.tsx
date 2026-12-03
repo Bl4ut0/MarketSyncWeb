@@ -34,6 +34,7 @@ import { CopperDisplay } from './components/CopperDisplay.js';
 import { CraftProfitPanel } from './components/CraftProfitPanel.js';
 import { MoneyMakersPanel } from './components/MoneyMakersPanel.js';
 import { ItemBadge } from './components/ItemBadge.js';
+import { ItemAnalyticsPage } from './components/ItemAnalyticsPage.js';
 import { ItemDetailModal } from './components/ItemDetailModal.js';
 import { HarborPanel, harborUrl } from './components/HarborPanel.js';
 import { MarketAnalyticsPanel } from './components/MarketAnalyticsPanel.js';
@@ -211,6 +212,9 @@ const initialMarketFaction: FactionPartition | undefined =
   initialRoute?.faction ?? initialQuery.faction;
 const initialBrowseItemKey =
   initialRoute?.itemKey ?? (initialTab !== 'alerts' ? initialQuery.itemKey : undefined);
+const initialItemDetails = Boolean(
+  initialRoute?.action === 'item' && initialRoute.details,
+);
 const initialAlertItemKey =
   initialTab === 'alerts' ? (initialQuery.itemKey ?? initialRoute?.itemKey) : undefined;
 const hasExplicitUrlFlavor = Boolean(initialRoute?.flavor || initialQuery.flavor);
@@ -252,10 +256,12 @@ export function App() {
   // is that faction's AH or a shared market such as Neutral.
   const [homeFaction, setHomeFaction] = useState<HomeFaction>(() => initialHomeFaction(initialMarketFaction));
   const [faction, setFaction] = useState<FactionPartition>(() => initialMarketFaction ?? homeFaction);
-  // Item named in a deep link, opened once its rows are ready.
+  // Item named in a deep link, opened once its snapshot is ready.
+  // Autofill the search box with the linked item key so the table focuses right on it.
   const pendingItemKey = useRef<string | undefined>(initialBrowseItemKey);
+  const pendingItemDetails = useRef<boolean>(initialItemDetails);
   const [itemRestored, setItemRestored] = useState(!initialBrowseItemKey);
-  const [search, setSearch] = useState<string>('');
+  const [search, setSearch] = useState<string>(initialBrowseItemKey ?? '');
   const [exactMatch, setExactMatch] = useState<boolean>(false);
   const [qualityFilter, setQualityFilter] = useState<string>('all');
   const [ahCategory, setAhCategory] = useState<string>('all');
@@ -283,11 +289,12 @@ export function App() {
   );
   const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
 
-  // Item detail & price history modal
+  // Item detail & price history view (compact modal or full-page analytics)
   const [inspected, setInspected] = useState<{
     item: EnrichedAuctionRow;
     capture: DatasetBlockMeta;
     headerBottom: number;
+    viewMode: 'modal' | 'page';
     comparison?: ItemAnalyticsDetails;
     parentItem?: EnrichedAuctionRow;
   } | null>(
@@ -564,11 +571,11 @@ export function App() {
     return Array.from(map.values());
   }, [flavorConfig, selectedPartitions]);
 
-  // Keep partitionKey valid for the active flavor
+  // Keep partitionKey valid for the active flavor once snapshot partitions load
   useEffect(() => {
-    if (partitionOptions.length === 0) return;
+    if (!selectedPartitions || partitionOptions.length === 0) return;
     if (!partitionOptions.some((p) => p.key === partitionKey)) {
-      const nonEmpty = selectedPartitions?.find(
+      const nonEmpty = selectedPartitions.find(
         (p) => p.entryCount > 0,
       );
       setPartitionKey(nonEmpty?.key ?? partitionOptions[0]!.key);
@@ -1209,17 +1216,27 @@ export function App() {
     setHistoryLoading(true);
   };
 
-  const openItem = (item: EnrichedAuctionRow, comparison?: ItemAnalyticsDetails) => {
-    if (!activeBlockMeta || (!isAnalyticsVisible && rowsReadyPath !== selectedBlockPath)) return;
+  const openItem = useCallback((
+    item: EnrichedAuctionRow,
+    comparison?: ItemAnalyticsDetails,
+    options?: {
+      viewMode?: 'modal' | 'page';
+      parentItem?: EnrichedAuctionRow;
+      force?: boolean;
+    },
+  ) => {
+    if (!activeBlockMeta || (!options?.force && !isAnalyticsVisible && rowsReadyPath !== selectedBlockPath)) return;
     setHistoryHours(comparison?.hours ?? 24);
     clearItemHistory();
     setInspected({
       item,
       capture: activeBlockMeta,
       headerBottom: Math.max(0, headerRef.current?.getBoundingClientRect().bottom ?? 0),
+      viewMode: options?.viewMode ?? 'modal',
       comparison,
+      parentItem: options?.parentItem,
     });
-  };
+  }, [activeBlockMeta, isAnalyticsVisible, rowsReadyPath, selectedBlockPath]);
 
   // Deep link: date without an hour picks that day's latest snapshot.
   const dateRestored = useRef(!initialRoute?.date || Boolean(initialRoute.hour));
@@ -1232,32 +1249,192 @@ export function App() {
     if (day) setArchivePath(day.path);
   }, [flavorBlocks]);
 
-  // Deep link: open the named item once its rows are loaded for the linked snapshot.
+  // Deep link & cross-market switch: resolve the exact itemKey from the active snapshot
+  // regardless of pagination or sort order, while keeping the search box autofilled.
   useEffect(() => {
     if (itemRestored || !pendingItemKey.current) return;
-    if (rowsReadyPath !== selectedBlockPath || rows.length === 0) return;
-    const row = rows.find((candidate) => candidate.itemKey === pendingItemKey.current);
-    pendingItemKey.current = undefined;
-    setItemRestored(true);
-    if (row) openItem(row);
-  }, [itemRestored, rows, rowsReadyPath, selectedBlockPath]);
+    if (!dateRestored.current || !activeBlockMeta || !selectedBlockPath) return;
+    if (snapshotSummary?.path !== selectedBlockPath) return;
+    const targetKey = pendingItemKey.current;
+    const wantDetails = pendingItemDetails.current;
+    let cancelled = false;
+
+    void snapshotClient
+      .getItemEntry({
+        path: selectedBlockPath,
+        flavor,
+        partitionKey,
+        faction,
+        itemKey: targetKey,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        pendingItemKey.current = undefined;
+        pendingItemDetails.current = false;
+        setItemRestored(true);
+        if (!res.item) {
+          setInspected(null);
+          return;
+        }
+
+        openItem(res.item, undefined, {
+          viewMode: wantDetails && !mobileLayout && !harborAuction ? 'page' : 'modal',
+          parentItem: res.parentItem,
+          force: true,
+        });
+
+        // Ensure icon & tooltip metadata hydrate immediately for direct-linked items
+        if (
+          res.item.icon === DEFAULT_ITEM_ICON &&
+          !res.item.isPetCage &&
+          res.item.itemId > 0 &&
+          !getCachedWowheadTooltipMeta(res.item.itemId, flavor)
+        ) {
+          void snapshotClient
+            .hydrateWowheadItems([res.item.itemId], flavor)
+            .then((hydrated) => {
+              if (cancelled || Object.keys(hydrated).length === 0) return;
+              const meta = hydrated[res.item!.itemId];
+              if (!meta) return;
+              setHydrateVersion((v) => v + 1);
+              setInspected((prev) => {
+                if (!prev || prev.item.itemId !== res.item!.itemId) return prev;
+                return {
+                  ...prev,
+                  item: {
+                    ...prev.item,
+                    ...(meta.name && prev.item.isFallback ? { name: meta.name, isFallback: false } : {}),
+                    ...(meta.icon ? { icon: meta.icon, iconUrl: getItemIconUrl(meta.icon) } : {}),
+                    ...(meta.tooltipHtml ? { tooltipHtml: meta.tooltipHtml } : {}),
+                  },
+                };
+              });
+            })
+            .catch(() => undefined);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        pendingItemKey.current = undefined;
+        pendingItemDetails.current = false;
+        setItemRestored(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    itemRestored,
+    activeBlockMeta,
+    selectedBlockPath,
+    snapshotSummary?.path,
+    flavor,
+    partitionKey,
+    faction,
+    mobileLayout,
+    openItem,
+  ]);
+
+  const buildItemLink = useCallback((itemKey: string, details = false) => {
+    return buildDeepLink({
+      action: 'item',
+      flavor,
+      ruleset: partitionKey,
+      faction,
+      itemKey,
+      ...(details ? { details: true } : {}),
+      ...(archivedBlock && activeBlockMeta ? { date: activeBlockMeta.date, hour: activeBlockMeta.hour } : {}),
+    });
+  }, [flavor, partitionKey, faction, archivedBlock, activeBlockMeta]);
 
   // Keep the address bar in sync so the current view can be shared as a link.
+  // Omit date/hour when viewing the latest live scan so shared links always pull the newest data.
   useEffect(() => {
     if (!itemRestored || !activeBlockMeta) return;
+    const isPage = Boolean(inspected && inspected.viewMode === 'page' && !mobileLayout && !harborAuction);
     const route = {
       action: (inspected ? 'item' : activeTab === 'analytics' ? 'analytics' : 'ah') as 'ah' | 'analytics' | 'item',
       flavor,
       ruleset: partitionKey,
       faction,
       itemKey: inspected?.item.itemKey,
-      date: activeBlockMeta.date,
-      hour: activeBlockMeta.hour,
+      ...(isPage ? { details: true } : {}),
+      ...(archivedBlock ? { date: activeBlockMeta.date, hour: activeBlockMeta.hour } : {}),
     };
     if (route.action === 'item' && !route.itemKey) return;
     const link = buildDeepLink(route);
     if (window.location.pathname !== link) window.history.replaceState(null, '', link + window.location.search);
-  }, [itemRestored, activeBlockMeta, activeTab, flavor, partitionKey, faction, inspected]);
+  }, [itemRestored, activeBlockMeta, archivedBlock, activeTab, flavor, partitionKey, faction, inspected, mobileLayout]);
+
+  // Support browser Back/Forward between full-page /details, compact /item popup, and /ah search
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseDeepLink(window.location.pathname);
+      if (!parsed || parsed.action !== 'item' || !parsed.itemKey) {
+        setInspected(null);
+        return;
+      }
+      setInspected((prev) => {
+        if (prev && prev.item.itemKey === parsed.itemKey) {
+          return { ...prev, viewMode: parsed.details ? 'page' : 'modal' };
+        }
+        return prev;
+      });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const expandItemToPage = useCallback(() => {
+    if (!inspected) return;
+    const detailsLink = buildItemLink(inspected.item.itemKey, true);
+    if (window.location.pathname !== detailsLink) {
+      window.history.pushState(null, '', detailsLink + window.location.search);
+    }
+    setInspected((prev) => (prev ? { ...prev, viewMode: 'page' } : prev));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [inspected, buildItemLink]);
+
+  const collapseItemToModal = useCallback(() => {
+    setInspected((prev) =>
+      prev
+        ? {
+            ...prev,
+            viewMode: 'modal',
+            headerBottom: Math.max(0, headerRef.current?.getBoundingClientRect().bottom ?? 0),
+          }
+        : prev,
+    );
+  }, []);
+
+  const switchInspectedMarket = useCallback((nextPartition: string, nextFaction: FactionPartition) => {
+    if (!inspected) return;
+    const targetKey = inspected.item.itemKey;
+    const keepPage = inspected.viewMode === 'page';
+    if (isHomeFaction(nextFaction)) {
+      saveHomeFaction(nextFaction);
+      setHomeFaction(nextFaction);
+    }
+    if (nextPartition !== partitionKey) {
+      setPartitionKey(nextPartition);
+    }
+    if (nextFaction !== faction) {
+      setFaction(nextFaction);
+    }
+    setRowsReadyPath('');
+    setPage(1);
+    if (!search.trim()) {
+      setSearch(targetKey);
+    }
+    pendingItemKey.current = targetKey;
+    pendingItemDetails.current = keepPage;
+    setItemRestored(false);
+    clearItemHistory();
+  }, [inspected, partitionKey, faction, search]);
+
+  const isFullItemPage = Boolean(
+    inspected && inspected.viewMode === 'page' && !mobileLayout && !harborAuction,
+  );
 
   const viewVariant = (variant: EnrichedAuctionRow) => {
     if (!inspected) return;
@@ -1336,6 +1513,19 @@ export function App() {
     />
   );
 
+  const itemReturnLabel = inspected?.comparison?.source === 'block'
+    ? 'Back to block map'
+    : isAnalyticsVisible
+      ? 'Back to analytics'
+      : 'Back to search';
+
+  const currentItemDirectLink = selectedItem
+    ? buildItemLink(selectedItem.itemKey, inspected?.viewMode === 'page')
+    : undefined;
+  const currentItemDetailsLink = selectedItem
+    ? buildItemLink(selectedItem.itemKey, true)
+    : '';
+
   const itemDetails = (
     <ItemDetailModal
       item={selectedItem}
@@ -1352,7 +1542,7 @@ export function App() {
       headerBottom={inspected?.headerBottom}
       onClose={closeItem}
       mobile={mobileLayout && !harborAuction}
-      returnLabel={inspected?.comparison?.source === 'block' ? 'Back to block map' : isAnalyticsVisible ? 'Back to analytics' : 'Back to auctions'}
+      returnLabel={itemReturnLabel}
       comparison={inspected?.parentItem ? undefined : inspected?.comparison}
       onViewVariant={viewVariant}
       onViewParent={inspected?.parentItem ? viewParentItem : undefined}
@@ -1362,8 +1552,40 @@ export function App() {
       onQuickAlert={handleQuickAlert}
       snapshotPath={selectedBlockPath}
       marketStats={marketStats}
+      onExpandFullPage={!mobileLayout && !harborAuction ? expandItemToPage : undefined}
+      directLinkUrl={currentItemDirectLink}
     />
   );
+
+  const itemAnalyticsPage = isFullItemPage && selectedItem ? (
+    <ItemAnalyticsPage
+      item={selectedItem}
+      flavor={flavor}
+      partitionKey={partitionKey}
+      partitionLabel={activePartitionLabel}
+      faction={faction}
+      historyPoints={historyPoints}
+      historyLoading={historyLoading}
+      historyFailures={historyFailures}
+      historyHours={historyHours}
+      onHistoryHoursChange={setHistoryHours}
+      captureTimestamp={inspected?.capture.timestamp}
+      isArchive={Boolean(archivedBlock)}
+      returnLabel={itemReturnLabel}
+      onBack={closeItem}
+      onCollapseToModal={collapseItemToModal}
+      detailsUrl={currentItemDetailsLink}
+      comparison={inspected?.parentItem ? undefined : inspected?.comparison}
+      onViewVariant={viewVariant}
+      onViewParent={inspected?.parentItem ? viewParentItem : undefined}
+      onAddToShoppingList={handleAddToShoppingList}
+      canCreateAlert={Boolean(capabilities.persistence && auth.authenticated)}
+      onQuickAlert={handleQuickAlert}
+      onSwitchMarket={switchInspectedMarket}
+      snapshotPath={selectedBlockPath}
+      marketStats={marketStats}
+    />
+  ) : null;
   const craftPanel = <CraftProfitPanel flavor={flavor} path={selectedBlockPath} partitionKey={partitionKey} faction={faction} marketStats={marketStats} />;
   // Shared by the desktop and mobile Analytics, so both layouts offer Money Makers.
   const moneyMakersPanel = (
@@ -1405,9 +1627,14 @@ export function App() {
 
   // The faction switch selects that faction's own AH; Neutral stays one tap away.
   const chooseHomeFaction = (next: HomeFaction) => {
+    const resolved = resolveMarket(marketOptions, next, next) ?? faction;
+    if (isFullItemPage && inspected && resolved !== faction) {
+      switchInspectedMarket(partitionKey, resolved);
+      return;
+    }
     saveHomeFaction(next);
     setHomeFaction(next);
-    chooseMarket(resolveMarket(marketOptions, next, next) ?? faction);
+    chooseMarket(resolved);
   };
 
   // With no prefix (the auction browser) the faction buttons keep the
@@ -1778,6 +2005,10 @@ export function App() {
           </div>
         )}
 
+        {isFullItemPage ? (
+          itemAnalyticsPage
+        ) : (
+        <>
         {activeTab === 'ah' && (
           <section className="ms-panel ms-auction-panel" aria-label="Auction House Browser">
             <div className="ms-controls-bar">
@@ -2387,9 +2618,11 @@ export function App() {
         {activeTab === 'lists' && shoppingPanel}
 
         {activeTab === 'alerts' && alertsPanel}
+        </>
+        )}
       </main>
 
-      {itemDetails}
+      {!isFullItemPage && itemDetails}
 
       {!harborAuction && <footer className="ms-footer" data-testid="trademark-footer">
         <p>

@@ -201,6 +201,20 @@ class SnapshotWorkerClient {
     return res.markets;
   }
 
+  /** Exact lookup of an item or suffix variant in one market regardless of browse pagination. */
+  async getItemEntry(params: {
+    path: string;
+    flavor: FlavorId;
+    partitionKey: string;
+    faction: string;
+    itemKey: string;
+  }): Promise<{ item: EnrichedAuctionRow | null; parentItem?: EnrichedAuctionRow }> {
+    const res = await this.call<Extract<WorkerResponse, { type: 'GET_ITEM_ENTRY' }>>(
+      { type: 'GET_ITEM_ENTRY', ...params },
+    );
+    return { item: res.item, parentItem: res.parentItem };
+  }
+
   async computeMarketAnalytics(
     params: {
       currentPath: string;

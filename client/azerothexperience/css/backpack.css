@@ -1,5 +1,5 @@
 /* ==========================================================================
-   WINDOW 4 MODULE: DRAGGABLE CLASSIC MULTI-BAG CONTAINER (14 / 16 / 20 Slots)
+   INVENTORY: INDIVIDUAL BAG WINDOWS IN LEGACY AND FOREVER
    Exact pixel-measured sockets from ContainerFrame/UI-BackpackBackground.PNG,
    UI-Bag-3x4+2.PNG (14), UI-Bag-4x4.PNG (16), and UI-Bag-5x4.PNG (20).
    ========================================================================== */
@@ -11,7 +11,7 @@
 
 .backpack-window {
   width: 191px;
-  height: 237px;
+  height: var(--bag-height, 237px);
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.88));
 }
 
@@ -86,7 +86,7 @@
 .bag-grid {
   position: absolute;
   left: 17px;
-  top: 47px;
+  top: var(--bag-grid-top, 47px);
   width: 163px;
   z-index: 5;
   display: grid;
@@ -181,6 +181,66 @@
 }
 
 .bag-money-strip[hidden] { display: none; }
+
+/* Use the same four-column bag grid inside the Forever frame. */
+:root[data-interface-theme="forever"] .backpack-window {
+  height: auto;
+  padding: 40px 12px 10px;
+}
+
+:root[data-interface-theme="forever"] .bag-emblem-mask {
+  left: -1px;
+  top: 1px;
+  width: 39px;
+  height: 39px;
+}
+
+:root[data-interface-theme="forever"] .bag-drag-handle {
+  left: 40px;
+  right: 29px;
+  top: 3px;
+  height: 26px;
+}
+
+:root[data-interface-theme="forever"] .bag-title {
+  color: #ffdf84;
+  font-size: 11px;
+}
+
+:root[data-interface-theme="forever"] .bag-close-btn {
+  top: 4px;
+  right: 5px;
+  width: 23px;
+  height: 23px;
+}
+
+:root[data-interface-theme="forever"] .bag-grid {
+  position: relative;
+  inset: auto;
+  margin-inline: auto;
+}
+
+:root[data-interface-theme="forever"] .bag-cell img {
+  width: 31px;
+  height: 31px;
+  margin: 3px;
+}
+
+:root[data-interface-theme="forever"] .bag-money-strip {
+  position: static;
+  width: 163px;
+  height: 18px;
+  margin: 6px auto 0;
+  padding-inline: 4px;
+  border: 1px solid #7b5b34;
+  border-radius: 2px;
+  background: #17110d;
+}
+
+@media (max-width: 900px) {
+  /* Open bags need to receive pointer events where they overlap compact chat. */
+  .hud-workspace:has(.backpack-window:not([hidden])) { z-index: 43; }
+}
 
 /* Floating ghost icon following user's finger during touch item drag */
 .bag-drag-ghost {

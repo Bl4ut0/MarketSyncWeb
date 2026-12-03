@@ -78,7 +78,8 @@ export function skinSortHeader(el) {
 }
 
 export function bindTabKeys(tabList) {
-  const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+  const vertical = tabList.getAttribute("aria-orientation") === "vertical";
+  const keys = vertical ? ["ArrowUp", "ArrowDown", "Home", "End"] : ["ArrowLeft", "ArrowRight", "Home", "End"];
   tabList.addEventListener("keydown", (event) => {
     if (!keys.includes(event.key)) return;
     const tabs = [...tabList.querySelectorAll('[role="tab"]:not([hidden]):not(:disabled)')];

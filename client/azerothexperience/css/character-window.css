@@ -14,11 +14,59 @@
   filter: brightness(1.38);
 }
 
-/* Keep the character controls above chat and the minimap on narrow screens. */
+/* Keep utility controls above chat and the minimap on narrow screens. */
 .hud-workspace:has(.character-window:not([hidden])) { z-index: 43; }
+
+.character-window:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 45px;
+  width: min(750px, calc(100vw - 24px));
+}
 
 .character-window .native-window-frame {
   height: min(640px, max(290px, 88dvh));
+  min-width: 0;
+}
+
+.character-window .native-window-header { height: 37px; }
+
+.character-theme-field {
+  position: absolute;
+  top: 13px;
+  right: 30px;
+  z-index: 3;
+}
+
+.character-theme-field select { min-height: 21px; }
+
+.character-tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 41px 0 0;
+}
+
+.character-tab {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 5px;
+  border: 1px solid #7e6d4f;
+  border-radius: 4px;
+  background: linear-gradient(#302920, #120f0c);
+  cursor: pointer;
+  box-shadow: 0 4px 7px #0009;
+}
+
+.character-tab img { width: 100%; height: 100%; border-radius: 2px; object-fit: cover; }
+.character-tab[hidden] { display: none; }
+.character-tab:is(:hover, :focus-visible) { border-color: #dfc185; filter: brightness(1.18); }
+.character-tab.active {
+  border-color: #ebc064;
+  background: linear-gradient(#604a2c, #2b2114);
+  box-shadow: inset 0 0 0 1px #4d3716, 0 0 6px #c188344f;
 }
 
 .character-window-content {
@@ -32,23 +80,32 @@
 }
 
 .character-heading {
+  position: relative;
+  z-index: 2;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-bottom: 9px;
+  padding: 5px 4px 9px 0;
+  gap: 5px 10px;
+  min-height: 57px;
+  margin: 0 4px 0 57px;
   border-bottom: 1px solid #695638;
+  font: 12px/1.34 var(--font-ui);
+  color: #f4e6ce;
 }
 
-.character-window-content h3,
+.character-heading[hidden] { display: none; }
+.character-heading[hidden] + .character-window-content { padding-top: 33px; }
+.character-identity { min-width: 0; overflow-wrap: anywhere; }
+.character-heading h3,
 .character-window-content h4 {
   margin: 0 0 5px;
   color: #f7db8f;
   font: 700 14px var(--font-title);
 }
 
-.character-window-content h3 { font-size: 18px; }
+.character-heading h3 { font-size: 17px; margin-bottom: 2px; }
 .character-heading p { margin: 0; }
 .character-realm,
 .character-armory-status,
@@ -72,7 +129,7 @@
   display: grid;
   flex: 1;
   container-type: size;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   gap: 16px;
@@ -80,18 +137,20 @@
 }
 
 .character-gear {
-  --gear-slot-size: clamp(13px, calc((100cqh - 96px) / 10), 40px);
+  --gear-slot-cap: 40px;
+  --gear-slot-size: clamp(13px, calc((100cqh - 53px) / 9), var(--gear-slot-cap));
   min-width: 0;
 }
 
-.character-gear:has(.character-gear-row + .character-gear-row) {
-  --gear-slot-size: clamp(13px, calc((100cqh - 96px) / 10), 40px);
+.character-gear:has(.character-extra-gear) {
+  --gear-slot-size: clamp(13px, calc((100cqh - 58px) / 10), var(--gear-slot-cap));
 }
 
 .character-paper-doll {
   display: grid;
+  grid-template-areas: "left preview right" ". weapons .";
   grid-template-columns: var(--gear-slot-size) minmax(0, 1fr) var(--gear-slot-size);
-  gap: 7px;
+  gap: 6px 7px;
 }
 
 .character-gear-column,
@@ -101,7 +160,18 @@
 }
 
 .character-gear-column { flex-direction: column; }
-.character-gear-row { justify-content: center; flex-wrap: wrap; margin-top: 5px; }
+.character-gear-left { grid-area: left; }
+.character-gear-right { grid-area: right; }
+.character-gear-row { justify-content: center; align-items: center; }
+.character-weapon-row { grid-area: weapons; }
+.character-extra-gear { flex-wrap: wrap; margin-top: 5px; }
+.character-weapon-row [data-gear-slot="ammo"] {
+  --ammo-slot-size: calc(var(--gear-slot-size) * .84);
+  flex-basis: var(--ammo-slot-size);
+  width: var(--ammo-slot-size);
+  height: var(--ammo-slot-size);
+  margin-left: 3px;
+}
 
 .character-gear-slot {
   position: relative;
@@ -131,6 +201,7 @@ button.character-gear-slot {
 button.character-gear-slot:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: #f7db8f; }
 
 .character-preview {
+  grid-area: preview;
   position: relative;
   display: grid;
   place-items: center;
@@ -259,8 +330,24 @@ button.character-gear-slot:is(:hover, :focus-visible, [aria-expanded="true"]) { 
 .character-section-list li { padding: 4px 0; border-bottom: 1px solid #4e412da8; }
 
 @media (max-width: 520px) {
+  .character-window:not([hidden]) { grid-template-columns: minmax(0, 1fr) 33px; }
+  .character-tabs { gap: 4px; }
+  .character-tab { padding: 3px; }
+  .character-theme-field > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .character-window-content { padding-right: 4px; }
+  .character-heading { margin-left: 51px; }
+  .character-window .character-action { padding-inline: 5px; }
   .character-profile { gap: 8px; }
-  .character-paper-doll { gap: 4px; }
+  .character-gear { --gear-slot-cap: calc((100vw - 110px) / 11); }
+  .character-paper-doll {
+    grid-template-areas: "left preview right" "weapons weapons weapons";
+    gap: 5px 4px;
+  }
   .character-readout div { padding-inline: 2px; }
 }

@@ -1,0 +1,927 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DEFAULT_ITEM_ICON,
+  FLAVORS,
+  getItemIconUrl,
+  getWowheadItemUrl,
+  type FactionPartition,
+  type FlavorId,
+  type PriceHistoryPoint,
+} from '@marketsync/shared';
+import { CopperDisplay } from './CopperDisplay.js';
+import { ItemBadge } from './ItemBadge.js';
+import { ItemHistory } from './ItemHistory.js';
+import { ItemTooltip, useItemTooltip } from './ItemTooltip.js';
+import {
+  CRAFT_SALE_FEE,
+  createCraftEvaluator,
+  loadRecipeCatalog,
+  type CraftQuotes,
+  type RecipeCatalog,
+} from '../lib/craftProfit.js';
+import { APPROXIMATE_DISENCHANT_NOTICE } from '../lib/disenchant.js';
+import { computeItemAnalytics } from '../lib/itemAnalytics.js';
+import {
+  marketLabel,
+  NEUTRAL_AH_CUT_PERCENT,
+  recipesMaking,
+  recipesUsing,
+  type ItemMarketRow,
+} from '../lib/itemInsights.js';
+import { describeVolatility, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
+import { describeSales, describeShelfTime, type MarketStats } from '../lib/marketStats.js';
+import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
+import { snapshotClient, type EnrichedAuctionRow } from '../lib/snapshotClient.js';
+
+const captureFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+const signedPercent = new Intl.NumberFormat(undefined, {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: 'exceptZero',
+});
+
+function SignedMoney({ value }: { value: number }) {
+  const rounded = Math.round(value);
+  return (
+    <span className={rounded > 0 ? 'is-up' : rounded < 0 ? 'is-down' : undefined}>
+      {rounded > 0 ? '+' : rounded < 0 ? '−' : ''}
+      <CopperDisplay copper={Math.abs(rounded)} />
+    </span>
+  );
+}
+
+function Money({ value }: { value: number }) {
+  return (
+    <span>
+      {value < 0 ? '−' : ''}
+      <CopperDisplay copper={Math.abs(Math.round(value))} />
+    </span>
+  );
+}
+
+export interface ItemAnalyticsPageProps {
+  item: EnrichedAuctionRow;
+  flavor: FlavorId;
+  partitionKey: string;
+  partitionLabel: string;
+  faction: FactionPartition;
+  historyPoints: PriceHistoryPoint[];
+  historyLoading: boolean;
+  historyFailures: number;
+  historyHours: HistoryHours;
+  onHistoryHoursChange: (hours: HistoryHours) => void;
+  captureTimestamp?: number;
+  isArchive?: boolean;
+  returnLabel: string;
+  onBack: () => void;
+  onCollapseToModal: () => void;
+  detailsUrl: string;
+  comparison?: ItemAnalyticsDetails;
+  onViewVariant?: (item: EnrichedAuctionRow) => void;
+  onViewParent?: () => void;
+  onAddToShoppingList?: (item: EnrichedAuctionRow, qty: number, maxPriceCopper?: number) => void;
+  canCreateAlert: boolean;
+  onQuickAlert?: (item: EnrichedAuctionRow, maxPriceCopper: number) => void;
+  onSwitchMarket?: (partitionKey: string, faction: FactionPartition) => void;
+  snapshotPath?: string;
+  marketStats?: MarketStats | null;
+}
+
+export function ItemAnalyticsPage({
+  item,
+  flavor,
+  partitionKey,
+  partitionLabel,
+  faction,
+  historyPoints,
+  historyLoading,
+  historyFailures,
+  historyHours,
+  onHistoryHoursChange,
+  captureTimestamp,
+  isArchive,
+  returnLabel,
+  onBack,
+  onCollapseToModal,
+  detailsUrl,
+  onViewVariant,
+  onViewParent,
+  onAddToShoppingList,
+  canCreateAlert,
+  onQuickAlert,
+  onSwitchMarket,
+  snapshotPath,
+  marketStats,
+}: ItemAnalyticsPageProps) {
+  const [qty, setQty] = useState(1);
+  const [addedFeedback, setAddedFeedback] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [showAllUsedIn, setShowAllUsedIn] = useState(false);
+  const [markets, setMarkets] = useState<{ key: string; rows: ItemMarketRow[] }>();
+  const [catalog, setCatalog] = useState<{ flavor: FlavorId; value: RecipeCatalog }>();
+  const [quotes, setQuotes] = useState<{ key: string; value: CraftQuotes }>();
+
+  const tooltip = useItemTooltip(item, flavor);
+  const marketsKey = `${snapshotPath ?? ''}|${item.itemId}`;
+  const quotesKey = `${snapshotPath ?? ''}|${partitionKey}|${faction}`;
+
+  useEffect(() => {
+    setQty(1);
+    setAddedFeedback(false);
+    setShowAllUsedIn(false);
+  }, [item.itemKey, item.variants]);
+
+  useEffect(() => {
+    if (!snapshotPath) return;
+    let current = true;
+    void snapshotClient
+      .getItemMarkets({ path: snapshotPath, flavor, itemId: item.itemId })
+      .then((rows) => {
+        if (current) setMarkets({ key: marketsKey, rows });
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [snapshotPath, flavor, item.itemId, marketsKey]);
+
+  useEffect(() => {
+    let current = true;
+    void loadRecipeCatalog(flavor)
+      .then((value) => {
+        if (current) setCatalog({ flavor, value });
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [flavor]);
+
+  useEffect(() => {
+    if (!snapshotPath) return;
+    let current = true;
+    void snapshotClient
+      .getCraftQuotes({ flavor, path: snapshotPath, partitionKey, faction })
+      .then((value) => {
+        if (current) setQuotes({ key: quotesKey, value });
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [flavor, snapshotPath, partitionKey, faction, quotesKey]);
+
+  const marketRows = markets?.key === marketsKey ? markets.rows : null;
+  const recipeCatalog = catalog?.flavor === flavor ? catalog.value : null;
+  const craftQuotes = quotes?.key === quotesKey ? quotes.value : null;
+  const itemStats = marketStats?.[item.itemId] ?? null;
+
+  const timestamp = captureTimestamp ?? item.time;
+  const observedPrice: PriceHistoryPoint = useMemo(
+    () => ({
+      timestamp,
+      isoDate: new Date(timestamp * 1000).toISOString(),
+      minPrice: item.minPrice,
+      maxPrice: item.maxPrice,
+      totalQty: item.totalQty,
+      listings: item.listings,
+    }),
+    [timestamp, item.minPrice, item.maxPrice, item.totalQty, item.listings],
+  );
+
+  const effectiveHistory = historyPoints.length > 0 ? historyPoints : [observedPrice];
+
+  const analytics = useMemo(
+    () =>
+      computeItemAnalytics({
+        item,
+        flavor,
+        partitionKey,
+        faction,
+        historyPoints: effectiveHistory,
+        stats: itemStats,
+        marketRows,
+        recipeCatalog,
+        craftQuotes,
+      }),
+    [item, flavor, partitionKey, faction, effectiveHistory, itemStats, marketRows, recipeCatalog, craftQuotes],
+  );
+
+  const recipes = useMemo(() => {
+    if (!recipeCatalog || !craftQuotes) return null;
+    const evaluate = createCraftEvaluator(recipeCatalog, craftQuotes);
+    const making = recipesMaking(recipeCatalog, item.itemId).map((recipe) => evaluate(recipe, 1, 'buy'));
+    const using = recipesUsing(recipeCatalog, item.itemId)
+      .map(({ recipe, amount }) => ({ amount, estimate: evaluate(recipe, 1, 'buy') }))
+      .sort((a, b) => (b.estimate.profit ?? -Infinity) - (a.estimate.profit ?? -Infinity));
+    return { making, using };
+  }, [recipeCatalog, craftQuotes, item.itemId]);
+
+  const tooltipIcon = item.icon === DEFAULT_ITEM_ICON ? tooltip.icon : undefined;
+  const volatility = describeVolatility(analytics.pricing.volatilityPct);
+  const salesText = describeSales(analytics.throughput.soldPerDay);
+  const shelfText = describeShelfTime(analytics.throughput.shelfDays);
+  const professionName = (id: number) => recipeCatalog?.professions.find((p) => p.id === id)?.name ?? '';
+  const reagentName = (id: number) =>
+    recipeCatalog?.items[id] ?? craftQuotes?.[id]?.name ?? `Item #${id}`;
+
+  const copyDirectLink = () => {
+    const absolute = `${window.location.origin}${detailsUrl}`;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(absolute).then(() => {
+        setCopiedLink(true);
+        window.setTimeout(() => setCopiedLink(false), 1800);
+      }).catch(() => undefined);
+    }
+  };
+
+  const netFlow = analytics.throughput.netFlowPerDay;
+  const netFlowText =
+    netFlow === null
+      ? '—'
+      : Math.abs(netFlow) < 0.5
+        ? 'Balanced'
+        : netFlow < 0
+          ? `Draining (${Math.round(netFlow).toLocaleString()}/day)`
+          : `Building (+${Math.round(netFlow).toLocaleString()}/day)`;
+  const netFlowClass =
+    netFlow === null || Math.abs(netFlow) < 0.5 ? '' : netFlow < 0 ? 'is-up' : 'is-down';
+
+  const usedInShown = showAllUsedIn ? recipes?.using ?? [] : (recipes?.using ?? []).slice(0, 12);
+
+  return (
+    <section
+      className="ms-item-page"
+      aria-labelledby="item-detail-title"
+      data-testid="item-analytics-page"
+    >
+      {/* Top Navigation Bar */}
+      <div className="ms-panel ms-item-page-bar">
+        <div className="ms-item-page-nav">
+          <button
+            type="button"
+            className="ms-btn ms-btn-secondary"
+            data-testid="item-page-back-btn"
+            onClick={onBack}
+          >
+            ← {returnLabel}
+          </button>
+          <button
+            type="button"
+            className="ms-btn ms-btn-ghost"
+            data-testid="item-page-collapse-btn"
+            onClick={onCollapseToModal}
+            title="Switch to compact popup view over the search results"
+          >
+            Compact Popup
+          </button>
+          {onViewParent && (
+            <button
+              type="button"
+              className="ms-btn ms-btn-ghost"
+              onClick={onViewParent}
+            >
+              ← All Variants
+            </button>
+          )}
+          <button
+            type="button"
+            className="ms-btn ms-btn-ghost"
+            data-testid="item-page-copy-link"
+            onClick={copyDirectLink}
+          >
+            {copiedLink ? 'Link Copied ✓' : 'Copy Link'}
+          </button>
+        </div>
+
+        <div className="ms-item-page-context">
+          <span className="ms-item-context-pill">
+            {FLAVORS[flavor].shortLabel} · {partitionLabel || partitionKey} · {faction}
+          </span>
+          <span className="ms-capture-time">
+            {isArchive ? 'Archive' : 'Latest'}{' '}
+            <time dateTime={new Date(timestamp * 1000).toISOString()}>
+              {captureFormatter.format(timestamp * 1000)}
+            </time>
+          </span>
+        </div>
+      </div>
+
+      {/* Hero Header */}
+      <div className="ms-panel ms-item-page-hero">
+        <div className="ms-detail-title-wrap">
+          <ItemBadge
+            quality={item.quality}
+            category={item.category}
+            isPetCage={item.isPetCage}
+            icon={tooltipIcon ?? item.icon}
+            iconUrl={tooltipIcon ? getItemIconUrl(tooltipIcon) : item.iconUrl}
+            size="lg"
+          />
+          <div>
+            <div className="ms-item-hero-title-row">
+              <h2
+                id="item-detail-title"
+                className={`ms-detail-title ms-quality-text-${item.quality}`}
+              >
+                {item.name}
+              </h2>
+              <span
+                className={`ms-signal-pill is-${analytics.signal.kind}`}
+                title={analytics.signal.reason}
+              >
+                {analytics.signal.label}
+              </span>
+            </div>
+            <div className="ms-detail-meta">
+              <span>Key: {item.itemKey}</span>
+              <span>•</span>
+              <span>
+                {item.category}
+                {item.subCategory ? ` (${item.subCategory})` : ''}
+              </span>
+              {item.itemLevel !== undefined && (
+                <>
+                  <span>•</span>
+                  <span>iLvl {item.itemLevel}</span>
+                </>
+              )}
+              {item.reqLevel !== undefined && (
+                <>
+                  <span>•</span>
+                  <span>Req Lv {item.reqLevel}</span>
+                </>
+              )}
+              <a
+                className="ms-wowhead-link"
+                href={getWowheadItemUrl(item.itemId, flavor, item.petSpeciesId, item.suffixId)}
+                target="_blank"
+                rel="noreferrer"
+                data-disable-wowhead-tooltip="true"
+              >
+                View on Wowhead ↗
+              </a>
+            </div>
+            <p className="ms-muted ms-item-signal-reason">{analytics.signal.reason}</p>
+          </div>
+        </div>
+
+        {!item.variants && onAddToShoppingList && (
+          <div className="ms-item-page-actions">
+            <div className="ms-inline-field">
+              <label htmlFor="page-add-qty">Qty</label>
+              <input
+                id="page-add-qty"
+                type="number"
+                min={1}
+                max={9999}
+                value={qty}
+                onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+                className="ms-input ms-input-sm"
+              />
+            </div>
+            <button
+              type="button"
+              className="ms-btn ms-btn-primary"
+              data-testid="add-to-list-btn"
+              onClick={() => {
+                onAddToShoppingList(item, qty, item.minPrice);
+                setAddedFeedback(true);
+              }}
+            >
+              {addedFeedback ? 'Added to Shopping List ✓' : 'Add to Shopping List'}
+            </button>
+            {canCreateAlert && onQuickAlert && (
+              <button
+                type="button"
+                className="ms-btn ms-btn-secondary"
+                onClick={() => onQuickAlert(item, item.minPrice)}
+              >
+                Create Price Alert
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Primary KPI Strip */}
+      <div className="ms-item-page-kpis">
+        <div className="ms-stat-card">
+          <span className="ms-stat-label">Lowest Unit Price</span>
+          <strong className="ms-stat-value">
+            <CopperDisplay copper={item.minPrice} />
+          </strong>
+          <span className="ms-stat-sub">
+            {analytics.pricing.pctOfMedian}% of {HISTORY_RANGE_LABELS[historyHours]} median
+            {analytics.pricing.spreadPct > 0 ? ` · +${analytics.pricing.spreadPct}% to high` : ''}
+          </span>
+        </div>
+
+        <div className="ms-stat-card">
+          <span className="ms-stat-label">Window Median ({HISTORY_RANGE_LABELS[historyHours]})</span>
+          <strong className="ms-stat-value">
+            <CopperDisplay copper={analytics.pricing.windowMedian} />
+          </strong>
+          <span className="ms-stat-sub">
+            Avg <CopperDisplay copper={analytics.pricing.windowAvg} />
+            {analytics.pricing.priceChangePct !== null && (
+              <>
+                {' '}·{' '}
+                <span className={analytics.pricing.priceChangePct > 0 ? 'is-up' : analytics.pricing.priceChangePct < 0 ? 'is-down' : undefined}>
+                  {signedPercent.format(analytics.pricing.priceChangePct / 100)}
+                </span>
+              </>
+            )}
+          </span>
+        </div>
+
+        <div className="ms-stat-card">
+          <span className="ms-stat-label">Est. Daily Throughput</span>
+          <strong className="ms-stat-value">
+            {salesText ?? (marketStats ? 'Not enough scans' : 'Calculating…')}
+          </strong>
+          <span className="ms-stat-sub">
+            {shelfText
+              ? `${item.totalQty.toLocaleString()} listed clear in ${shelfText}`
+              : analytics.throughput.presenceLabel ?? 'Requires consecutive hourly scans'}
+          </span>
+        </div>
+
+        <div className="ms-stat-card">
+          <span className="ms-stat-label">Est. Daily Gold Volume</span>
+          <strong className="ms-stat-value">
+            {analytics.throughput.dailyGoldTurnover !== null
+              ? <CopperDisplay copper={analytics.throughput.dailyGoldTurnover} />
+              : marketStats ? '—' : 'Calculating…'}
+          </strong>
+          <span className="ms-stat-sub">
+            {analytics.throughput.dailyNetGoldTurnover !== null ? (
+              <>Net after {analytics.trading.ahCutPercent}% cut: <CopperDisplay copper={analytics.throughput.dailyNetGoldTurnover} /></>
+            ) : (
+              <>Listed value <CopperDisplay copper={analytics.throughput.totalListedValue} /></>
+            )}
+          </span>
+        </div>
+
+        <div className="ms-stat-card">
+          <span className="ms-stat-label">Volatility &amp; Stability</span>
+          <strong className="ms-stat-value" style={{ color: volatility.color }}>
+            {volatility.text}
+          </strong>
+          <span className="ms-stat-sub">
+            Stability {analytics.pricing.stabilityScore}% · CV {(analytics.pricing.volatilityCv * 100).toFixed(1)}%
+          </span>
+        </div>
+
+        <div className="ms-stat-card">
+          <span className="ms-stat-label">Supply &amp; Density</span>
+          <strong className="ms-stat-value">
+            {item.totalQty.toLocaleString('en-US')} units · {item.listings.toLocaleString('en-US')} listings
+          </strong>
+          <span className="ms-stat-sub">
+            Avg {analytics.throughput.avgQtyPerListing} / listing · High <CopperDisplay copper={item.maxPrice} />
+          </span>
+        </div>
+      </div>
+
+      {/* Main 2-Column Analytics Workspace */}
+      <div className="ms-item-page-grid">
+        {/* Left Primary Column */}
+        <div className="ms-item-page-main">
+          <div className="ms-panel ms-item-section-card">
+            <ItemHistory
+              key={item.variants ? `group-${item.itemKey}` : item.itemKey}
+              points={effectiveHistory}
+              loading={historyLoading}
+              failedCaptures={historyFailures}
+              hours={historyHours}
+              onHoursChange={onHistoryHoursChange}
+            />
+          </div>
+
+          {/* Throughput, Liquidity & Trading Calculator */}
+          <div className="ms-panel ms-item-section-card">
+            <div className="ms-section-head">
+              <h3>Throughput, Liquidity &amp; Trading Breakdown</h3>
+              <span className="ms-muted ms-item-section-sub">
+                {analytics.trading.ahCutPercent}% {faction === 'Neutral' ? 'Neutral' : 'Faction'} AH fee
+              </span>
+            </div>
+
+            {/* Visual Price Position Bar */}
+            <div className="ms-range-bar-card">
+              <div className="ms-range-bar-head">
+                <span>Window Low: <CopperDisplay copper={analytics.pricing.windowLow} /></span>
+                <span>Current Position: <strong>{analytics.pricing.rangePositionPct}%</strong> of range</span>
+                <span>Window High: <CopperDisplay copper={analytics.pricing.windowHigh} /></span>
+              </div>
+              <div className="ms-range-track" aria-hidden="true">
+                <div
+                  className="ms-range-fill"
+                  style={{ width: `${analytics.pricing.rangePositionPct}%` }}
+                />
+                <div
+                  className="ms-range-marker"
+                  style={{ left: `${analytics.pricing.rangePositionPct}%` }}
+                  title={`Current lowest unit price`}
+                />
+              </div>
+            </div>
+
+            <div className="ms-item-split-metrics">
+              <div>
+                <h4 className="ms-subhead">Market Throughput &amp; Supply Flow</h4>
+                <dl className="ms-metric-list">
+                  <div>
+                    <dt>Est. Sales Velocity</dt>
+                    <dd>{salesText ?? (marketStats ? 'Not enough scans yet' : 'Loading 24h scans…')}</dd>
+                  </div>
+                  <div>
+                    <dt>Est. Restock Velocity</dt>
+                    <dd>
+                      {analytics.throughput.restockedPerDay !== null
+                        ? `~${Math.round(analytics.throughput.restockedPerDay).toLocaleString()} added/day`
+                        : '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Net Supply Flow</dt>
+                    <dd className={netFlowClass}>{netFlowText}</dd>
+                  </div>
+                  <div>
+                    <dt>Estimated Shelf Time</dt>
+                    <dd>{shelfText ?? '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Total Listed Market Value</dt>
+                    <dd><CopperDisplay copper={analytics.throughput.totalListedValue} /></dd>
+                  </div>
+                  <div>
+                    <dt>Listing Spread (Low → High)</dt>
+                    <dd>
+                      <CopperDisplay copper={analytics.pricing.spreadCopper} />
+                      {' '}({analytics.pricing.spreadPct}%)
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>24h Availability</dt>
+                    <dd>
+                      {analytics.throughput.presencePct !== null
+                        ? `${analytics.throughput.presencePct}% (${analytics.throughput.presenceLabel})`
+                        : marketStats ? '—' : 'Loading…'}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="ms-muted ms-item-insights-note">
+                  Sales and restocks are estimated from quantity changes between consecutive hourly scans; cancelled or expired auctions look like sales.
+                </p>
+              </div>
+
+              <div>
+                <h4 className="ms-subhead">Flipping, Fees &amp; Reset Targets</h4>
+                <dl className="ms-metric-list">
+                  <div>
+                    <dt>Net Proceeds at Current Lowest</dt>
+                    <dd><CopperDisplay copper={analytics.trading.netProceedsPerUnit} /></dd>
+                  </div>
+                  <div>
+                    <dt>Break-Even Resale Price</dt>
+                    <dd><CopperDisplay copper={analytics.trading.breakEvenPrice} /></dd>
+                  </div>
+                  <div>
+                    <dt>Resell at Median (Net)</dt>
+                    <dd><CopperDisplay copper={analytics.trading.resellAtMedianNet} /></dd>
+                  </div>
+                  <div>
+                    <dt>Mean-Reversion Profit / Unit</dt>
+                    <dd>
+                      <SignedMoney value={analytics.trading.resellAtMedianProfit} />
+                      {analytics.trading.resellAtMedianRoi !== null && (
+                        <span className="ms-muted"> ({analytics.trading.resellAtMedianRoi > 0 ? '+' : ''}{analytics.trading.resellAtMedianRoi}% ROI)</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Est. Daily Flip Potential</dt>
+                    <dd>
+                      {analytics.trading.estDailyFlipProfit !== null
+                        ? <SignedMoney value={analytics.trading.estDailyFlipProfit} />
+                        : '—'}
+                    </dd>
+                  </div>
+                  {analytics.trading.vendorSellPrice !== null && (
+                    <div>
+                      <dt>Vendor Sell Value</dt>
+                      <dd>
+                        <CopperDisplay copper={analytics.trading.vendorSellPrice} />
+                        {analytics.trading.vendorFlipProfit !== null && analytics.trading.vendorFlipProfit > 0 && (
+                          <span className="ms-vendor-flip-tag">
+                            {' '}Vendor Flip +<CopperDisplay copper={analytics.trading.vendorFlipProfit} />
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            </div>
+          </div>
+
+          {/* Cross-Market Comparison & Neutral Arbitrage */}
+          <div className="ms-panel ms-item-section-card" data-testid="item-market-insights">
+            <div className="ms-section-head">
+              <h3>Every Market Comparison</h3>
+              {analytics.markets.cheapest && analytics.markets.priciest && analytics.markets.rows.length > 1 && (
+                <span className="ms-muted ms-item-section-sub">
+                  Cheapest: {analytics.markets.cheapest.label} · Highest: {analytics.markets.priciest.label}
+                </span>
+              )}
+            </div>
+
+            {analytics.markets.rows.length === 0 ? (
+              <p className="ms-muted">Loading prices across all markets in this snapshot…</p>
+            ) : (
+              <div className="ms-table-wrap">
+                <table className="ms-insights-table ms-item-markets-table">
+                  <thead>
+                    <tr>
+                      <th>Market</th>
+                      <th>Lowest</th>
+                      <th>vs Current</th>
+                      <th>Listed</th>
+                      <th>Listed Value</th>
+                      {onSwitchMarket && <th>Action</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {analytics.markets.rows.map((row) => (
+                      <tr
+                        key={`${row.partitionKey}:${row.faction}`}
+                        className={row.isCurrent ? 'is-current' : ''}
+                      >
+                        <td>{row.label}</td>
+                        <td><Money value={row.minPrice} /></td>
+                        <td>
+                          {row.isCurrent ? (
+                            <span className="ms-muted">Current</span>
+                          ) : row.diffPct !== null ? (
+                            <span className={row.diffCopper < 0 ? 'is-up' : row.diffCopper > 0 ? 'is-down' : undefined}>
+                              {row.diffPct > 0 ? '+' : ''}{row.diffPct}%
+                            </span>
+                          ) : '—'}
+                        </td>
+                        <td>{row.totalQty.toLocaleString()}</td>
+                        <td><Money value={row.listedValue} /></td>
+                        {onSwitchMarket && (
+                          <td>
+                            {row.isCurrent ? (
+                              <span className="ms-muted">Viewing</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="ms-btn ms-btn-ghost ms-btn-xs"
+                                onClick={() => onSwitchMarket(row.partitionKey, row.faction as FactionPartition)}
+                              >
+                                Inspect →
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {analytics.markets.routes.length > 0 && (
+              <div className="ms-item-routes-wrap" data-testid="neutral-route">
+                <h4 className="ms-subhead">Neutral AH Arbitrage Routes ({NEUTRAL_AH_CUT_PERCENT}% Neutral Cut)</h4>
+                <ul className="ms-item-routes-list">
+                  {analytics.markets.routes.map((route) => (
+                    <li key={`${route.partitionKey}:${route.buyFaction}:${route.sellFaction}`} className="ms-item-insights-route">
+                      <span>
+                        Buy on <strong>{marketLabel(route.partitionKey, route.buyFaction)}</strong> at <Money value={route.buyPrice} /> → sell to <strong>{route.sellFaction}</strong> at <Money value={route.sellPrice} />
+                      </span>
+                      <span className="is-up">
+                        <strong>+<Money value={route.profitPerUnit} /></strong> / unit ({route.roi}% ROI)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Contextual Column */}
+        <aside className="ms-item-page-side" aria-label="Item reference and professions">
+          {/* In-Game Tooltip */}
+          <div className="ms-panel ms-item-section-card">
+            <div className="ms-section-head">
+              <h3>In-Game Tooltip</h3>
+            </div>
+            <ItemTooltip html={tooltip.html} loading={tooltip.loading} />
+          </div>
+
+          {/* Disenchant Valuation (Armor / Weapons) */}
+          {analytics.disenchant && (
+            <div className="ms-panel ms-item-section-card" data-testid="item-disenchant-card">
+              <div className="ms-section-head">
+                <h3>Disenchant Value</h3>
+                {analytics.disenchant.pricedMaterials > 0 && (
+                  <span className={analytics.disenchant.expectedProfit >= 0 ? 'is-up' : 'is-down'}>
+                    <SignedMoney value={analytics.disenchant.expectedProfit} />
+                    {analytics.disenchant.roi !== null && ` (${analytics.disenchant.roi > 0 ? '+' : ''}${analytics.disenchant.roi}%)`}
+                  </span>
+                )}
+              </div>
+
+              {analytics.disenchant.isApproximate && (
+                <p className="ms-mm-warning" role="note">
+                  {APPROXIMATE_DISENCHANT_NOTICE}
+                </p>
+              )}
+
+              <dl className="ms-metric-list ms-metric-list-compact">
+                <div>
+                  <dt>Expected DE Value (Gross)</dt>
+                  <dd><CopperDisplay copper={analytics.disenchant.expectedGross} /></dd>
+                </div>
+                <div>
+                  <dt>Expected DE Net ({CRAFT_SALE_FEE}% AH Cut)</dt>
+                  <dd><CopperDisplay copper={analytics.disenchant.expectedNet} /></dd>
+                </div>
+                {analytics.disenchant.range && (
+                  <>
+                    <div>
+                      <dt>Chance of Profit</dt>
+                      <dd>{Math.round(analytics.disenchant.range.chanceOfProfit * 100)}%</dd>
+                    </div>
+                    <div>
+                      <dt>Outcome Range</dt>
+                      <dd>
+                        <SignedMoney value={analytics.disenchant.range.min} /> to{' '}
+                        <SignedMoney value={analytics.disenchant.range.max} />
+                      </dd>
+                    </div>
+                  </>
+                )}
+              </dl>
+
+              <table className="ms-insights-table">
+                <thead>
+                  <tr>
+                    <th>Material</th>
+                    <th>Chance</th>
+                    <th>Avg Qty</th>
+                    <th>Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analytics.disenchant.drops.map((drop) => (
+                    <tr key={drop.itemId}>
+                      <td>{drop.name}</td>
+                      <td>{Math.round(drop.chance * 100)}%</td>
+                      <td>{drop.expected.toFixed(2)}</td>
+                      <td>{drop.unitPrice !== null ? <Money value={drop.unitPrice} /> : <span className="ms-muted">unlisted</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Crafting & Profession Recipes */}
+          {recipes && (recipes.making.length > 0 || recipes.using.length > 0) && (
+            <div className="ms-panel ms-item-section-card">
+              <div className="ms-section-head">
+                <h3>Professions &amp; Crafting</h3>
+              </div>
+
+              {recipes.making.length > 0 && (
+                <div className="ms-item-craft-block">
+                  <h4 className="ms-subhead">Made By</h4>
+                  {recipes.making.map((est) => {
+                    const roi = est.cost && est.cost > 0 && est.profit !== null
+                      ? Math.round((est.profit / est.cost) * 1000) / 10
+                      : null;
+                    const dailyCraftProfit =
+                      est.profit !== null && est.profit > 0 && analytics.throughput.soldPerDay
+                        ? Math.round(est.profit * analytics.throughput.soldPerDay)
+                        : null;
+                    return (
+                      <div key={est.recipe.id} className="ms-item-recipe-card">
+                        <div className="ms-item-recipe-head">
+                          <strong>{est.recipe.name}</strong>
+                          <small className="ms-muted">{professionName(est.recipe.profession)}</small>
+                        </div>
+                        <dl className="ms-metric-list ms-metric-list-compact">
+                          <div>
+                            <dt>Reagent Cost</dt>
+                            <dd>{est.cost !== null ? <Money value={est.cost} /> : <span className="ms-muted">unpriced</span>}</dd>
+                          </div>
+                          <div>
+                            <dt>Craft Profit ({CRAFT_SALE_FEE}% cut)</dt>
+                            <dd>
+                              {est.profit !== null ? (
+                                <>
+                                  <SignedMoney value={est.profit} />
+                                  {roi !== null && <span className="ms-muted"> ({roi > 0 ? '+' : ''}{roi}%)</span>}
+                                </>
+                              ) : <span className="ms-muted">unpriced</span>}
+                            </dd>
+                          </div>
+                          {dailyCraftProfit !== null && (
+                            <div>
+                              <dt>Est. Daily Craft Profit</dt>
+                              <dd><SignedMoney value={dailyCraftProfit} /></dd>
+                            </div>
+                          )}
+                        </dl>
+                        {est.materials.length > 0 && (
+                          <ul className="ms-item-reagent-list">
+                            {est.materials.map((mat) => (
+                              <li key={mat.itemId}>
+                                <span>{mat.quantity}× {reagentName(mat.itemId)}</span>
+                                <span>
+                                  {mat.cost !== null ? <Money value={mat.cost} /> : <span className="ms-muted">missing</span>}
+                                  {mat.source === 'vendor' && <small className="ms-muted"> (vendor)</small>}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {recipes.using.length > 0 && (
+                <div className="ms-item-insights-recipes">
+                  <h4 className="ms-subhead">
+                    Used In {recipes.using.length} Recipe{recipes.using.length === 1 ? '' : 's'}
+                  </h4>
+                  <ul>
+                    {usedInShown.map(({ amount, estimate }) => (
+                      <li key={estimate.recipe.id}>
+                        <span>
+                          {amount}× · {recipeCatalog?.items[estimate.recipe.itemId] ?? estimate.recipe.name}
+                          {' '}<small>({professionName(estimate.recipe.profession)})</small>
+                        </span>
+                        <span className={estimate.profit === null ? 'ms-muted' : estimate.profit >= 0 ? 'is-up' : 'is-down'}>
+                          {estimate.profit === null ? 'unpriced' : <SignedMoney value={estimate.profit} />}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {recipes.using.length > 12 && (
+                    <button
+                      type="button"
+                      className="ms-btn ms-btn-ghost ms-btn-xs ms-item-show-more"
+                      onClick={() => setShowAllUsedIn((v) => !v)}
+                    >
+                      {showAllUsedIn ? 'Show top 12' : `Show all ${recipes.using.length} recipes`}
+                    </button>
+                  )}
+                  <p className="ms-muted ms-item-insights-note">
+                    Margin per craft at the lowest listings, after the {CRAFT_SALE_FEE}% AH cut, buying every reagent.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Random-Suffix Variants */}
+          {item.variants && item.variants.length > 1 && onViewVariant && (
+            <div className="ms-panel ms-item-section-card">
+              <div className="ms-section-head">
+                <h3>Item Variants ({item.variants.length})</h3>
+              </div>
+              <div className="ms-item-variant-list">
+                {item.variants.map((variant) => (
+                  <button
+                    key={variant.itemKey}
+                    type="button"
+                    className="ms-btn ms-btn-secondary ms-detail-variant"
+                    onClick={() => onViewVariant(variant)}
+                  >
+                    <span>{variant.suffixId ? `Variant #${variant.suffixId}` : 'Base item'}</span>
+                    <span>
+                      <CopperDisplay copper={variant.minPrice} /> · {variant.totalQty.toLocaleString('en-US')} avail
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+    </section>
+  );
+}

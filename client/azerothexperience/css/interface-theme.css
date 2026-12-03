@@ -1,0 +1,220 @@
+.interface-theme-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #e5cc98;
+  font: 700 11px var(--font-ui);
+  white-space: nowrap;
+}
+
+.interface-theme-field select {
+  min-height: 24px;
+  padding: 0 4px;
+  border: 1px solid #7b6849;
+  border-radius: 3px;
+  background: #1c1711;
+  color: #fff1cf;
+  font: inherit;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.gm-interface-field {
+  min-height: 30px;
+  justify-content: space-between;
+  padding: 2px 8px;
+  border: 1px solid #6c5940;
+  border-radius: 4px;
+  background: #1b140e;
+}
+
+.gm-menu-frame {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+/* Bundled from Bl4ut0/wow-ui-textures, forever revision 04522546e468ac33a7685d5ee5a5f47a9404da76.
+   The gold dialog rim uses the addon backdrop layout. The ring and icon tabs use the native frame atlases. */
+.character-gear-slot.is-empty::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: url("/azerothexperience/assets/forever/paperdoll-glyphs.webp") no-repeat;
+  background-size: 600% 300%;
+  background-position: var(--glyph-x, 60%) var(--glyph-y, 0%);
+}
+
+.character-gear-slot[data-gear-slot="head"] { --glyph-x: 0%; }
+.character-gear-slot[data-gear-slot="neck"] { --glyph-x: 20%; }
+.character-gear-slot[data-gear-slot="shoulder"] { --glyph-x: 40%; }
+.character-gear-slot[data-gear-slot="chest"] { --glyph-x: 80%; }
+.character-gear-slot[data-gear-slot="shirt"] { --glyph-x: 100%; }
+.character-gear-slot[data-gear-slot="tabard"] { --glyph-x: 0%; --glyph-y: 50%; }
+.character-gear-slot[data-gear-slot="wrist"] { --glyph-x: 20%; --glyph-y: 50%; }
+.character-gear-slot[data-gear-slot="hands"] { --glyph-x: 40%; --glyph-y: 50%; }
+.character-gear-slot[data-gear-slot="waist"] { --glyph-x: 60%; --glyph-y: 50%; }
+.character-gear-slot[data-gear-slot="legs"] { --glyph-x: 80%; --glyph-y: 50%; }
+.character-gear-slot[data-gear-slot="feet"] { --glyph-x: 100%; --glyph-y: 50%; }
+.character-gear-slot[data-gear-slot^="finger"] { --glyph-x: 0%; --glyph-y: 100%; }
+.character-gear-slot[data-gear-slot^="trinket"] { --glyph-x: 20%; --glyph-y: 100%; }
+.character-gear-slot[data-gear-slot="mainhand"] { --glyph-x: 40%; --glyph-y: 100%; }
+.character-gear-slot[data-gear-slot="offhand"] { --glyph-x: 60%; --glyph-y: 100%; }
+.character-gear-slot[data-gear-slot="ranged"] { --glyph-x: 80%; --glyph-y: 100%; }
+.character-gear-slot[data-gear-slot="ammo"] { --glyph-x: 100%; --glyph-y: 100%; }
+
+:root[data-interface-theme="forever"] {
+  --forever-rim: url("/azerothexperience/assets/forever/frame-metal.png");
+  --forever-header: url("/azerothexperience/assets/forever/frame-header.png");
+  --forever-stone: url("/azerothexperience/assets/forever/frame-surface.webp");
+  --forever-slot: url("/azerothexperience/assets/forever/paperdoll-slot.png");
+  --forever-active-tab: url("/azerothexperience/assets/forever/tab-selected.png");
+  --forever-button: url("/azerothexperience/assets/forever/panel-button.png");
+  --forever-panel-fill: linear-gradient(#1f1910dc, #110e0aea), var(--forever-stone);
+  --forever-title-fill:
+    linear-gradient(#25170930, #100c084d) top left / 100% 33px no-repeat,
+    var(--forever-header) top left / auto 33px repeat-x;
+  --forever-window-fill: var(--forever-title-fill), var(--forever-panel-fill);
+}
+
+:root[data-interface-theme="forever"] .native-window-frame::before {
+  inset: 5px 3px;
+  border-radius: 3px;
+  background: var(--forever-window-fill);
+}
+
+:root[data-interface-theme="forever"] .native-window-frame::after {
+  inset: 3px 1px;
+  border-image: var(--forever-rim) 28 / 13px stretch;
+}
+
+:root[data-interface-theme="forever"] :is(.ah-bg-layer, .ts-bg-layer) {
+  inset: 5px 4px 5px 9px;
+}
+
+:root[data-interface-theme="forever"] :is(.ah-bg-layer, .ts-bg-layer, .backpack-window) {
+  border: 1px solid transparent;
+  border-image: var(--forever-rim) 28 / 13px stretch;
+  border-radius: 3px;
+  background: var(--forever-window-fill);
+  box-shadow: 0 8px 22px #000b;
+}
+
+:root[data-interface-theme="forever"] .backpack-window {
+  background: var(--forever-title-fill), linear-gradient(#3a3226cc, #221e18df), var(--forever-stone);
+}
+
+:root[data-interface-theme="forever"] :is(.ah-tile, .ts-tile, .bag-bg-art) { visibility: hidden; }
+:root[data-interface-theme="forever"] :is(.native-window-portrait, .ah-portrait-mask, .ts-emblem-mask) { z-index: 3; }
+
+:root[data-interface-theme="forever"] :is(.native-window-portrait, .ah-portrait-mask, .ts-emblem-mask, .bag-emblem-mask)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url("/azerothexperience/assets/forever/frame-portrait.png") center / 100% 100% no-repeat;
+}
+
+:root[data-interface-theme="forever"] :is(.native-window-header h2, .ah-window-title, .ts-title) {
+  color: #f7e4c7;
+  font-family: var(--font-ui);
+  letter-spacing: .03em;
+}
+
+:root[data-interface-theme="forever"] :is(.glue-bronze-panel, .wow-dialog, .deals-frame.ms-intel-frame) {
+  border-color: transparent;
+  border-image: var(--forever-rim) 28 / 13px stretch;
+  background: var(--forever-window-fill);
+}
+
+:root[data-interface-theme="forever"] :is(.wow-btn, .gm-menu-btn) {
+  border: 1px solid transparent;
+  border-image: var(--forever-button) 6 fill / 6px stretch;
+  background: none;
+  color: #ffdf78;
+}
+
+:root[data-interface-theme="forever"] :is(.ah-bottom-tab, .interface-theme-field select) {
+  border: 1px solid #745b39;
+  border-radius: 3px;
+  background: linear-gradient(#402b14aa, #170d06ad), var(--forever-header) center / 100% 100%;
+  color: #f0daae;
+}
+
+:root[data-interface-theme="forever"] :is(.wow-btn, .gm-menu-btn, .ah-bottom-tab):not(:disabled):hover {
+  border-color: #c4a068;
+  filter: brightness(1.15);
+}
+
+:root[data-interface-theme="forever"] .ah-bottom-tab.active {
+  border-color: #b48b50;
+  background: var(--forever-active-tab) center / 100% 100% no-repeat, linear-gradient(#51371b, #221408);
+  color: #fff7dc;
+}
+
+:root[data-interface-theme="forever"] .character-tab {
+  border-color: transparent;
+  background: url("/azerothexperience/assets/forever/mode-tab-frame.png") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 4px #000a);
+  box-shadow: none;
+}
+
+:root[data-interface-theme="forever"] .character-tab.active img {
+  outline: 1px solid #ffd375;
+  box-shadow: 0 0 7px #d99a464f;
+}
+
+:root[data-interface-theme="forever"] .character-tab:is(:hover, :focus-visible, .active) {
+  filter: brightness(1.19) drop-shadow(0 3px 4px #000a);
+}
+
+:root[data-interface-theme="forever"] :is(.wow-btn-skin, .ah-bottom-tab .tab-skin) { visibility: hidden; }
+:root[data-interface-theme="forever"] .wow-btn:disabled { opacity: .55; }
+:root[data-interface-theme="forever"] .wow-btn:focus-visible { outline: 1px solid #d9b170; }
+
+:root[data-interface-theme="forever"] :is(.character-gear-slot, .bag-cell) {
+  background: #18110b var(--forever-slot) center / 100% 100% no-repeat;
+}
+
+:root[data-interface-theme="forever"] .character-gear-slot.is-empty { opacity: .9; }
+:root[data-interface-theme="forever"] .character-gear-slot[data-gear-slot="ammo"] {
+  background-image: url("/azerothexperience/assets/forever/paperdoll-ammo.png");
+}
+
+:root[data-interface-theme="forever"] .character-preview:has(.character-armory-render:not([hidden])) {
+  background: radial-gradient(ellipse at 50% 80%, #86673535, #130e09d9), var(--forever-stone) center / 260px auto;
+}
+
+:root[data-interface-theme="forever"] .character-attributes-scroll { scrollbar-color: #9d784a #221609; }
+
+:root[data-interface-theme="forever"] .character-stat-group h5 {
+  padding: 4px 6px;
+  border: 1px solid #5f482b;
+  border-image: url("/azerothexperience/assets/forever/paperdoll-stats.png") 8 fill / 6px stretch;
+  background-color: #18110b;
+  color: #f2dbad;
+  text-align: center;
+}
+
+:root[data-interface-theme="forever"] .character-readout div:nth-child(even) { background: #92713c16; }
+
+:root[data-interface-theme="forever"] .wow-tooltip {
+  border-image: var(--forever-rim) 28 / 7px stretch;
+  background: #160f09f7;
+}
+
+:root[data-interface-theme="forever"] :is(.tt-corner, .tt-edge) { visibility: hidden; }
+
+:root[data-interface-theme="forever"] :is(.menubar-bg-tiles, .menubar-endcap) { visibility: hidden; }
+
+:root[data-interface-theme="forever"] .menubar-backing {
+  border: 1px solid #735d40;
+  border-image: var(--forever-rim) 28 / 7px stretch;
+  border-radius: 5px;
+  background: var(--forever-panel-fill);
+}
+
+:root[data-interface-theme="forever"] :is(.menubar-xp-track, .menubar-latency-fill) { border-radius: 3px; }
+:root[data-interface-theme="forever"] .spell-slot { box-shadow: 0 0 0 1px #66533b; }
+:root[data-interface-theme="forever"] .spell-slot.empty {
+  background: url("/azerothexperience/assets/forever/action-slot.png") center / 100% 100%;
+}

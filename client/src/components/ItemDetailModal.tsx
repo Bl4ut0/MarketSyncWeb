@@ -47,6 +47,10 @@ interface ItemDetailModalProps {
   /** Current snapshot, for the every-market table and recipe margins. */
   snapshotPath?: string;
   marketStats?: MarketStats | null;
+  /** Expands the compact popup into the full-page per-item analytics view. */
+  onExpandFullPage?: () => void;
+  /** Shareable link for the current item (latest or archive). */
+  directLinkUrl?: string;
 }
 
 export function ItemDetailModal({
@@ -74,9 +78,12 @@ export function ItemDetailModal({
   onQuickAlert,
   snapshotPath,
   marketStats,
+  onExpandFullPage,
+  directLinkUrl,
 }: ItemDetailModalProps) {
   const [qty, setQty] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const closeButton = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -104,6 +111,7 @@ export function ItemDetailModal({
   useEffect(() => {
     setQty(1);
     setAddedFeedback(false);
+    setCopiedLink(false);
   }, [itemKey, item?.variants]);
 
   useEffect(() => {
@@ -194,15 +202,49 @@ export function ItemDetailModal({
             )}
           </div>
         </div>
-        {!mobile && <button
-          ref={closeButton}
-          type="button"
-          className="ms-btn ms-btn-ghost"
-          onClick={onClose}
-          aria-label="Close item details"
-        >
-          ✕
-        </button>}
+        {!mobile && (
+          <div className="ms-detail-header-actions">
+            {onExpandFullPage && (
+              <button
+                type="button"
+                className="ms-btn ms-btn-secondary ms-btn-xs"
+                data-testid="expand-item-analytics-btn"
+                onClick={onExpandFullPage}
+                title="Open full-page per-item analytics"
+              >
+                Full Analytics ⤢
+              </button>
+            )}
+            {directLinkUrl && (
+              <button
+                type="button"
+                className="ms-btn ms-btn-ghost ms-btn-xs"
+                data-testid="copy-item-link-btn"
+                onClick={() => {
+                  const absolute = `${window.location.origin}${directLinkUrl}`;
+                  if (navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(absolute).then(() => {
+                      setCopiedLink(true);
+                      window.setTimeout(() => setCopiedLink(false), 1800);
+                    }).catch(() => undefined);
+                  }
+                }}
+                title="Copy direct link to this item"
+              >
+                {copiedLink ? 'Copied ✓' : 'Link'}
+              </button>
+            )}
+            <button
+              ref={closeButton}
+              type="button"
+              className="ms-btn ms-btn-ghost"
+              onClick={onClose}
+              aria-label="Close item details"
+            >
+              ✕
+            </button>
+          </div>
+        )}
       </div>
 
       {!mobile && onViewParent && (

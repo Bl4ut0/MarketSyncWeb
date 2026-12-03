@@ -18,8 +18,17 @@ describe('market stats', () => {
       scan(2, { 100: [510, 90] }), // relisted: nothing counted
       scan(3, { 100: [530, 70] }), // 20 gone
     ]);
-    // 40 units over 3 paired hours: 320 a day; 70 listed clears in under a day.
-    expect(stats[100]).toMatchObject({ soldPerDay: 320, listed: 70, observations: 4, typicalPrice: 515 });
+    // 40 units over 3 paired hours: 320 a day; 10 restocked over 3 paired hours: 80 a day.
+    expect(stats[100]).toMatchObject({
+      soldPerDay: 320,
+      restockedPerDay: 80,
+      listed: 70,
+      observations: 4,
+      totalScans: 4,
+      typicalPrice: 515,
+      minPrice24h: 500,
+      maxPrice24h: 530,
+    });
     expect(stats[100]!.shelfDays).toBeCloseTo(70 / 320, 6);
   });
 

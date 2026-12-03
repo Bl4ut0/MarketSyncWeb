@@ -115,10 +115,11 @@ async function runFailoverCron(
     );
   }
 
-  // Daily failover check (after 06:20 UTC)
-  if (isDailyTick && now.getUTCHours() >= 7) {
+  // Daily failover for the Data packs workflow (scheduled 07:10 UTC). Waits until 09:00 so a
+  // late GitHub schedule is not doubled, since each run uploads to CurseForge.
+  if (isDailyTick && now.getUTCHours() >= 9) {
     const dailyRes = await fetch(
-      'https://api.github.com/repos/Bl4ut0/MarketSyncData/actions/workflows/daily-compile.yml/runs?per_page=1',
+      'https://api.github.com/repos/Bl4ut0/MarketSyncData/actions/workflows/data-packs.yml/runs?per_page=1',
       { headers },
     );
     let shouldDispatchDaily = true;
@@ -134,7 +135,7 @@ async function runFailoverCron(
 
     if (shouldDispatchDaily) {
       await fetch(
-        'https://api.github.com/repos/Bl4ut0/MarketSyncData/actions/workflows/daily-compile.yml/dispatches',
+        'https://api.github.com/repos/Bl4ut0/MarketSyncData/actions/workflows/data-packs.yml/dispatches',
         {
           method: 'POST',
           headers: { ...headers, 'Content-Type': 'application/json' },

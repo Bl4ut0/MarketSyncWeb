@@ -19,10 +19,12 @@ const ARMORY_NAME = /^[\p{L}\p{M}'-]{2,24}$/u;
 const GEAR_SLOTS = {
   left: ["Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist"],
   right: ["Hands", "Waist", "Legs", "Feet", "Finger 1", "Finger 2", "Trinket 1", "Trinket 2"],
-  weapons: ["Main Hand", "Off Hand", "Ranged"],
+  weapons: ["Main Hand", "Off Hand", "Ranged", "Ammo"],
 };
 const SLOT_ALIASES = new Map([
-  ["shoulders", "shoulder"], ["cloak", "back"], ["wrists", "wrist"], ["rangedright", "ranged"],
+  ["shoulders", "shoulder"], ["cloak", "back"], ["body", "shirt"], ["wrists", "wrist"],
+  ["secondaryhand", "offhand"], ["rangedright", "ranged"], ["relic", "ranged"],
+  ["ammunition", "ammo"], ["projectile", "ammo"], ["projectiles", "ammo"],
 ]);
 const STAT_GROUPS = [
   ["Base Stats", [
@@ -95,18 +97,19 @@ function unavailable(section, sections) {
 }
 
 function slotKey(label) {
-  const key = String(label ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = String(label ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/slot$/, "");
   return SLOT_ALIASES.get(key) ?? key;
 }
 
 function gearSlot(label, index) {
+  const key = slotKey(label);
   const item = index >= 0 ? sheet.equipment[index] : null;
-  if (!item) return `<span class="character-gear-slot is-empty" data-wow-tooltip="${escapeHtml(label)}" data-wow-tooltip-detail="Empty slot"></span>`;
+  if (!item) return `<span class="character-gear-slot is-empty" data-gear-slot="${key}" data-wow-tooltip="${escapeHtml(label)}" data-wow-tooltip-detail="Empty slot"></span>`;
   const name = item.name || `Item #${item.itemId ?? "?"}`;
   const title = `${label} — ${name}`;
   const color = getArmoryItemQualityColor(item.quality);
   const initials = name.split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
-  return `<button type="button" class="character-gear-slot" style="--item-quality: ${color}" data-character-gear="${index}"
+  return `<button type="button" class="character-gear-slot" style="--item-quality: ${color}" data-gear-slot="${key}" data-character-gear="${index}"
     data-character-slot="${escapeHtml(label)}" aria-label="${escapeHtml(title)}"
     aria-controls="characterItemInspector" aria-expanded="false">
     <span aria-hidden="true">${escapeHtml(initials)}</span>${item.iconUrl ? `<img src="${escapeHtml(item.iconUrl)}" alt="" draggable="false" />` : ""}
@@ -118,7 +121,8 @@ function renderGear(character) {
   const seen = new Set();
   const slots = (labels) => labels.map((label) => {
     const key = slotKey(label);
-    const index = equipment.findIndex((item, i) => !seen.has(i) && (slotKey(item.slotType) === key || slotKey(item.slot) === key));
+    let index = equipment.findIndex((item, i) => !seen.has(i) && slotKey(item.slotType) === key);
+    if (index < 0) index = equipment.findIndex((item, i) => !seen.has(i) && slotKey(item.slot) === key);
     if (index >= 0) seen.add(index);
     return gearSlot(label, index);
   }).join("");
@@ -131,16 +135,16 @@ function renderGear(character) {
   return `<section class="character-gear" aria-label="Equipped items">
     <h4>Equipment</h4>
     <div class="character-paper-doll">
-      <div class="character-gear-column">${left}</div>
+      <div class="character-gear-column character-gear-left">${left}</div>
       <div class="character-preview">
         ${gameStream ? '<video class="character-live-preview" aria-label="Shared game window" autoplay muted playsinline></video>' : `
           <img data-character-portrait class="character-preview-portrait" src="${escapeHtml(characterPortrait(character))}" alt="" draggable="false"${render ? " hidden" : ""} />
           ${render ? `<img class="character-armory-render" src="${escapeHtml(render)}" alt="${escapeHtml(formatCharacterDisplayName(character))} in the Armory" draggable="false" />` : ""}`}
       </div>
-      <div class="character-gear-column">${right}</div>
+      <div class="character-gear-column character-gear-right">${right}</div>
+      <div class="character-gear-row character-weapon-row" role="group" aria-label="Weapons and ammunition">${weapons}</div>
     </div>
-    <div class="character-gear-row">${weapons}</div>
-    ${extras ? `<div class="character-gear-row" aria-label="Additional equipped items">${extras}</div>` : ""}
+    ${extras ? `<div class="character-gear-row character-extra-gear" role="group" aria-label="Additional equipped items">${extras}</div>` : ""}
     ${equipment.length || (!sheet && status) ? "" : `<p class="character-equipment-status">${sheet
       ? unavailable("equipment", sheet.sections) : "Armory equipment is available for Forever characters."}</p>`}
   </section>`;
@@ -264,14 +268,18 @@ async function startGameShare() {
 function renderCharacterWindow() {
   const character = getActiveCharacter();
   const panel = document.getElementById("characterWindowContent");
+  const summary = document.getElementById("characterHeaderSummary");
   const portrait = document.getElementById("characterWindowPortrait");
+  const profileIcon = document.getElementById("characterProfileTabIcon");
   const attributesScroll = panel.querySelector(".character-attributes-scroll")?.scrollTop ?? 0;
   portrait.hidden = !character;
-  if (character) {
-    const avatar = sheet?.media?.avatarUrl;
-    portrait.toggleAttribute("data-armory-avatar", Boolean(avatar));
-    portrait.src = avatar || characterPortrait(character);
+  const avatar = character ? sheet?.media?.avatarUrl : null;
+  const portraitSource = avatar || (character ? characterPortrait(character) : `${PORTRAIT_TEXTURES}/TEMPORARYPORTRAIT-MALE-HUMAN.PNG`);
+  for (const image of [portrait, profileIcon]) {
+    image.toggleAttribute("data-armory-avatar", Boolean(avatar));
+    if (image.getAttribute("src") !== portraitSource) image.src = portraitSource;
   }
+  summary.hidden = !character;
 
   if (!sheet) currentTab = "profile";
   for (const tab of document.querySelectorAll("[data-character-tab]")) {
@@ -285,6 +293,7 @@ function renderCharacterWindow() {
   panel.setAttribute("aria-labelledby", `characterTab-${currentTab}`);
   panel.setAttribute("aria-busy", String(Boolean(request)));
   if (!character) {
+    summary.replaceChildren();
     panel.innerHTML = isOAuth()
       ? `<p>Select a character to view their sheet.</p>${action("switch", "Choose Character")}`
       : `<p>Sign in with Battle.net to view your character and Armory equipment.</p>${action("login", "Log In with Battle.net")}`;
@@ -301,14 +310,12 @@ function renderCharacterWindow() {
     const shareAction = gameStream ? action("stop-share", "Stop Sharing", "Return to the Armory view.") :
       action("share", capturePending ? "Choose a Window…" : "Share Game Window",
         "Choose your game window to see it live here.\nThe feed is only shown in this browser tab.", capturePending);
-    panel.innerHTML = `<div class="character-heading">
-      <div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(labels)}</p>
+    summary.innerHTML = `<div class="character-identity"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(labels)}</p>
       <p class="character-realm">${escapeHtml(realmLabels.join(" · "))}${sheet?.guild?.name ? ` · ${escapeHtml(sheet.guild.name)}` : ""}</p></div>
       <div class="character-actions">${action("switch", "Switch Character")}
         ${needsSignIn ? action("login", "Log In with Battle.net") : armoryAvailable(character) && !request ? action("refresh", "Refresh Armory") : ""}
-        ${canShare ? shareAction : ""}</div>
-    </div>
-    ${status || captureStatus ? `<p class="character-armory-status" role="status">${escapeHtml([status, captureStatus].filter(Boolean).join(" "))}</p>` : ""}
+        ${canShare ? shareAction : ""}</div>`;
+    panel.innerHTML = `${status || captureStatus ? `<p class="character-armory-status" role="status">${escapeHtml([status, captureStatus].filter(Boolean).join(" "))}</p>` : ""}
     ${currentTab === "profile" ? renderProfile(character) : `<div class="character-section-scroll">${renderers[currentTab]()}</div>`}`;
   }
   const video = panel.querySelector(".character-live-preview");
@@ -319,6 +326,7 @@ function renderCharacterWindow() {
   panel.querySelectorAll("[data-character-gear]").forEach((button) => {
     bindArmoryItemTooltip(button, sheet.equipment[Number(button.dataset.characterGear)], button.dataset.characterSlot);
   });
+  summary.querySelectorAll(".wow-btn").forEach(skinWowButton);
   panel.querySelectorAll(".wow-btn").forEach(skinWowButton);
 }
 

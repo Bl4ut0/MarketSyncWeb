@@ -256,7 +256,7 @@ export function CraftProfitPanel({
   const [professionId, setProfessionId] = useState(171);
   const [search, setSearch] = useState('');
   const [batches, setBatches] = useState(1);
-  const [strategy, setStrategy] = useState<CraftStrategy>('lowest');
+  const [strategy, setStrategy] = useState<CraftStrategy>('buy');
   const [saleTarget, setSaleTarget] = useState<CraftSaleTarget>('ah');
   const [sortBy, setSortBy] = useState<CraftSortKey>('profit_desc');
   const [priceMode, setPriceMode] = useState<CraftPriceMode>('lowest');

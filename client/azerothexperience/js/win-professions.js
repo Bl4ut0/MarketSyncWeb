@@ -7,13 +7,52 @@ import { bringToFront, makeDraggable, syncWindowVisibility } from "./layout.js";
 import {
   createCraftEvaluator,
   DEFAULT_ITEM_ICON,
+  getCachedWowheadTooltipMeta,
   getItemIconUrl,
   loadCraftData,
   PROFESSION_ICONS,
+  snapshotClient,
   visibleProfessions,
 } from "./live-engine.js";
 import { bus, state } from "./state.js";
 import { formatMoneyHTML, formatMoneyText, playSfx } from "./utils.js";
+
+let profHydrateReqSeq = 0;
+
+function resolveProfIcon(itemId, quotes) {
+  const cached = getCachedWowheadTooltipMeta(itemId, state.flavor);
+  const slug = cached?.icon || quotes?.[itemId]?.icon || DEFAULT_ITEM_ICON;
+  return getItemIconUrl(slug);
+}
+
+function hydrateSelectedRecipeIcons(sel, quotes) {
+  const needed = new Set();
+  const check = (id) => {
+    if (!id || id <= 0) return;
+    if (!getCachedWowheadTooltipMeta(id, state.flavor)?.icon && !quotes?.[id]?.icon) {
+      needed.add(id);
+    }
+  };
+  check(sel.recipe.itemId);
+  for (const m of sel.materials) check(m.itemId);
+  if (needed.size === 0) return;
+
+  const reqId = ++profHydrateReqSeq;
+  const flavorAtStart = state.flavor;
+  void snapshotClient
+    .hydrateWowheadItems([...needed], flavorAtStart)
+    .then((hydrated) => {
+      if (
+        reqId === profHydrateReqSeq &&
+        flavorAtStart === state.flavor &&
+        state.windows.prof &&
+        Object.keys(hydrated).length > 0
+      ) {
+        renderProfessionsWindow();
+      }
+    })
+    .catch(() => {});
+}
 
 export function renderProfessionsWindow() {
   const pillsEl = document.getElementById("profPills");
@@ -23,8 +62,18 @@ export function renderProfessionsWindow() {
   const grid = document.getElementById("profReagentsGrid");
   const titleEl = document.getElementById("profWindowTitle");
   const modeBtn = document.getElementById("profSaleModeBtn");
+  const strategyBtn = document.getElementById("profStrategyBtn");
 
   modeBtn.textContent = state.prof.saleMode === "vendor" ? "Vendor (0%)" : "AH Sale (-5%)";
+  const strategy = state.prof.strategy === "lowest" ? "lowest" : "buy";
+  if (strategyBtn) {
+    strategyBtn.textContent = strategy === "lowest" ? "Sub-Craft" : "Buy AH";
+    strategyBtn.classList.toggle("subcraft", strategy === "lowest");
+    strategyBtn.title =
+      strategy === "lowest"
+        ? "Sub-Craft mode: uses cheapest recursive craft/smelt/transmute path when cheaper than buying on AH. Click to switch back to direct AH prices."
+        : "Buy AH mode: prices every reagent directly from the active Auction House or Vendor. Click to allow recursive sub-crafting.";
+  }
 
   if (state.craftLoading) {
     titleEl.textContent = "Professions — Loading...";
@@ -82,7 +131,7 @@ export function renderProfessionsWindow() {
   const evaluated = catalog.recipes
     .filter((r) => r.profession === activeProf.id)
     .map((r) => {
-      const est = evaluate(r, 1, "lowest");
+      const est = evaluate(r, 1, strategy);
       const activeProfit = mode === "vendor" ? est.vendorProfit : est.profit;
       const activeRoi = mode === "vendor" ? est.vendorRoi : est.roi;
       return { est, activeProfit, activeRoi };
@@ -129,30 +178,52 @@ export function renderProfessionsWindow() {
   const outQuote = quotes[sel.recipe.itemId];
   const outName = catalog.items[sel.recipe.itemId] || outQuote?.name || sel.recipe.name;
 
-  document.getElementById("profDetIcon").src = getItemIconUrl(outQuote?.icon || DEFAULT_ITEM_ICON);
-  detName.textContent = sel.recipe.name;
+  document.getElementById("profDetIcon").src = resolveProfIcon(sel.recipe.itemId, quotes);
+  detName.textContent = sel.output > 1 ? `${sel.recipe.name} (×${sel.output})` : sel.recipe.name;
 
   const ahColor = (sel.profit ?? -1) >= 0 ? "#1eff00" : "#ff4a4a";
   const venColor = (sel.vendorProfit ?? -1) >= 0 ? "#1eff00" : "#ff4a4a";
+  const yieldSuffix = sel.output > 1 ? ` ea (×${sel.output})` : "";
   detMetrics.innerHTML = `
-    <div>Cost: ${sel.cost !== null ? formatMoneyHTML(sel.cost, true) : "—"} · AH: ${sel.unitSalePrice !== null ? formatMoneyHTML(sel.unitSalePrice, true) : "—"}</div>
+    <div>Cost: ${sel.cost !== null ? formatMoneyHTML(sel.cost, true) : "—"} · AH: ${sel.unitSalePrice !== null ? `${formatMoneyHTML(sel.unitSalePrice, true)}${yieldSuffix}` : "—"}</div>
     <div>AH Profit: <b style="color:${ahColor}">${sel.profit !== null ? formatMoneyHTML(sel.profit, true, true) : "—"}</b> · Vendor: <b style="color:${venColor}">${sel.vendorProfit !== null ? formatMoneyHTML(sel.vendorProfit, true, true) : "—"}</b></div>
   `;
 
   grid.innerHTML = "";
-  sel.materials.slice(0, 4).forEach((m) => {
+  sel.materials.forEach((m) => {
     const rName = catalog.items[m.itemId] || quotes[m.itemId]?.name || `Item #${m.itemId}`;
-    const rIcon = getItemIconUrl(quotes[m.itemId]?.icon || DEFAULT_ITEM_ICON);
+    const rIcon = resolveProfIcon(m.itemId, quotes);
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "ts-reagent-chip";
     const isVendor = m.source === "vendor";
+    const isCraft = m.source === "craft";
+    const isSurplus = m.source === "surplus";
     const costTxt = m.cost !== null ? formatMoneyText(m.cost) : "Unpriced";
+    const srcLabel = isVendor
+      ? "Vendor"
+      : isCraft
+        ? "Craft"
+        : isSurplus
+          ? "Surplus"
+          : m.source === "missing"
+            ? "Unpriced"
+            : "AH";
+    const srcClass = isVendor ? "vendor" : isCraft ? "craft" : "";
+    const directAh = quotes[m.itemId]?.price;
+    if (isCraft && m.craft) {
+      const ahNote = directAh ? ` · Direct AH: ${formatMoneyText(directAh * m.quantity)}` : "";
+      chip.title = `Sub-crafted via ${m.craft.name} (${costTxt})${ahNote}. Tap to search ${rName} on AH.`;
+    } else if (isVendor) {
+      chip.title = `Available from vendors (${costTxt} for ${m.quantity}x).`;
+    } else {
+      chip.title = `Tap to search ${rName} on AH.`;
+    }
     chip.innerHTML = `
       <img src="${rIcon}" alt="" />
       <div class="ts-reagent-info">
         <span class="ts-reagent-name">${m.quantity}x ${rName}</span>
-        <span class="ts-reagent-src ${isVendor ? "vendor" : ""}">${isVendor ? "Vendor" : "AH"}: ${costTxt}</span>
+        <span class="ts-reagent-src ${srcClass}">${m.source === "missing" ? "Unpriced" : `${srcLabel}: ${costTxt}`}</span>
       </div>
     `;
     chip.addEventListener("click", () => {
@@ -160,11 +231,17 @@ export function renderProfessionsWindow() {
       if (isVendor) {
         addChatMessage(`${rName} is available from vendors (${costTxt} for ${m.quantity}x).`, "info");
       } else {
+        if (isCraft && m.craft) {
+          const ahNote = directAh ? ` (Direct AH: ${formatMoneyText(directAh * m.quantity)})` : "";
+          addChatMessage(`${rName} priced via sub-craft "${m.craft.name}" at ${costTxt}${ahNote}.`, "info");
+        }
         bus.emit("ah:search", rName);
       }
     });
     grid.appendChild(chip);
   });
+
+  hydrateSelectedRecipeIcons(sel, quotes);
 
   document.getElementById("profSearchOutputBtn").onclick = () => {
     playSfx("click");
@@ -177,6 +254,12 @@ export function initProfessions() {
 
   document.getElementById("profSaleModeBtn").addEventListener("click", () => {
     state.prof.saleMode = state.prof.saleMode === "ah" ? "vendor" : "ah";
+    playSfx("click");
+    renderProfessionsWindow();
+  });
+
+  document.getElementById("profStrategyBtn")?.addEventListener("click", () => {
+    state.prof.strategy = state.prof.strategy === "lowest" ? "buy" : "lowest";
     playSfx("click");
     renderProfessionsWindow();
   });

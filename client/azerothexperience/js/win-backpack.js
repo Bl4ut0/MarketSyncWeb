@@ -1,7 +1,6 @@
 /* ==========================================================================
-   WINDOW 4 MODULE: Draggable Touch-Capable Multi-Bag System (All 5 Bags Openable)
-   - All 5 Action Bar bags can be opened simultaneously & dragged independently
-   - Authentic Blizzard ContainerFrame artwork for 14 / 16 / 20-slot bags
+   INVENTORY: Draggable Touch-Capable Multi-Bag System
+   - An independent window for each equipped bag in either interface theme
    - Desktop Mouse Drag + Mobile Touch Drag: move items between ANY open bags or Action Bar bag slots
    - Tap = Search AH | Right-Click / Long-Press (420ms) = Prep Auction | Shift-Click = Remove
    ========================================================================== */
@@ -14,7 +13,7 @@ import {
 import { GM_ITEM, QUALITY_COLOR, resolveBagIconSrc } from "./data.js";
 import { addChatMessage } from "./chat.js";
 import {
-  bringElementToFront,
+  bringToFront,
   layoutHUD,
   makeElementDraggable,
   syncWindowVisibility,
@@ -120,8 +119,7 @@ export function addToActiveBag(listing, explicitBagKey = null) {
   });
   state.activeBag = bagKey;
   state.openBags[bagKey] = true;
-  const nodes = bagNodes.get(bagKey);
-  if (nodes?.shell) bringElementToFront(nodes.shell);
+  bringToFront(bagKey);
   playSfx("coin");
   addChatMessage(`Added <span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${listing.name}]</span> to ${bag.label}.`, "info");
   if (isOAuth()) scheduleCloudPreferencesSync();
@@ -159,9 +157,9 @@ export function renderBag(bagKey) {
     bgImage,
   } = nodes;
 
-  shell.style.height = `${bag.height}px`;
+  shell.style.setProperty("--bag-height", `${bag.height}px`);
   shell.setAttribute("aria-label", bag.label);
-  grid.style.top = `${bag.gridTop}px`;
+  grid.style.setProperty("--bag-grid-top", `${bag.gridTop}px`);
   if (bgSvg) bgSvg.setAttribute("viewBox", `65 1 191 ${bag.height}`);
   if (bgImage) bgImage.setAttribute("href", bag.bgTexture);
   if (titleEl) titleEl.textContent = bag.label;
@@ -415,8 +413,8 @@ function buildBagWindow(bagKey) {
   const shell = document.createElement("aside");
   shell.className = "window-shell backpack-window";
   shell.dataset.bag = bagKey;
+  shell.setAttribute("role", "dialog");
   shell.setAttribute("aria-label", bag.label);
-  shell.style.height = `${bag.height}px`;
   shell.hidden = !state.openBags[bagKey];
 
   shell.innerHTML = `
@@ -430,7 +428,7 @@ function buildBagWindow(bagKey) {
       <div class="bag-title">${bag.label}</div>
     </div>
     <button type="button" class="ah-close-btn bag-close-btn" title="Close ${bag.label}" aria-label="Close ${bag.label}"></button>
-    <div class="bag-grid" style="top:${bag.gridTop}px;"></div>
+    <div class="bag-grid"></div>
     <div class="bag-money-strip"${bag.hasMoney ? "" : " hidden"}></div>
   `;
 
@@ -445,7 +443,6 @@ function buildBagWindow(bagKey) {
 
   shell.addEventListener("pointerdown", () => {
     state.activeBag = bagKey;
-    bringElementToFront(shell);
   });
 
   makeElementDraggable(dragHandle, shell, (pos) => {
@@ -485,6 +482,7 @@ export function initBackpack() {
   renderBackpack();
   renderBackpackMoney();
 
+  bus.on("interface:changed", layoutHUD);
   bus.on("money:changed", renderBackpackMoney);
   bus.on("bag:changed", renderBackpack);
   bus.on("bagIcons:changed", renderBackpack);

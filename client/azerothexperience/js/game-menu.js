@@ -30,6 +30,7 @@ import {
   resolveBagIconSrc,
 } from "./data.js";
 import { openGlueScreen } from "./glue-screens.js";
+import { initInterfaceTheme } from "./interface-theme.js";
 import { bringToFront, layoutHUD, makeDraggable, syncWindowVisibility } from "./layout.js";
 import { resolveItemIconSrc, snapshotClient } from "./live-engine.js";
 import {
@@ -1384,6 +1385,7 @@ export function closeTopmostGameMenuModal() {
 }
 
 export function initGameMenu() {
+  initInterfaceTheme();
   // Game Menu button bindings
   document.getElementById("gmSceneBtn")?.addEventListener("click", () => {
     playSfx("click");

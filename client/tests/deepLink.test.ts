@@ -74,4 +74,25 @@ describe('deep links', () => {
     expect(blockPathForRoute(route)).toBe('datasets/forever/2026-11-25/17-00.json');
     expect(blockPathForRoute(parseDeepLink('/ah/forever/pvp/alliance/2026-11-25')!)).toBeUndefined();
   });
+
+  it('parses and builds /details full-page item analytics links', () => {
+    const latestDetails = parseDeepLink('/item/forever/pvp/horde/252594/details');
+    expect(latestDetails).toEqual({
+      action: 'item', flavor: 'forever', ruleset: 'pvp', faction: 'Horde',
+      itemKey: '252594', details: true,
+    });
+    expect(buildDeepLink(latestDetails!)).toBe('/item/forever/pvp/horde/252594/details');
+
+    const archivedDetails = parseDeepLink('/item/forever/pvp/horde/19999:832/2026-11-25/17/details');
+    expect(archivedDetails).toEqual({
+      action: 'item', flavor: 'forever', ruleset: 'pvp', faction: 'Horde',
+      itemKey: '19999:832', date: '2026-11-25', hour: '17', details: true,
+    });
+    expect(buildDeepLink(archivedDetails!)).toBe('/item/forever/pvp/horde/19999:832/2026-11-25/17/details');
+    expect(blockPathForRoute(archivedDetails!)).toBe('datasets/forever/2026-11-25/17-00.json');
+
+    expect(parseDeepLink('/ah/forever/pvp/horde/details')).toBeNull();
+    expect(parseDeepLink('/analytics/forever/pvp/horde/details')).toBeNull();
+    expect(parseDeepLink('/item/forever/pvp/horde/252594/details/extra')).toBeNull();
+  });
 });

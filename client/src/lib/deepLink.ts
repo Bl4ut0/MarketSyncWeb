@@ -5,7 +5,7 @@ import type { FactionPartition, FlavorId } from '@marketsync/shared';
 //
 //   /ah/<flavor>/<ruleset>/<faction>[/<date>[/<hour>]]
 //   /analytics/<flavor>/<ruleset>/<faction>[/<date>[/<hour>]]
-//   /item/<flavor>/<ruleset>/<faction>/<itemKey>[/<date>[/<hour>]]
+//   /item/<flavor>/<ruleset>/<faction>/<itemKey>[/<date>[/<hour>]][/details]
 //
 //   flavor   forever | classicEra | anniversary | classic | retail
 //   ruleset  pvp | normal | roleplay | roleplaypvp | hardcore, or a connected-realm slug
@@ -14,8 +14,10 @@ import type { FactionPartition, FlavorId } from '@marketsync/shared';
 //   itemKey  "13464" or a suffix variant "19999:832"
 //   date     YYYY-MM-DD (UTC scan day)
 //   hour     HH (00-23), the hourly snapshot inside that day
+//   details  optional trailing segment for the full-page item analytics view
 //
 // Example: /item/forever/pvp/alliance/13464/2026-11-25/17
+// Example: /item/forever/pvp/horde/252594/details
 
 export type DeepLinkAction = 'ah' | 'analytics' | 'item';
 
@@ -27,6 +29,7 @@ export interface DeepLinkRoute {
   itemKey?: string;
   date?: string;
   hour?: string;
+  details?: boolean;
 }
 
 const ACTIONS: readonly DeepLinkAction[] = ['ah', 'analytics', 'item'];
@@ -85,6 +88,10 @@ export function parseDeepLink(pathname: string): DeepLinkRoute | null {
     if (!itemKey || !ITEM_KEY_PATTERN.test(itemKey)) return null;
     route.itemKey = itemKey;
     tail = after;
+    if (tail.length > 0 && tail[tail.length - 1]?.toLowerCase() === 'details') {
+      route.details = true;
+      tail = tail.slice(0, -1);
+    }
   }
 
   const [date, hour, ...extra] = tail;
@@ -109,6 +116,9 @@ export function buildDeepLink(route: DeepLinkRoute): string {
   if (route.date) {
     parts.push(route.date);
     if (route.hour) parts.push(route.hour);
+  }
+  if (route.action === 'item' && route.details) {
+    parts.push('details');
   }
   return '/' + parts.map((part) => encodeURIComponent(part).replace(/%3A/gi, ':')).join('/');
 }

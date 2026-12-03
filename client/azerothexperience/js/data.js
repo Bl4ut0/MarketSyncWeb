@@ -5,11 +5,32 @@
 import { getItemIconUrl } from "@marketsync/shared";
 
 export const TEX = "https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic";
-export const ICON = (name) => `${TEX}/ICONS/${name}`;
+export const LOCAL_CLASSIC = "/azerothexperience/assets/classic";
+
+// Serve inventory defaults with the app so the bag can render without a GitHub request.
+const BUNDLED_ITEM_ICONS = new Set([
+  "INV_Ingot_Thorium.PNG",
+  "INV_MISC_BAG_10_BLUE.PNG",
+  "INV_MISC_DUST_06.PNG",
+  "INV_MISC_RUNE_01.PNG",
+  "INV_Misc_Bag_10.PNG",
+  "INV_Misc_Bag_17.PNG",
+  "INV_Misc_Bag_EnchantedRunecloth.PNG",
+  "INV_Misc_Fish_02.PNG",
+  "INV_Misc_Herb_BlackLotus.PNG",
+  "INV_Misc_Herb_DreamFoil.PNG",
+  "INV_Misc_LeatherScrap_03.PNG",
+  "INV_Ore_Arcanite_01.PNG",
+  "INV_Potion_41.PNG",
+  "INV_Potion_76.PNG",
+  "INV_Sword_39.PNG",
+]);
+
+export const ICON = (name) => `${BUNDLED_ITEM_ICONS.has(name) ? LOCAL_CLASSIC : TEX}/ICONS/${name}`;
 export const COIN = {
-  g: `${TEX}/MONEYFRAME/UI-GoldIcon.PNG`,
-  s: `${TEX}/MONEYFRAME/UI-SilverIcon.PNG`,
-  c: `${TEX}/MONEYFRAME/UI-CopperIcon.PNG`,
+  g: `${LOCAL_CLASSIC}/MONEYFRAME/UI-GoldIcon.PNG`,
+  s: `${LOCAL_CLASSIC}/MONEYFRAME/UI-SilverIcon.PNG`,
+  c: `${LOCAL_CLASSIC}/MONEYFRAME/UI-CopperIcon.PNG`,
 };
 
 export const TAB_ART = {
@@ -678,11 +699,11 @@ export function getDefaultSceneForFaction(faction) {
 }
 
 export const DEFAULT_BAG_ICONS = {
-  backpack: `${TEX}/Buttons/Button-Backpack-Up.PNG`,
-  bag1: `${TEX}/ICONS/INV_Misc_Bag_10.PNG`,
-  bag2: `${TEX}/ICONS/INV_Misc_Bag_17.PNG`,
-  bag3: `${TEX}/ICONS/INV_Misc_Bag_EnchantedRunecloth.PNG`,
-  bag4: `${TEX}/ICONS/INV_MISC_BAG_10_BLUE.PNG`,
+  backpack: `${LOCAL_CLASSIC}/Buttons/Button-Backpack-Up.PNG`,
+  bag1: ICON("INV_Misc_Bag_10.PNG"),
+  bag2: ICON("INV_Misc_Bag_17.PNG"),
+  bag3: ICON("INV_Misc_Bag_EnchantedRunecloth.PNG"),
+  bag4: ICON("INV_MISC_BAG_10_BLUE.PNG"),
 };
 
 export const DEFAULT_BAG_TYPE_BY_SLOT = {
@@ -697,7 +718,7 @@ export const BAG_TYPE_PRESETS = [
     id: "runecloth-14",
     label: "Runecloth Bag",
     slots: 14,
-    bgTexture: `${TEX}/ContainerFrame/UI-Bag-3x4+2.PNG`,
+    bgTexture: `${LOCAL_CLASSIC}/ContainerFrame/UI-Bag-3x4+2.PNG`,
     height: 196,
     gridTop: 26,
     leadingSpacers: 2,
@@ -708,7 +729,7 @@ export const BAG_TYPE_PRESETS = [
     id: "travelers-16",
     label: "Traveler's Backpack",
     slots: 16,
-    bgTexture: `${TEX}/ContainerFrame/UI-Bag-4x4.PNG`,
+    bgTexture: `${LOCAL_CLASSIC}/ContainerFrame/UI-Bag-4x4.PNG`,
     height: 217,
     gridTop: 47,
     leadingSpacers: 0,
@@ -719,7 +740,7 @@ export const BAG_TYPE_PRESETS = [
     id: "mooncloth-16",
     label: "Mooncloth Bag",
     slots: 16,
-    bgTexture: `${TEX}/ContainerFrame/UI-Bag-4x4.PNG`,
+    bgTexture: `${LOCAL_CLASSIC}/ContainerFrame/UI-Bag-4x4.PNG`,
     height: 217,
     gridTop: 47,
     leadingSpacers: 0,
@@ -730,7 +751,7 @@ export const BAG_TYPE_PRESETS = [
     id: "enchanted-20",
     label: "Enchanted Runecloth Bag",
     slots: 20,
-    bgTexture: `${TEX}/ContainerFrame/UI-Bag-5x4.PNG`,
+    bgTexture: `${LOCAL_CLASSIC}/ContainerFrame/UI-Bag-5x4.PNG`,
     height: 255,
     gridTop: 47,
     leadingSpacers: 0,
@@ -741,7 +762,7 @@ export const BAG_TYPE_PRESETS = [
     id: "onyx-hide-20",
     label: "Onyx-Hide Bag",
     slots: 20,
-    bgTexture: `${TEX}/ContainerFrame/UI-Bag-5x4.PNG`,
+    bgTexture: `${LOCAL_CLASSIC}/ContainerFrame/UI-Bag-5x4.PNG`,
     height: 255,
     gridTop: 47,
     leadingSpacers: 0,
@@ -752,7 +773,7 @@ export const BAG_TYPE_PRESETS = [
     id: "core-felcloth-20",
     label: "Core Felcloth Bag",
     slots: 20,
-    bgTexture: `${TEX}/ContainerFrame/UI-Bag-5x4.PNG`,
+    bgTexture: `${LOCAL_CLASSIC}/ContainerFrame/UI-Bag-5x4.PNG`,
     height: 255,
     gridTop: 47,
     leadingSpacers: 0,

@@ -17,12 +17,20 @@ export interface ItemMarketStats {
   typicalPrice: number | null;
   /** Estimated units sold per day; null with less than an hour of paired scans. */
   soldPerDay: number | null;
+  /** Estimated units added/restocked per day across consecutive scans. */
+  restockedPerDay: number | null;
   /** Units listed in the newest scan that has the item. */
   listed: number;
   /** Days until the current listings would sell at that rate. */
   shelfDays: number | null;
   /** Scans that listed the item. */
   observations: number;
+  /** Total consecutive scans inspected in this 24h window. */
+  totalScans: number;
+  /** Lowest unit price seen across the 24h scan window. */
+  minPrice24h: number | null;
+  /** Highest lowest-unit-price seen across the 24h scan window. */
+  maxPrice24h: number | null;
 }
 
 export type MarketStats = Record<number, ItemMarketStats>;
@@ -66,9 +74,11 @@ export function computeMarketStats(samples: Iterable<MarketObservations>): Marke
   for (const scan of scans) for (const id of scan.items.keys()) ids.add(id);
 
   const stats: MarketStats = {};
+  const totalScans = scans.length;
   for (const itemId of ids) {
     const prices: number[] = [];
     let drops = 0;
+    let restocks = 0;
     let pairedHours = 0;
     let listed = 0;
     let previous: { timestamp: number; qty: number } | undefined;
@@ -84,18 +94,24 @@ export function computeMarketStats(samples: Iterable<MarketObservations>): Marke
       listed = qty;
       if (previous) {
         drops += Math.max(0, previous.qty - qty);
+        restocks += Math.max(0, qty - previous.qty);
         pairedHours += (scan.timestamp - previous.timestamp) / 3600;
       }
       previous = { timestamp: scan.timestamp, qty };
     }
     const soldPerDay = pairedHours >= 1 ? (drops * 24) / pairedHours : null;
+    const restockedPerDay = pairedHours >= 1 ? (restocks * 24) / pairedHours : null;
     stats[itemId] = {
       itemId,
       typicalPrice: median(prices),
       soldPerDay,
+      restockedPerDay,
       listed,
       shelfDays: soldPerDay && soldPerDay > 0 ? listed / soldPerDay : null,
       observations: prices.length,
+      totalScans,
+      minPrice24h: prices.length > 0 ? Math.min(...prices) : null,
+      maxPrice24h: prices.length > 0 ? Math.max(...prices) : null,
     };
   }
   return stats;

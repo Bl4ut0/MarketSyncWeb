@@ -24,8 +24,7 @@ export function bringToFront(winKey) {
     bringElementToFront(document.getElementById(id));
     return;
   }
-  const bagEl = document.querySelector(`.backpack-window[data-bag="${winKey}"]`);
-  if (bagEl) bringElementToFront(bagEl);
+  bringElementToFront(document.querySelector(`.backpack-window[data-bag="${winKey}"]`));
 }
 
 export function computeWindowScale() {
@@ -41,6 +40,29 @@ export function computeWindowScale() {
   const minScale = compact ? 0.42 : 0.68;
   const maxScale = vw >= 2000 ? 1.32 : 1.18;
   return Math.max(minScale, Math.min(maxScale, Math.min(1.06, baseFit) + state.uiZoom));
+}
+
+function stackBags(bags, vw, anchorY, scale, rightColumnTop, otherColumnTop) {
+  const width = 191 * scale;
+  const gap = 8 * scale;
+  const positions = [];
+  let x = vw - 14 - width;
+  let bottom = anchorY;
+  let top = rightColumnTop;
+
+  for (const { height } of bags) {
+    const scaledHeight = height * scale;
+    if (bottom < anchorY && bottom - scaledHeight < top) {
+      x -= width + gap;
+      bottom = anchorY;
+      top = otherColumnTop;
+    }
+    const y = bottom - scaledHeight;
+    if (x < 6 || y < top) return null;
+    positions.push({ x: Math.round(x), y: Math.round(y) });
+    bottom = y - gap;
+  }
+  return positions;
 }
 
 export function layoutHUD() {
@@ -69,8 +91,6 @@ export function layoutHUD() {
 
   const ahW = 832 * s, ahH = 447 * s;
   const profW = 352 * s, profH = 441 * s;
-  const bagScale = compact ? Math.max(0.75, cornerScale) : Math.min(1.08, cornerScale);
-  const bagW = 191 * bagScale;
 
   const sideBySide = !compact && state.windows.ah && state.windows.prof;
   const gap = Math.round(10 * s);
@@ -106,56 +126,48 @@ export function layoutHUD() {
   dealsShell.style.top = `${dealsPos.y}px`;
   dealsShell.style.transform = `scale(${dealsScale.toFixed(3)})`;
 
-  const utilityW = Math.min(704, vw - 24);
   for (const key of ["admin", "help", "character"]) {
     const utilityShell = document.getElementById(WINDOW_SHELL_IDS[key]);
+    const utilityW = utilityShell.offsetWidth || Math.min(704, vw - 24);
     const position = state.positions[key];
     const bottomLimit = key === "character" ? vh - barHeight - utilityShell.offsetHeight - 4 : vh - 120;
     utilityShell.style.left = `${Math.max(12, Math.min(vw - utilityW - 12, position?.x ?? (vw - utilityW) / 2))}px`;
     utilityShell.style.top = `${Math.max(12, Math.min(bottomLimit, position?.y ?? vh * 0.17))}px`;
   }
 
-  // Authentic Classic WoW multi-bag column stacking (bottom-right upwards, spilling into columns left)
-  const bagGapY = Math.round(8 * bagScale);
-  const bagGapX = Math.round(8 * bagScale);
+  // Stack individual bag windows from the bottom right, filling columns to the left.
+  const visibleBags = BAG_KEYS.flatMap((key) => {
+    const shell = document.querySelector(`.backpack-window[data-bag="${key}"]`);
+    return shell && !shell.hidden ? [{ shell, height: shell.offsetHeight, position: state.bagPositions[key] }] : [];
+  });
+  const docked = visibleBags.filter(({ position }) => !position);
+  let bagScale = compact ? Math.max(0.75, cornerScale) : Math.min(1.08, cornerScale);
   const bottomAnchorY = vh - barHeight - 16;
   const minimapClearY = Math.round(202 * cornerScale);
   const sideColMinY = Math.max(16, Math.round(compact ? 84 * cornerScale : 24));
+  let positions = stackBags(docked, vw, bottomAnchorY, bagScale, minimapClearY, sideColMinY);
 
-  let colIndex = 0;
-  let cursorBottomY = bottomAnchorY;
+  if (!positions) {
+    // A short viewport can run out of columns. Use the space beside the minimap
+    // and reduce the scale as needed to keep every open bag inside the viewport.
+    const top = Math.max(4, Math.min(sideColMinY, bottomAnchorY - 2));
+    const availableWidth = vw - 21;
+    const availableHeight = bottomAnchorY - top - 1;
+    bagScale = Math.min(bagScale, availableWidth / 191);
+    const columns = Math.max(1, Math.floor((availableWidth + 8 * bagScale) / (199 * bagScale)));
+    const rows = Math.ceil(docked.length / columns);
+    const tallest = Math.max(...docked.map(({ height }) => height));
+    const requiredHeight = rows * tallest + (rows - 1) * 8;
+    bagScale = Math.min(bagScale, availableHeight / requiredHeight);
+    positions = stackBags(docked, vw, bottomAnchorY, bagScale, top, top);
+  }
 
-  for (const bagKey of BAG_KEYS) {
-    const shell = document.querySelector(`.backpack-window[data-bag="${bagKey}"]`);
-    if (!shell) continue;
+  let index = 0;
+  for (const { shell, position } of visibleBags) {
+    const { x, y } = position ?? positions[index++];
     shell.style.transform = `scale(${bagScale.toFixed(3)})`;
-
-    if (!state.openBags[bagKey]) continue;
-
-    const customPos = state.bagPositions[bagKey];
-    if (customPos) {
-      shell.style.left = `${customPos.x}px`;
-      shell.style.top = `${customPos.y}px`;
-      continue;
-    }
-
-    const bagMeta = state.bags[bagKey];
-    const bagH = (bagMeta?.height || 237) * bagScale;
-    let colMinY = colIndex === 0 ? minimapClearY : sideColMinY;
-
-    // Move to the next column left if stacking above cursorBottomY would collide with top limit
-    if (cursorBottomY < bottomAnchorY && (cursorBottomY - bagH) < colMinY) {
-      colIndex += 1;
-      cursorBottomY = bottomAnchorY;
-      colMinY = sideColMinY;
-    }
-
-    const rawX = Math.round(vw - 14 - bagW - colIndex * (bagW + bagGapX));
-    const x = Math.max(6, rawX);
-    const y = Math.max(colMinY, Math.round(cursorBottomY - bagH));
     shell.style.left = `${x}px`;
     shell.style.top = `${y}px`;
-    cursorBottomY = y - bagGapY;
   }
 }
 
@@ -165,7 +177,6 @@ export function syncWindowVisibility() {
   document.getElementById("profWindowShell").hidden = punished || !state.windows.prof;
   document.getElementById("dealsWindowShell").hidden = punished || !state.windows.deals;
 
-  // Toggle visibility of all 5 independent bag frames
   for (const bagKey of BAG_KEYS) {
     const shell = document.querySelector(`.backpack-window[data-bag="${bagKey}"]`);
     if (shell) shell.hidden = punished || !state.openBags[bagKey];
