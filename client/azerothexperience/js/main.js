@@ -63,7 +63,7 @@ import { initDeals, renderDealsWindow } from "./win-deals.js";
 import { initBackpack } from "./win-backpack.js";
 import { closeHelpWindow, initHelpWindow, toggleHelpWindow } from "./win-help.js";
 import { closeCharacterWindow, initCharacterWindow, toggleCharacterWindow } from "./win-character.js";
-import { initLanguagePicker } from "./language.js";
+import { initLanguagePickers } from "./language.js";
 import { applyPageLanguage, t } from "./i18n.js";
 import { initBackground, initMotionToggle, showBackground } from "./background.js";
 
@@ -365,7 +365,7 @@ function init() {
   initGameMenu();
   initWorldMap();
   applyPageLanguage();
-  initLanguagePicker(document.getElementById("helpLanguagePicker"));
+  initLanguagePickers();
   initMotionToggle(document.getElementById("helpLanguagePicker"));
   initBackground();
   initHelpWindow();

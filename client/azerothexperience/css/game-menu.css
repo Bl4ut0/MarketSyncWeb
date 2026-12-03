@@ -45,6 +45,11 @@
   gap: 6px;
 }
 
+.gm-language-field select {
+  min-width: 0;
+  max-width: 68%;
+}
+
 .gm-menu-btn {
   width: 100%;
   height: 30px;

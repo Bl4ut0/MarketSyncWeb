@@ -655,7 +655,7 @@
           <h2 id="helpWindowTitle" data-i18n="HELP_WINDOW_TITLE">MarketSync Project &amp; Help</h2>
         </header>
         <button type="button" class="ah-close-btn native-window-close" id="helpCloseBtn" data-i18n-aria="HELP_CLOSE_LABEL" aria-label="Close Project and Help"></button>
-        <div class="help-language-picker" id="helpLanguagePicker"></div>
+        <div class="help-language-picker" id="helpLanguagePicker" data-language-picker="helpLanguageSelect"></div>
         <div class="project-help-content">
           <section id="helpProjectPanel" role="tabpanel" aria-labelledby="helpProjectTab" tabindex="0">
             <h3>The Azeroth Experience</h3>
@@ -766,7 +766,7 @@
                 <li><span data-i18n="HELP_RULESET_NORMAL">Normal</span><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-normal-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU Normal Alliance on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-normal-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU Normal Horde on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a></li>
                 <li><span data-i18n="HELP_RULESET_PVP">PvP</span><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU PvP Alliance on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU PvP Horde on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a></li>
                 <li><span data-i18n="HELP_RULESET_ROLEPLAY">Roleplay</span><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-roleplay-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU Roleplay Alliance on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-roleplay-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU Roleplay Horde on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a></li>
-                <li><span data-i18n="HELP_RULESET_RPPVP">RP-PvP</span><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-rp-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU RP-PvP Alliance on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-rp-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU RP-PvP Horde on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a></li>
+                <li><span data-i18n="HELP_RULESET_RPPVP">RP-PvP</span><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-roleplay-pvp-alliance" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU RP-PvP Alliance on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-forever-eu-roleplay-pvp-horde" target="_blank" rel="noopener noreferrer" aria-label="Download Forever EU RP-PvP Horde on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a></li>
                 <li class="project-help-pack-region">Retail</li>
                 <li><span>EU Commodities</span><a class="project-help-pack-link" href="https://www.curseforge.com/wow/addons/marketsync-data-retail-eu-commodities" target="_blank" rel="noopener noreferrer" aria-label="Download Retail EU Commodities on CurseForge" data-i18n="HELP_DOWNLOAD">Download</a></li>
               </ul>
@@ -1353,6 +1353,9 @@
             <option value="forever">Forever</option>
             <option value="legacy">Legacy</option>
           </select>
+        </label>
+        <label class="interface-theme-field gm-interface-field gm-language-field" data-language-picker="gameLanguageSelect">
+          <span data-i18n="LANGUAGE_LABEL">Language</span>
         </label>
         <button type="button" class="gm-menu-btn" id="gmItemSearchBtn">Search All WoW Items</button>
         <button type="button" class="gm-menu-btn" id="gmChangeCharBtn" hidden>Change Character</button>
