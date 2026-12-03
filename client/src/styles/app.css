@@ -54,9 +54,9 @@ code {
 
 .ms-header-top {
   display: grid;
-  /* Title and actions keep their natural width; the faction crests are centred in
-     the free space between them. */
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Title on the left, actions on the right, and the faction crests centred on the page.
+     The title column is the same width whatever the flavor, so the crests never move. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -481,6 +481,9 @@ code {
   align-items: center;
   justify-content: center;
 }
+/* Fill the title column so a long flavor title ends in an ellipsis instead of running under the crests. */
+.ms-header-top > .ms-brand { justify-self: stretch; min-width: 0; }
+.ms-header-top > .ms-header-faction { justify-self: center; }
 .ms-header-top > .ms-header-actions { justify-self: end; }
 .ms-header-faction .ms-faction-switch {
   gap: 0.75rem;
