@@ -1450,4 +1450,9 @@ export const itIT: Messages = {
   WEB_ALERT_LEVEL: 'Liv. {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Elimina il personaggio personalizzato {name}',
   WEB_ALERT_ARIA_PANEL: 'Avvisi e notifiche',
+  WEB_LIB_DISENCHANT_NOTICE: 'I risultati della disincantazione su Forever sono stimati dalla tabella Classic, che MarketSync usa finché non disponga di quella di Forever. La incantazione su Forever usa materiali diversi (come polvere d\'anima, essenza astrale maggiore e frammenti lucenti e radianti), quindi questi risultati, probabilità e profitti non sono affidabili.',
+  WEB_LIB_VOLATILITY_NEED_DATA: 'Servono {min}+ dati',
+  WEB_LIB_VOLUME_RANKING: 'Ordinato per quantità in vendita × log10 del prezzo unitario più basso. È un ordine basato sulle inserzioni attuali, non un volume di vendite misurato.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} scansioni orarie',
+  WEB_MM_TAB_BEST: 'Migliori in assoluto',
 };

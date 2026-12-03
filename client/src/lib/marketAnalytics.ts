@@ -1,6 +1,7 @@
 import { DEFAULT_ITEM_ICON, getCachedWowheadTooltipMeta, getEraAuctionCategories, type FlavorId, type NormalizedAuctionEntry } from '@marketsync/shared';
 import type { EnrichedAuctionRow } from './auctionRows.js';
 import type { HistoryHours } from './priceHistory.js';
+import { fmt, t } from '../i18n/core.js';
 
 export interface MarketAnalyticsItem {
   row: EnrichedAuctionRow;
@@ -196,7 +197,7 @@ export const VOLATILITY_BAND_COLORS: Record<VolatilityBand, string> = {
 /** Display text and colour for a volatility value, matching the addon's metrics card. */
 export function describeVolatility(pct: number | null | undefined): { text: string; color: string } {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) {
-    return { text: `Need ${MIN_VOLATILITY_OBSERVATIONS}+ data points`, color: '#888888' };
+    return { text: fmt('WEB_LIB_VOLATILITY_NEED_DATA', { min: MIN_VOLATILITY_OBSERVATIONS }), color: '#888888' };
   }
   return { text: `${pct.toFixed(1)}%`, color: VOLATILITY_BAND_COLORS[volatilityBand(pct)] };
 }
@@ -216,8 +217,8 @@ export function analyzeMarket(
   const catLabelMap = new Map<string, string>(
     eraCats.map((c) => [c.id, c.label]),
   );
-  catLabelMap.set('miscellaneous', 'Miscellaneous');
-  catLabelMap.set('unclassified', 'Unclassified');
+  catLabelMap.set('miscellaneous', t('AH_CAT_MISCELLANEOUS'));
+  catLabelMap.set('unclassified', t('UNCLASSIFIED'));
 
   const catAgg = new Map<
     string,
@@ -393,8 +394,9 @@ export function analyzeMarket(
 }
 
 /** Plain-language description of how volume movers are ranked, for the UI. */
-export const VOLUME_MOVERS_RANKING =
-  'Ranked by listed quantity × log10 of the lowest unit price. This is a sort order from the current listings, not measured sales volume.';
+export function volumeMoversRanking(): string {
+  return t('WEB_LIB_VOLUME_RANKING');
+}
 
 export function volumeMoverScore(item: Pick<MarketAnalyticsItem, 'row'>): number {
   return item.row.totalQty * Math.log10(Math.max(10, item.row.minPrice));
@@ -476,7 +478,7 @@ function summarizeMarket(
 
   // Volume movers: a ranking heuristic, not a measured trade volume. Score is
   // listed quantity × log10(lowest unit price in copper, floored at 10), so a
-  // large stack ranks high and price only nudges it. See VOLUME_MOVERS_RANKING.
+  // large stack ranks high and price only nudges it. See volumeMoversRanking().
   const volumeMovers = [...allItems]
     .sort(
       (a, b) =>

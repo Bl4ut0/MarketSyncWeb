@@ -429,11 +429,12 @@ export function App() {
   );
 
   const handleSelectLanguagePreference = useCallback(
-    (next: LanguagePreference) => {
+    (next: LanguagePreference): Promise<void> | undefined => {
       setPreferences((prev) => (prev ? { ...prev, language: next } : prev));
       if (auth.authenticated && capabilities.persistence) {
-        void savePreferences({ language: next }).catch(() => undefined);
+        return savePreferences({ language: next }).then(() => undefined, () => undefined);
       }
+      return undefined;
     },
     [auth.authenticated, capabilities.persistence],
   );

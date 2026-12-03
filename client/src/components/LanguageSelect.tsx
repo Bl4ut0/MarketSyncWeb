@@ -4,7 +4,7 @@ import { LANGUAGE_OPTIONS, getLanguagePreference, setLanguagePreference, t, useL
 export function LanguageSelect({
   onSelectPreference,
 }: {
-  onSelectPreference?: (next: LanguagePreference) => void;
+  onSelectPreference?: (next: LanguagePreference) => void | Promise<void>;
 }) {
   useLanguage();
   const value = getLanguagePreference();
@@ -17,7 +17,9 @@ export function LanguageSelect({
         onChange={(event) => {
           const next = event.target.value as LanguagePreference;
           setLanguagePreference(next);
-          onSelectPreference?.(next);
+          // Labels computed in memoized code only refresh on a fresh render, so the page reloads
+          // once the choice is saved. Saving is awaited so the reload does not cancel it.
+          void Promise.resolve(onSelectPreference?.(next)).catch(() => undefined).finally(() => window.location.reload());
         }}
         aria-label={t('LANGUAGE_LABEL')}
       >

@@ -16,7 +16,7 @@ import {
 } from '../i18n/format.js';
 import { localizeCatalogLabel, localizeCategoryId } from '../i18n/catalogLabels.js';
 import type { HistoryHours } from '../lib/priceHistory.js';
-import { describeVolatility, VOLUME_MOVERS_RANKING, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
+import { describeVolatility, volumeMoversRanking, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
 import { snapshotClient } from '../lib/snapshotClient.js';
 import type {
   EnrichedAuctionRow,
@@ -708,7 +708,7 @@ export function MarketAnalyticsPanel({
             analytics.volumeMovers,
             'volume',
             t('DEAL_EMPTY_VOLUME'),
-            VOLUME_MOVERS_RANKING,
+            volumeMoversRanking(),
           )
         )}
 
@@ -1187,7 +1187,7 @@ export function MarketAnalyticsPanel({
                 )}
                 {renderDesktopTable(
                   t('DEAL_VOLUME_TITLE'),
-                  VOLUME_MOVERS_RANKING,
+                  volumeMoversRanking(),
                   analytics.volumeMovers,
                   'volume',
                   7,
@@ -1216,7 +1216,7 @@ export function MarketAnalyticsPanel({
           ) : (
             renderDesktopTable(
               t('DEAL_VOLUME_TITLE'),
-              VOLUME_MOVERS_RANKING,
+              volumeMoversRanking(),
               analytics.volumeMovers,
               'volume',
             )

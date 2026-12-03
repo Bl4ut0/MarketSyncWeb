@@ -1451,4 +1451,9 @@ export const plPL: Messages = {
   WEB_ALERT_LEVEL: 'Poz. {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Usuń niestandardową postać {name}',
   WEB_ALERT_ARIA_PANEL: 'Alerty i powiadomienia',
+  WEB_LIB_DISENCHANT_NOTICE: 'Wyniki rozbrajania na Forever są szacowane na podstawie tabeli z Classic, której MarketSync używa, dopóki nie ma własnej tabeli Forever. Zaklinanie na Forever używa innych materiałów (np. Pyłu dusz, Wielkiej esencji astralnej oraz Świecących i Promienistych odłamków), więc te wyniki, szanse i zyski nie są wiarygodne.',
+  WEB_LIB_VOLATILITY_NEED_DATA: 'Potrzeba {min}+ punktów danych',
+  WEB_LIB_VOLUME_RANKING: 'Sortowane według wystawionej ilości × log10 najniższej ceny jednostkowej. To kolejność z bieżących ofert, a nie zmierzona liczba sprzedaży.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} skanów co godzinę',
+  WEB_MM_TAB_BEST: 'Najlepsze ogólnie',
 };

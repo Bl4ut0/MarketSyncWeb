@@ -1451,4 +1451,9 @@ export const zhCN: Messages = {
   WEB_ALERT_LEVEL: 'Lv {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: '删除自定义角色 {name}',
   WEB_ALERT_ARIA_PANEL: '提醒与通知',
+  WEB_LIB_DISENCHANT_NOTICE: 'Forever 的分解结果是根据 Classic 表估算的，MarketSync 在拥有 Forever 自己的表之前一直使用它。Forever 的附魔使用不同的材料（例如灵魂尘、星辉精华以及发光与闪耀碎片），因此这些结果、概率和利润并不可靠。',
+  WEB_LIB_VOLATILITY_NEED_DATA: '需要 {min}+ 个数据点',
+  WEB_LIB_VOLUME_RANKING: '按挂单数量 × 最低单价的 log10 排序。这是基于当前挂单的排序，而不是实测的成交量。',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} 次每小时扫描',
+  WEB_MM_TAB_BEST: '综合最佳',
 };

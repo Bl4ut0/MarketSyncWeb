@@ -3,7 +3,7 @@ import { normalizeSnapshot } from '@marketsync/shared';
 import { enrichEntry, groupAuctionVariants } from '../src/lib/auctionRows.js';
 import {
   analyzeMarket, describeVolatility, indexMarketObservations, priceVolatilityPct,
-  volatilityBand, VOLATILITY_BAND_COLORS, volumeMoverScore, VOLUME_MOVERS_RANKING,
+  volatilityBand, VOLATILITY_BAND_COLORS, volumeMoverScore, volumeMoversRanking,
 } from '../src/lib/marketAnalytics.js';
 import { packAnalyticsReport, unpackAnalyticsView } from '../src/lib/preparedAnalytics.js';
 
@@ -84,7 +84,7 @@ describe('volume movers', () => {
   it('ranks by listed quantity × log10(lowest price) and says so', () => {
     expect(volumeMoverScore({ row: { totalQty: 50, minPrice: 1000 } } as never)).toBe(150);
     expect(volumeMoverScore({ row: { totalQty: 50, minPrice: 1 } } as never)).toBe(50);
-    expect(VOLUME_MOVERS_RANKING).toMatch(/listed quantity × log10 of the lowest unit price/);
-    expect(VOLUME_MOVERS_RANKING).toMatch(/not measured sales volume/);
+    expect(volumeMoversRanking()).toMatch(/listed quantity × log10 of the lowest unit price/);
+    expect(volumeMoversRanking()).toMatch(/not measured sales volume/);
   });
 });

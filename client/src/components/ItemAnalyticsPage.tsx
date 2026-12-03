@@ -19,7 +19,7 @@ import {
   type CraftQuotes,
   type RecipeCatalog,
 } from '../lib/craftProfit.js';
-import { APPROXIMATE_DISENCHANT_NOTICE } from '../lib/disenchant.js';
+import { approximateDisenchantNotice } from '../lib/disenchant.js';
 import { computeItemAnalytics } from '../lib/itemAnalytics.js';
 import {
   marketLabel,
@@ -743,7 +743,7 @@ export function ItemAnalyticsPage({
 
               {analytics.disenchant.isApproximate && (
                 <p className="ms-mm-warning" role="note">
-                  {APPROXIMATE_DISENCHANT_NOTICE}
+                  {approximateDisenchantNotice()}
                 </p>
               )}
 

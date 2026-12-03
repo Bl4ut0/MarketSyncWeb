@@ -1451,4 +1451,9 @@ export const trTR: Messages = {
   WEB_ALERT_LEVEL: 'Sv. {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Özel karakter {name} öğesini sil',
   WEB_ALERT_ARIA_PANEL: 'Uyarılar ve bildirimler',
+  WEB_LIB_DISENCHANT_NOTICE: 'Forever\'da parçalama sonuçları, MarketSync kendi Forever tablosuna sahip olana kadar kullandığı Classic tablosundan tahmin edilir. Forever büyülemesi farklı malzemeler kullanır (ör. Ruh Tozu, Büyük Astral Öz ve Parlayan ile Işıltılı Parçalar), bu yüzden bu sonuçlar, şanslar ve kârlar güvenilir değildir.',
+  WEB_LIB_VOLATILITY_NEED_DATA: '{min}+ veri noktası gerekli',
+  WEB_LIB_VOLUME_RANKING: 'Listelenen miktar × en düşük birim fiyatın log10\'una göre sıralanır. Bu, mevcut ilanlardan bir sıralamadır, ölçülmüş satış hacmi değildir.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} saatlik tarama',
+  WEB_MM_TAB_BEST: 'Genel en iyiler',
 };

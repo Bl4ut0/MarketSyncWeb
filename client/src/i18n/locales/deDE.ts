@@ -1450,4 +1450,9 @@ export const deDE: Messages = {
   WEB_ALERT_LEVEL: 'Stufe {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Benutzerdefinierten Charakter {name} löschen',
   WEB_ALERT_ARIA_PANEL: 'Warnungen und Benachrichtigungen',
+  WEB_LIB_DISENCHANT_NOTICE: 'Die Ergebnisse des Entzauberns für Forever werden anhand der Classic-Tabelle geschätzt, die MarketSync verwendet, bis eine eigene Tabelle für Forever vorliegt. Das Verzaubern in Forever nutzt andere Materialien (etwa Seelenstaub, Größere Astralessenz sowie Leuchtende und Strahlende Splitter), daher sind diese Ergebnisse, Chancen und Gewinne nicht verlässlich.',
+  WEB_LIB_VOLATILITY_NEED_DATA: '{min}+ Datenpunkte nötig',
+  WEB_LIB_VOLUME_RANKING: 'Sortiert nach angebotener Menge × log10 des niedrigsten Stückpreises. Das ist eine Reihenfolge aus den aktuellen Angeboten, kein gemessenes Verkaufsvolumen.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} stündliche Scans',
+  WEB_MM_TAB_BEST: 'Insgesamt am besten',
 };

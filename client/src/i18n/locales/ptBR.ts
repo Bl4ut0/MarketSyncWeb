@@ -1451,4 +1451,9 @@ export const ptBR: Messages = {
   WEB_ALERT_LEVEL: 'Nív. {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Excluir personagem personalizado {name}',
   WEB_ALERT_ARIA_PANEL: 'Alertas e notificações',
+  WEB_LIB_DISENCHANT_NOTICE: 'Os resultados de desencantamento em Forever são estimados pela tabela Classic, que o MarketSync usa até ter a própria de Forever. O encantamento em Forever usa outros materiais (como pó de alma, essência astral maior e fragmentos brilhantes e radiantes), então estes resultados, chances e lucros não são confiáveis.',
+  WEB_LIB_VOLATILITY_NEED_DATA: 'Precisa de {min}+ pontos de dados',
+  WEB_LIB_VOLUME_RANKING: 'Classificado por quantidade anunciada × log10 do menor preço unitário. É uma ordem a partir dos anúncios atuais, não um volume de vendas medido.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} análises por hora',
+  WEB_MM_TAB_BEST: 'Melhor geral',
 };

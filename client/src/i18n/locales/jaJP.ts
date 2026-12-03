@@ -1452,4 +1452,9 @@ export const jaJP: Messages = {
   WEB_ALERT_LEVEL: 'Lv {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'カスタムキャラクター {name} を削除',
   WEB_ALERT_ARIA_PANEL: 'アラートと通知',
+  WEB_LIB_DISENCHANT_NOTICE: 'Forever の分解結果は、MarketSync が Forever 独自の表を持つまで使用する Classic の表から推定しています。Forever のエンチャントは別の素材（ソウルダスト、グレーター星霊エッセンス、輝く欠片と煌めく欠片など）を使うため、これらの結果、確率、利益は信頼できません。',
+  WEB_LIB_VOLATILITY_NEED_DATA: '{min}件以上のデータが必要',
+  WEB_LIB_VOLUME_RANKING: '掲示数量 × 最安単価の log10 で並べています。現在の出品に基づく並び順で、実測の販売量ではありません。',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} 回の時間ごとのスキャン',
+  WEB_MM_TAB_BEST: '総合ベスト',
 };

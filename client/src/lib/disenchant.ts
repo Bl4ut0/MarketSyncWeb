@@ -1,4 +1,5 @@
 import type { FlavorId } from '@marketsync/shared';
+import { t } from '../i18n/core.js';
 
 /**
  * Disenchanting outcome tables, ported from the MarketSync addon
@@ -90,8 +91,10 @@ export function isDisenchantTableApproximate(flavor: FlavorId): boolean {
   return flavor === 'forever';
 }
 
-export const APPROXIMATE_DISENCHANT_NOTICE =
-  'Forever disenchant results are estimated from the Classic table, which MarketSync uses until it has Forever\'s own. Forever enchanting uses different materials (such as Soul Dust, Greater Astral Essence and Glowing and Radiant Shards), so these results, chances and profits are not reliable.';
+export function approximateDisenchantNotice(): string {
+  return t('WEB_LIB_DISENCHANT_NOTICE');
+}
+
 
 /** Item classes that can be disenchanted. */
 export const DISENCHANTABLE_CLASSES: ReadonlySet<number> = new Set([2, 4]);

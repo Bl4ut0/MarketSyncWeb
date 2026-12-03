@@ -386,7 +386,7 @@ export function computeItemAnalytics(input: ComputeItemAnalyticsInput): PerItemA
     ? Math.round((stats.observations / stats.totalScans) * 100)
     : null;
   const presenceLabel = stats && stats.totalScans > 0
-    ? `${stats.observations} / ${stats.totalScans} hourly scans`
+    ? fmt('WEB_LIB_PRESENCE_SCANS', { observations: stats.observations, total: stats.totalScans })
     : null;
 
   const throughput: ItemThroughputAnalytics = {

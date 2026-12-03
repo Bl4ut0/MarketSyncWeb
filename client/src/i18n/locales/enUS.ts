@@ -1449,4 +1449,9 @@ export const enUS = {
   WEB_ALERT_LEVEL: 'Lv {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Delete custom character {name}',
   WEB_ALERT_ARIA_PANEL: 'Alerts and Notifications',
+  WEB_LIB_DISENCHANT_NOTICE: 'Forever disenchant results are estimated from the Classic table, which MarketSync uses until it has Forever\'s own. Forever enchanting uses different materials (such as Soul Dust, Greater Astral Essence and Glowing and Radiant Shards), so these results, chances and profits are not reliable.',
+  WEB_LIB_VOLATILITY_NEED_DATA: 'Need {min}+ data points',
+  WEB_LIB_VOLUME_RANKING: 'Ranked by listed quantity × log10 of the lowest unit price. This is a sort order from the current listings, not measured sales volume.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} hourly scans',
+  WEB_MM_TAB_BEST: 'Best Overall',
 } as const;

@@ -1451,4 +1451,9 @@ export const pirate: Messages = {
   WEB_ALERT_LEVEL: 'Lvl {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Delete custom crew member {name}',
   WEB_ALERT_ARIA_PANEL: 'Alerts an\' Notices',
+  WEB_LIB_DISENCHANT_NOTICE: 'Forever disenchant results be guessed from the Classic chart, which MarketSync uses till it gets Forever\'s own. Forever enchantin\' uses other booty (like Soul Dust, Greater Astral Essence an\' Glowin\' an\' Radiant Shards), so these results, chances an\' profits be not to be trusted, matey.',
+  WEB_LIB_VOLATILITY_NEED_DATA: 'Need {min}+ data points, matey',
+  WEB_LIB_VOLUME_RANKING: 'Ranked by listed booty × log10 of the lowest unit price. Tis a sort order from the current listings, not measured sales, arr.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} hourly spyglass peeks',
+  WEB_MM_TAB_BEST: 'Best Overall, matey',
 };

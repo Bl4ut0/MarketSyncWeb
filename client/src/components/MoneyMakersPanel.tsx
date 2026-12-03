@@ -33,7 +33,7 @@ import {
   type Opportunity,
   type OpportunityKind,
 } from '../lib/moneyMakers.js';
-import { APPROXIMATE_DISENCHANT_NOTICE, isDisenchantTableApproximate } from '../lib/disenchant.js';
+import { approximateDisenchantNotice, isDisenchantTableApproximate } from '../lib/disenchant.js';
 import { describeSales, describeShelfTime, type MarketStats } from '../lib/marketStats.js';
 import { snapshotClient } from '../lib/snapshotClient.js';
 import { CopperDisplay } from './CopperDisplay.js';
@@ -106,7 +106,7 @@ export function MoneyMakersPanel({
 }: MoneyMakersPanelProps) {
   const lang = useLanguage();
   const localizedSections = useMemo(() => ([
-    { id: 'best' as const, label: t('DEAL_ALL_SECTORS'), blurb: t('WEB_MM_BLURB_BEST') },
+    { id: 'best' as const, label: t('WEB_MM_TAB_BEST'), blurb: t('WEB_MM_BLURB_BEST') },
     { id: 'craft' as const, label: t('DEAL_KIND_CRAFT'), blurb: fmt('WEB_MM_BLURB_CRAFT', { fee: CRAFT_SALE_FEE }) },
     { id: 'vendorCraft' as const, label: t('DEAL_KIND_VENDOR_SHUFFLE'), blurb: t('WEB_MM_BLURB_VENDOR_CRAFT') },
     { id: 'vendorFlip' as const, label: t('DEAL_KIND_VENDOR_FLIP'), blurb: t('WEB_MM_BLURB_VENDOR_FLIP') },
@@ -289,7 +289,7 @@ export function MoneyMakersPanel({
           </div>
         )}
         {o.kind === 'disenchant' && isDisenchantTableApproximate(flavor) && (
-          <span className="ms-mm-thin" title={APPROXIMATE_DISENCHANT_NOTICE}>
+          <span className="ms-mm-thin" title={approximateDisenchantNotice()}>
             {t('MM_SECTION_DISENCHANT')}
           </span>
         )}
@@ -428,7 +428,7 @@ export function MoneyMakersPanel({
       <p className="ms-mm-blurb">{localizedSections.find((s) => s.id === section)?.blurb}</p>
       {(section === 'disenchant' || section === 'best') && isDisenchantTableApproximate(flavor) && (
         <p className="ms-mm-warning" role="note" data-testid="mm-approx-disenchant">
-          <strong>{t('MM_SECTION_DISENCHANT')}:</strong> {APPROXIMATE_DISENCHANT_NOTICE}
+          <strong>{t('MM_SECTION_DISENCHANT')}:</strong> {approximateDisenchantNotice()}
         </p>
       )}
 

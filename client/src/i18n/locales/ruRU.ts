@@ -1450,4 +1450,9 @@ export const ruRU: Messages = {
   WEB_ALERT_LEVEL: 'Ур. {level}',
   WEB_ALERT_ARIA_DELETE_CHAR: 'Удалить пользовательского персонажа {name}',
   WEB_ALERT_ARIA_PANEL: 'Оповещения и уведомления',
+  WEB_LIB_DISENCHANT_NOTICE: 'Результаты распыления в Forever оцениваются по таблице Classic, которую MarketSync использует, пока не получит собственную таблицу Forever. Зачарование в Forever использует другие материалы (например, Пыль души, Великую астральную эссенцию и Светящиеся и Сияющие осколки), поэтому эти результаты, шансы и прибыль не надёжны.',
+  WEB_LIB_VOLATILITY_NEED_DATA: 'Нужно {min}+ точек данных',
+  WEB_LIB_VOLUME_RANKING: 'Сортировка по выставленному количеству × log10 наименьшей цены за единицу. Это порядок по текущим лотам, а не измеренный объём продаж.',
+  WEB_LIB_PRESENCE_SCANS: '{observations} / {total} почасовых сканирований',
+  WEB_MM_TAB_BEST: 'Лучшее в целом',
 };
