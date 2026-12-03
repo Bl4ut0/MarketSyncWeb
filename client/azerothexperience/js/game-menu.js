@@ -29,6 +29,8 @@ import {
   QUALITY_COLOR,
   resolveBagIconSrc,
 } from "./data.js";
+import { localizeCatalogLabel } from "../../src/i18n/catalogLabels.ts";
+import { getLocaleBcp47 } from "../../src/i18n/format.ts";
 import { openGlueScreen } from "./glue-screens.js";
 import { t } from "./i18n.js";
 import { initInterfaceTheme } from "./interface-theme.js";
@@ -39,6 +41,7 @@ import {
   applyBagPresetToState,
   BAG_KEYS,
   bus,
+  findLoadedItemById,
   findLoadedItemByName,
   getFlavorObj,
   isAdminUser,
@@ -101,7 +104,7 @@ function formatIsoDate(isoOrMs, includeYear = false) {
   if (!isoOrMs) return "—";
   const d = new Date(isoOrMs);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString(getLocaleBcp47(), {
     month: "short",
     day: "numeric",
     ...(includeYear ? { year: "numeric" } : {}),
@@ -372,12 +375,11 @@ function syncCatalogTargetBagOptions(preferredBagKey = null) {
 }
 
 function findAhMatchForCatalogItem(entry) {
-  const byName = findLoadedItemByName(entry.name);
-  if (byName) return byName;
   if (entry.itemId > 0) {
-    return state.rows.find((r) => Number(r.itemId) === Number(entry.itemId)) || null;
+    const byId = findLoadedItemById(entry.itemId, entry.itemKey);
+    if (byId) return byId;
   }
-  return null;
+  return findLoadedItemByName(entry.name) || null;
 }
 
 function entryFromSeed(itemId, seed) {
@@ -424,9 +426,17 @@ function renderCatalogResults(results, statusText = "") {
   listEl.innerHTML = "";
   results.forEach((entry) => {
     const ahMatch = findAhMatchForCatalogItem(entry);
+    const displayName = ahMatch?.name || entry.name;
+    const displayCategory = ahMatch?.category || entry.category || "";
     const qColor = QUALITY_COLOR[ahMatch?.quality ?? entry.quality ?? 1] || "#ffffff";
     const icoSrc = ahMatch ? resolveItemIconSrc(ahMatch) : (entry.iconUrl || resolveItemIconSrc(entry));
-    const alreadyInBag = Boolean(targetBag?.items?.some((i) => i.name === entry.name));
+    const entryId = Number(entry.itemId || 0);
+    const entryKey = entry.itemKey ? String(entry.itemKey) : "";
+    const alreadyInBag = Boolean(targetBag?.items?.some((i) => {
+      if (entryKey && i.itemKey && String(i.itemKey) === entryKey) return true;
+      if (entryId > 0 && Number(i.itemId) === entryId) return true;
+      return i.name === entry.name || i.name === displayName;
+    }));
     const ahBadgeHtml = ahMatch && ahMatch.minPrice > 0
       ? `<span class="gm-ah-price" title="${esc(t("GM_TITLE_AH_MIN"))}">${formatMoneyHTML(ahMatch.minPrice, true)}</span>`
       : `<span class="gm-ah-unlisted">${t("GM_NOT_ON_AH")}</span>`;
@@ -436,8 +446,8 @@ function renderCatalogResults(results, statusText = "") {
     row.innerHTML = `
       <img class="gm-item-ico" src="${esc(icoSrc)}" alt="" style="border-color:${qColor}" draggable="false" />
       <div class="gm-item-meta">
-        <div class="gm-item-name" style="color:${qColor}">${esc(entry.name)}</div>
-        <div class="gm-item-sub">${t("GM_ITEM_ID_LINE", { id: entry.itemId, category: esc(entry.category || t("GM_ITEM_FALLBACK")) })}</div>
+        <div class="gm-item-name" style="color:${qColor}">${esc(displayName)}</div>
+        <div class="gm-item-sub">${t("GM_ITEM_ID_LINE", { id: entry.itemId, category: esc(displayCategory ? localizeCatalogLabel(displayCategory) : t("GM_ITEM_FALLBACK")) })}</div>
       </div>
       <div class="gm-item-right">
         ${ahBadgeHtml}
@@ -451,7 +461,7 @@ function renderCatalogResults(results, statusText = "") {
       const payload = {
         itemId: entry.itemId,
         itemKey: entry.itemKey || String(entry.itemId),
-        name: entry.name,
+        name: displayName,
         quality: ahMatch?.quality ?? entry.quality ?? 1,
         icon: ahMatch?.icon || entry.icon,
         iconUrl: icoSrc,
@@ -465,7 +475,7 @@ function renderCatalogResults(results, statusText = "") {
       const added = addToActiveBag(payload, selectedKey);
       if (added) {
         syncCatalogTargetBagOptions(selectedKey);
-        renderCatalogResults(currentSearchResults, t("GM_LOG_ADDED", { name: entry.name, bag: state.bags[selectedKey]?.label || t("GM_BAG_BACKPACK") }));
+        renderCatalogResults(currentSearchResults, t("GM_LOG_ADDED", { name: displayName, bag: state.bags[selectedKey]?.label || t("GM_BAG_BACKPACK") }));
       }
     });
 
@@ -1495,10 +1505,12 @@ export function initGameMenu() {
 
   bindTabKeys(document.getElementById("adminTabs"));
 
+  let wasOnGmIsland = hasIslandConsole();
   bus.on("scene:changed", () => {
-    const wasIsland = document.getElementById("adminTitle").textContent === "Super Admin";
+    const wasIsland = wasOnGmIsland;
     syncAdminSuperTabVisibility();
-    if (wasIsland && !hasIslandConsole()) closeAdminWindow();
+    wasOnGmIsland = hasIslandConsole();
+    if (wasIsland && !wasOnGmIsland) closeAdminWindow();
   });
 
   // Cross-module Bus Listeners

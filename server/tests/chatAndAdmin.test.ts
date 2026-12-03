@@ -34,6 +34,7 @@ const ALL_MIGRATIONS_SQL = [
   fs.readFileSync(path.join(MIGRATIONS_DIR, '0001_initial.sql'), 'utf8'),
   fs.readFileSync(path.join(MIGRATIONS_DIR, '0002_chat_moderation.sql'), 'utf8'),
   fs.readFileSync(path.join(MIGRATIONS_DIR, '0003_chat_badge.sql'), 'utf8'),
+  fs.readFileSync(path.join(MIGRATIONS_DIR, '0004_preferences_language.sql'), 'utf8'),
 ].join('\n');
 
 type SqlBindValue = null | number | bigint | string | Uint8Array;

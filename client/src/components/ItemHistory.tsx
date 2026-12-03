@@ -1,17 +1,8 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { formatCopper, type PriceHistoryPoint } from '@marketsync/shared';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import { formatDateTime, formatInt, formatNumber, formatPercent, getLocaleBcp47 } from '../i18n/format.js';
 import { HISTORY_RANGES, HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
-
-const captureDate = new Intl.DateTimeFormat(undefined, {
-  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-});
-const numberFormat = new Intl.NumberFormat();
-const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const shortTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const compactNumber = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
-const percentFormat = new Intl.NumberFormat(undefined, {
-  style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero',
-});
 
 interface ItemHistoryProps {
   points: PriceHistoryPoint[];
@@ -22,6 +13,21 @@ interface ItemHistoryProps {
 }
 
 export function ItemHistory({ points, loading, failedCaptures, hours, onHoursChange }: ItemHistoryProps) {
+  const lang = useLanguage();
+  const locale = getLocaleBcp47(lang);
+  const coinUnits = {
+    gold: t('MSG_COIN_GOLD'),
+    silver: t('MSG_COIN_SILVER'),
+    copper: t('MSG_COIN_COPPER'),
+  };
+  const rangeLabel = (range: HistoryHours) => {
+    if (range === 24) return t('HISTORY_RANGE_24H');
+    if (range === 168) return t('HISTORY_RANGE_7D');
+    if (range === 720) return t('HISTORY_RANGE_30D');
+    return HISTORY_RANGE_LABELS[range];
+  };
+  const formatCapDate = (ms: number) =>
+    formatDateTime(ms, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, lang);
   const [metric, setMetric] = useState<'price' | 'supply'>('price');
   const [highlightedTime, setHighlightedTime] = useState<number>();
   const [width, setWidth] = useState(620);
@@ -43,10 +49,10 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
   const valueA = (point: PriceHistoryPoint) => metric === 'price' ? point.minPrice : point.totalQty;
   const valueB = (point: PriceHistoryPoint) => metric === 'price' ? point.maxPrice : point.listings;
   const formatValue = (value: number) => metric === 'price'
-    ? formatCopper(value, { compact: true })
-    : numberFormat.format(value);
-  const seriesA = metric === 'price' ? 'Lowest unit price' : 'Available quantity';
-  const seriesB = metric === 'price' ? 'Highest unit price' : 'Listings';
+    ? formatCopper(value, { compact: true, locale, coinUnits })
+    : formatInt(value, lang);
+  const seriesA = metric === 'price' ? t('HISTORY_LOWEST_UNIT') : t('SORT_AVAILABLE');
+  const seriesB = metric === 'price' ? t('HISTORY_HIGHEST_UNIT') : t('AH_COL_LISTINGS');
   const values = points.flatMap((point) => [valueA(point), valueB(point)]);
   const upper = Math.max(...values);
   const lower = metric === 'price' ? Math.min(...values) : 0;
@@ -60,13 +66,21 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
   const tickValues = Array.from(new Set([upper, Math.round((upper + lower) / 2), lower]));
   const formatAxis = (value: number) => {
     if (!compactChart) return formatValue(value);
-    if (metric === 'price' && value >= 10000000) return `${compactNumber.format(value / 10000)}g`;
-    if (metric === 'supply' && value >= 10000) return compactNumber.format(value);
+    if (metric === 'price' && value >= 10000000) {
+      return `${formatNumber(value / 10000, { notation: 'compact', maximumFractionDigits: 1 }, lang)}${coinUnits.gold}`;
+    }
+    if (metric === 'supply' && value >= 10000) {
+      return formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 }, lang);
+    }
     return formatValue(value);
   };
-  const axisDate = !compactChart
-    ? captureDate
-    : shortDate.format(first.timestamp * 1000) === shortDate.format(latest.timestamp * 1000) ? shortTime : shortDate;
+  const sameShortDay =
+    formatDateTime(first.timestamp * 1000, { month: 'short', day: 'numeric' }, lang) ===
+    formatDateTime(latest.timestamp * 1000, { month: 'short', day: 'numeric' }, lang);
+  const formatAxisDate = (ms: number) =>
+    !compactChart
+      ? formatCapDate(ms)
+      : formatDateTime(ms, sameShortDay ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' }, lang);
   const longestTick = Math.max(...tickValues.map((value) => formatAxis(value).length));
   const plotLeft = Math.ceil(longestTick * 7) + 12;
   const plotRight = width - 12;
@@ -92,19 +106,19 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
   };
 
   return (
-    <section className="ms-history-section" aria-label="Item market history">
+    <section className="ms-history-section" aria-label={t('HISTORY_MARKET_TITLE')}>
       <div className="ms-section-head ms-history-head">
-        <h3>Market history</h3>
+        <h3>{t('HISTORY_MARKET_TITLE')}</h3>
         <div className="ms-history-controls">
-          <div className="ms-inline-row" role="group" aria-label="History metric">
-            <button type="button" className="ms-btn ms-btn-secondary ms-btn-xs" aria-pressed={metric === 'price'} onClick={() => setMetric('price')}>Prices</button>
-            <button type="button" className="ms-btn ms-btn-secondary ms-btn-xs" aria-pressed={metric === 'supply'} onClick={() => setMetric('supply')}>Supply</button>
+          <div className="ms-inline-row" role="group" aria-label={t('HISTORY_MARKET_TITLE')}>
+            <button type="button" className="ms-btn ms-btn-secondary ms-btn-xs" aria-pressed={metric === 'price'} onClick={() => setMetric('price')}>{t('HISTORY_PRICES_BTN')}</button>
+            <button type="button" className="ms-btn ms-btn-secondary ms-btn-xs" aria-pressed={metric === 'supply'} onClick={() => setMetric('supply')}>{t('HISTORY_SUPPLY_BTN')}</button>
           </div>
-          <div className="ms-inline-row" role="group" aria-label="History range">
+          <div className="ms-inline-row" role="group" aria-label={t('AN_M_RANGE')}>
             {HISTORY_RANGES.map((range) => (
               <button key={range} type="button" className="ms-btn ms-btn-secondary ms-btn-xs"
                 aria-pressed={hours === range} onClick={() => onHoursChange(range)}>
-                {HISTORY_RANGE_LABELS[range]}
+                {rangeLabel(range)}
               </button>
             ))}
           </div>
@@ -112,11 +126,15 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
       </div>
       <div className="ms-chart-frame" data-testid="price-history-chart" data-history-loading={String(loading)} aria-busy={loading}>
         <div className="ms-history-summary" role="status">
-          <span>{loading ? 'Loading history…' : `${points.length} sampled ${points.length === 1 ? 'observation' : 'observations'}`}</span>
+          <span>
+            {loading
+              ? t('HISTORY_ESTIMATING')
+              : `${formatInt(points.length, lang)} · ${t('AN_M_SNAPSHOTS')} (${rangeLabel(hours)})`}
+          </span>
           {!loading && metric === 'price' && change !== undefined && (
-            <span>Lowest unit price from first to last sample <strong>{percentFormat.format(change)}</strong></span>
+            <span>{t('HISTORY_LOWEST_UNIT')} <strong>{formatPercent(change * 100, 1, true, lang)}</strong></span>
           )}
-          {failedCaptures > 0 && <span>{failedCaptures} unavailable {failedCaptures === 1 ? 'capture' : 'captures'}</span>}
+          {failedCaptures > 0 && <span>{fmt('HISTORY_FAILED_CAPTURES', { count: formatInt(failedCaptures, lang) })}</span>}
         </div>
         <div ref={plotRef}>
           <svg viewBox={`0 0 ${width} ${height}`} className="ms-history-svg" role="img" aria-label={`${seriesA} and ${seriesB} by capture date`}
@@ -144,34 +162,34 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
                   {valueA(point) !== valueB(point) && (
                     <circle cx={left} cy={y(valueB(point))} r={selected === point ? 5 : 3.5} className="ms-chart-dot-max" />
                   )}
-                  <title>{captureDate.format(point.timestamp * 1000)} · {formatValue(valueA(point))} / {formatValue(valueB(point))}</title>
+                  <title>{formatCapDate(point.timestamp * 1000)} · {formatValue(valueA(point))} / {formatValue(valueB(point))}</title>
                 </g>
               );
             })}
             <text x={plotLeft} y={height - 10} className="ms-chart-axis-text">
-              {axisDate.format(first.timestamp * 1000)}
+              {formatAxisDate(first.timestamp * 1000)}
             </text>
             {points.length > 1 && <text x={plotRight} y={height - 10} textAnchor="end" className="ms-chart-axis-text">
-              {axisDate.format(latest.timestamp * 1000)}
+              {formatAxisDate(latest.timestamp * 1000)}
             </text>}
           </svg>
         </div>
         <div className="ms-history-legend">
-          <time dateTime={selected.isoDate}>{captureDate.format(selected.timestamp * 1000)}</time>
+          <time dateTime={selected.isoDate}>{formatCapDate(selected.timestamp * 1000)}</time>
           <span><i className="ms-series-a" />{seriesA} <strong>{formatValue(valueA(selected))}</strong></span>
           <span><i className="ms-series-b" />{seriesB} <strong>{formatValue(valueB(selected))}</strong></span>
         </div>
       </div>
       {points.length > 1 && (
         <details className="ms-history-data">
-          <summary>View observations ({points.length})</summary>
+          <summary>{fmt('AN_M_SNAPSHOTS')}: {formatInt(points.length, lang)}</summary>
           <table className="ms-table">
             <thead>
               <tr>
-                <th scope="col">Captured</th>
+                <th scope="col">{t('AN_M_LAST_SCANNED')}</th>
                 <th scope="col">{seriesA}</th>
                 <th scope="col">{seriesB}</th>
-                <th scope="col">Δ vs prev</th>
+                <th scope="col">Δ</th>
               </tr>
             </thead>
             <tbody>{points.map((point, index) => {
@@ -185,7 +203,7 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
               const deltaClass = delta === null || delta === 0 ? '' : delta > 0 ? 'is-up' : 'is-down';
               return (
                 <tr key={point.timestamp}>
-                  <td><time dateTime={point.isoDate}>{captureDate.format(point.timestamp * 1000)}</time></td>
+                  <td><time dateTime={point.isoDate}>{formatCapDate(point.timestamp * 1000)}</time></td>
                   <td>{formatValue(valueA(point))}</td>
                   <td>{formatValue(valueB(point))}</td>
                   <td className={`ms-mono ${deltaClass}`}>{deltaText}</td>

@@ -1,3 +1,12 @@
+import {
+  HTML_LANG,
+  detectBrowserLanguage,
+  isLanguagePreference,
+  isWebLanguageCode,
+  normalizeWebLanguageCode,
+  type LanguageCode,
+  type LanguagePreference,
+} from '@marketsync/shared';
 import { enUS } from './locales/enUS.js';
 import { deDE } from './locales/deDE.js';
 import { frFR } from './locales/frFR.js';
@@ -13,9 +22,16 @@ import { jaJP } from './locales/jaJP.js';
 import { plPL } from './locales/plPL.js';
 import { trTR } from './locales/trTR.js';
 import { pirate } from './locales/pirate.js';
-import type { LanguageCode, MessageKey, Messages } from './types.js';
+import type { MessageKey, Messages } from './types.js';
 
-export type { LanguageCode, MessageKey, Messages } from './types.js';
+export type { LanguageCode, LanguagePreference, MessageKey, Messages } from './types.js';
+export {
+  HTML_LANG,
+  detectBrowserLanguage,
+  isLanguagePreference,
+  isWebLanguageCode,
+  normalizeWebLanguageCode,
+};
 
 // Plain (non-React) language state. Shared by the React site and the Azeroth Experience page,
 // which is why it lives apart from the React hook in index.ts. Keep it free of React imports.
@@ -44,42 +60,8 @@ export const LANGUAGE_OPTIONS: ReadonlyArray<{ code: LanguageCode; name: string 
   { code: 'pirate', name: 'Pirate (English)' },
 ];
 
-// BCP 47 tag set on <html lang> so screen readers and hyphenation follow the language.
-const HTML_LANG: Record<LanguageCode, string> = {
-  enUS: 'en-US', deDE: 'de-DE', frFR: 'fr-FR', esES: 'es-ES', esMX: 'es-MX', itIT: 'it-IT',
-  ptBR: 'pt-BR', ruRU: 'ru-RU', koKR: 'ko-KR', zhCN: 'zh-CN', zhTW: 'zh-TW', jaJP: 'ja-JP',
-  plPL: 'pl-PL', trTR: 'tr-TR', pirate: 'en-US',
-};
-
-// Browser language tags mapped to a translation. Full tags are tried before the base tag.
-const BROWSER_TAGS: Record<string, LanguageCode> = {
-  en: 'enUS', de: 'deDE', fr: 'frFR', es: 'esES', 'es-mx': 'esMX', 'es-419': 'esMX',
-  it: 'itIT', pt: 'ptBR', ru: 'ruRU', ko: 'koKR', zh: 'zhCN', 'zh-cn': 'zhCN', 'zh-sg': 'zhCN',
-  'zh-tw': 'zhTW', 'zh-hk': 'zhTW', 'zh-mo': 'zhTW', ja: 'jaJP', pl: 'plPL', tr: 'trTR',
-};
-
 // Shared by the React site and the Azeroth Experience page, so one choice applies to both.
 export const STORAGE_KEY = 'marketsync.language';
-
-export function detectBrowserLanguage(
-  languages: readonly string[] = typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [],
-): LanguageCode {
-  for (const raw of languages) {
-    const tag = String(raw ?? '').toLowerCase();
-    if (!tag) continue;
-    const full = BROWSER_TAGS[tag];
-    if (full) return full;
-    const base = BROWSER_TAGS[tag.split('-')[0] ?? ''];
-    if (base) return base;
-  }
-  return 'enUS';
-}
-
-export type LanguagePreference = 'auto' | LanguageCode;
-
-function isLanguageCode(value: unknown): value is LanguageCode {
-  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(MESSAGES, value);
-}
 
 function readStoredPreference(): LanguagePreference {
   try {
@@ -91,12 +73,28 @@ function readStoredPreference(): LanguagePreference {
   return 'auto';
 }
 
+function isLanguageCode(value: unknown): value is LanguageCode {
+  return isWebLanguageCode(value) && Object.prototype.hasOwnProperty.call(MESSAGES, value);
+}
+
 function resolve(pref: LanguagePreference): LanguageCode {
   return pref === 'auto' ? detectBrowserLanguage() : pref;
 }
 
+function resolveDocumentTitleKey(): MessageKey {
+  if (typeof window !== 'undefined') {
+    const path = window.location?.pathname ?? '';
+    if (path.startsWith('/azeroth') || path.includes('/azerothexperience')) return 'PAGE_TITLE_AZEROTH';
+    if (path.startsWith('/harbor')) return 'PAGE_TITLE_HARBOR';
+  }
+  return 'PAGE_TITLE_CLASSIC';
+}
+
 function applyDocumentLanguage(code: LanguageCode): void {
-  if (typeof document !== 'undefined') document.documentElement.lang = HTML_LANG[code];
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = HTML_LANG[code];
+  const titleText = t(resolveDocumentTitleKey());
+  if (titleText) document.title = titleText;
 }
 
 let preference: LanguagePreference = readStoredPreference();
@@ -134,4 +132,14 @@ export function subscribeLanguage(listener: () => void): () => void {
 // Text for a key in the active language, falling back to English for any key a locale lacks.
 export function t(key: MessageKey): string {
   return MESSAGES[active][key] ?? enUS[key];
+}
+
+// Interpolates {var} placeholders inside a translated string.
+export function fmt(key: MessageKey, vars?: Record<string, string | number>): string {
+  let text = t(key);
+  if (!vars) return text;
+  for (const [name, value] of Object.entries(vars)) {
+    text = text.replaceAll(`{${name}}`, String(value));
+  }
+  return text;
 }

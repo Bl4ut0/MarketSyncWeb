@@ -552,10 +552,19 @@ export async function evaluatePriceAlerts(
           }
           matchedCharacter = chars.find((c) => c.id === rule.characterId);
         }
+        let userPrefs: { language?: string | null } | null = null;
+        try {
+          userPrefs = await storage.getUserPreferences(rule.userId);
+        } catch {
+          userPrefs = null;
+        }
 
         const rendered = renderAlertEmail({
           condition: evaluated.condition,
           urgent: Boolean(rule.urgent),
+          ...(userPrefs?.language && userPrefs.language !== 'auto'
+            ? { language: userPrefs.language }
+            : {}),
           flavor,
           flavorLabel: getFlavorConfig(flavor).label,
           partitionKey: partition.key,

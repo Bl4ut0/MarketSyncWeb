@@ -138,7 +138,8 @@
   background-size: 100% 100%; mix-blend-mode: screen; pointer-events: none;
 }
 .ah-cat-btn.selected { color: #ffffff; }
-.ah-cat-count { margin-left: auto; font-size: 9.5px; color: #9e9685; padding-left: 4px; }
+.ah-cat-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ah-cat-count { margin-left: auto; font-size: 9.5px; color: #9e9685; padding-left: 4px; flex-shrink: 0; }
 
 .ah-sort-headers { position: absolute; inset: 0; pointer-events: none; }
 

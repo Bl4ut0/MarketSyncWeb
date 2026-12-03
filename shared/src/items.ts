@@ -5,6 +5,7 @@ import type {
   ItemMetadata,
   ItemQuality,
 } from './types.js';
+import { normalizeTooltipCacheLocale, toWowheadLocale } from './locale.js';
 
 export const PET_CAGE_ITEM_ID = 82800;
 export const WOWHEAD_ICON_CDN = 'https://wow.zamimg.com/images/wow/icons';
@@ -721,10 +722,15 @@ export function getWowheadTooltipApiUrl(
   itemId: number,
   flavor: FlavorId = 'forever',
   suffixId?: number,
+  locale?: string | null,
 ): string {
   const env = getWowheadEnvForFlavor(flavor);
-  const randParam = suffixId && suffixId !== 0 ? `?rand=${suffixId}` : '';
-  return `${WOWHEAD_TOOLTIP_API}/${env.domainPath}tooltip/item/${itemId}${randParam}`;
+  const queryParts: string[] = [];
+  if (suffixId && suffixId !== 0) queryParts.push(`rand=${encodeURIComponent(String(suffixId))}`);
+  const whLocale = locale ? toWowheadLocale(locale) : '';
+  if (whLocale) queryParts.push(`locale=${encodeURIComponent(whLocale)}`);
+  const qs = queryParts.join('&');
+  return `${WOWHEAD_TOOLTIP_API}/${env.domainPath}tooltip/item/${itemId}${qs ? `?${qs}` : ''}`;
 }
 
 export function getWowheadItemUrl(
@@ -732,11 +738,16 @@ export function getWowheadItemUrl(
   flavor: FlavorId,
   petSpeciesId?: number,
   suffixId?: number,
+  locale?: string | null,
 ): string {
   const { domainPath } = getWowheadEnvForFlavor(flavor);
   const randParam = !petSpeciesId && suffixId && suffixId !== 0 ? `&rand=${suffixId}` : '';
+  const whLocale = locale ? toWowheadLocale(locale) : '';
+  const localeParam = whLocale
+    ? `${petSpeciesId || !randParam ? (petSpeciesId ? '?' : '&') : '&'}locale=${encodeURIComponent(whLocale)}`
+    : '';
   const itemPath = petSpeciesId ? `battle-pet/${petSpeciesId}` : `item=${itemId}${randParam}`;
-  return `https://www.wowhead.com/${domainPath}${itemPath}`;
+  return `https://www.wowhead.com/${domainPath}${itemPath}${localeParam}`;
 }
 
 export const ITEM_SUFFIX_NAMES: Readonly<Record<number, string>> = {
@@ -891,6 +902,7 @@ export function parseWowheadTooltipPayload(
     tooltip?: string;
   },
   flavor: FlavorId = 'forever',
+  locale?: string | null,
 ): WowheadTooltipMeta | null {
   if (!raw || typeof raw.name !== 'string' || !raw.name.trim()) {
     return null;
@@ -907,10 +919,10 @@ export function parseWowheadTooltipPayload(
       : DEFAULT_ITEM_ICON;
   const tooltip = typeof raw.tooltip === 'string' ? raw.tooltip : '';
 
-  const ilvlMatch = /Item Level <!--ilvl-->(\d+)/i.exec(tooltip);
+  const ilvlMatch = /<!--ilvl-->(\d+)/i.exec(tooltip) ?? /Item Level\s*(\d+)/i.exec(tooltip);
   const itemLevel = ilvlMatch ? Number(ilvlMatch[1]) : undefined;
 
-  const rlvlMatch = /Requires Level <!--rlvl-->(\d+)/i.exec(tooltip);
+  const rlvlMatch = /<!--rlvl-->(\d+)/i.exec(tooltip) ?? /Requires Level\s*(\d+)/i.exec(tooltip);
   const reqLevel = rlvlMatch ? Number(rlvlMatch[1]) : undefined;
 
   const stackMatch = /Max Stack:\s*(\d+)/i.exec(tooltip);
@@ -926,7 +938,7 @@ export function parseWowheadTooltipPayload(
   let category = 'Miscellaneous';
   if (classId === 2 || slot === 'One-Hand' || slot === 'Two-Hand' || slot === 'Main Hand' || slot === 'Off Hand' || slot === 'Ranged') {
     category = 'Weapons';
-  } else if (classId === 4 || /<!--amr-->\d+\s*Armor/i.test(tooltip)) {
+  } else if (classId === 4 || /<!--amr-->\d+/i.test(tooltip)) {
     category = 'Armor';
   } else if (/Slot Bag/i.test(tooltip) || icon.startsWith('inv_misc_bag')) {
     category = 'Bags';
@@ -983,7 +995,7 @@ export function parseWowheadTooltipPayload(
     ...(tooltip ? { tooltipHtml: tooltip } : {}),
   };
 
-  registerWowheadTooltipMeta(itemId, meta, flavor);
+  registerWowheadTooltipMeta(itemId, meta, flavor, locale);
   return meta;
 }
 
@@ -991,22 +1003,36 @@ export function registerWowheadTooltipMeta(
   itemId: number,
   meta: WowheadTooltipMeta,
   flavor: FlavorId = 'forever',
+  locale?: string | null,
 ): void {
   if (Number.isSafeInteger(itemId) && itemId > 0) {
-    dynamicTooltipCache.set(`${flavor}:${itemId}`, meta);
+    const cacheLocale = normalizeTooltipCacheLocale(locale);
+    dynamicTooltipCache.set(`${flavor}:${cacheLocale}:${itemId}`, meta);
   }
 }
 
 export function getCachedWowheadTooltipMeta(
   itemId: number,
   flavor: FlavorId = 'forever',
+  locale?: string | null,
 ): WowheadTooltipMeta | undefined {
-  return dynamicTooltipCache.get(`${flavor}:${itemId}`);
+  const cacheLocale = normalizeTooltipCacheLocale(locale);
+  return dynamicTooltipCache.get(`${flavor}:${cacheLocale}:${itemId}`);
+}
+
+export function hasCachedWowheadTooltipMeta(
+  itemId: number,
+  flavor: FlavorId = 'forever',
+  locale?: string | null,
+): boolean {
+  const meta = getCachedWowheadTooltipMeta(itemId, flavor, locale);
+  return Boolean(meta && meta.name);
 }
 
 export function resolveItemMetadata(
   itemKey: string | number | { itemId: number; suffix?: number },
   flavor: FlavorId = 'forever',
+  locale?: string | null,
 ): ItemMetadata {
   const parsed = normalizeItemKey(itemKey);
 
@@ -1034,7 +1060,7 @@ export function resolveItemMetadata(
   }
 
   const seeded = SEED_ITEM_CATALOG[parsed.itemId];
-  const dynamic = getCachedWowheadTooltipMeta(parsed.itemId, flavor);
+  const dynamic = getCachedWowheadTooltipMeta(parsed.itemId, flavor, locale);
   const suffixLabel = resolveSuffixName(parsed.suffix);
   const formatWithSuffix = (base: string) =>
     parsed.suffix !== 0

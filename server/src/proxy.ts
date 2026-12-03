@@ -1,8 +1,12 @@
 import {
   SEED_ITEM_CATALOG,
+  foldDiacritics,
   getWowheadEnvForFlavor,
   getWowheadTooltipApiUrl,
   resolveItemMetadata,
+  toBlizzardLocale,
+  toCatalogLocaleCode,
+  toWowheadLocale,
   type FlavorId,
   type ItemMetadata,
   type ItemQuality,
@@ -37,6 +41,7 @@ export interface ProxyOptions {
   edgeCache?: EdgeCache | null;
   executionCtx?: CfExecutionContext | null;
   requestUrl?: string;
+  locale?: string | null;
 }
 
 export class InvalidSnapshotPathError extends Error {
@@ -232,18 +237,41 @@ export async function proxySnapshotBlock(
   );
 }
 
+function withCatalogHeader(response: Response, localized: boolean): Response {
+  const headers = new Headers(response.headers);
+  headers.set('X-Catalog-Localized', localized ? '1' : '0');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export async function proxyDatasetCatalog(flavor: FlavorId, options: ProxyOptions = {}): Promise<Response> {
   const baseUrl = normalizeBaseUrl(options.dataBaseUrl);
+  const catalogLocale = options.locale ? toCatalogLocaleCode(options.locale) : null;
+  if (catalogLocale) {
+    const localizedRes = await fetchAndStreamJson(
+      `${baseUrl}/datasets/${flavor}/catalog.${catalogLocale}.json`,
+      'public, max-age=300, s-maxage=300',
+      options,
+    );
+    if (localizedRes.ok) {
+      return withCatalogHeader(localizedRes, true);
+    }
+    await localizedRes.body?.cancel().catch(() => {});
+  }
+
   const response = await fetchAndStreamJson(
     `${baseUrl}/datasets/${flavor}/catalog.json`,
     'public, max-age=300, s-maxage=300',
-    options,
+    catalogLocale ? { ...options, requestUrl: undefined } : options,
   );
   if (response.status === 404) {
     await response.body?.cancel();
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'public, max-age=60' } });
   }
-  return response;
+  return catalogLocale ? withCatalogHeader(response, false) : response;
 }
 
 export interface ItemSearchOptions {
@@ -251,6 +279,7 @@ export interface ItemSearchOptions {
   oauth?: BnetOAuthConfig;
   edgeCache?: EdgeCache | null;
   executionCtx?: CfExecutionContext | null;
+  locale?: string | null;
 }
 
 const NUMERIC_ITEM_ID_RE = /^\d{1,7}$/;
@@ -443,8 +472,9 @@ async function tryWowheadNumericItem(
   itemId: number,
   flavor: FlavorId,
   fetchImpl: typeof fetch,
+  locale?: string | null,
 ): Promise<{ ok: boolean; items: WowheadItemMatch[]; error?: Error }> {
-  const tooltipUrl = getWowheadTooltipApiUrl(itemId, flavor);
+  const tooltipUrl = getWowheadTooltipApiUrl(itemId, flavor, undefined, locale);
   try {
     const response = await fetchImpl(tooltipUrl, {
       headers: WOWHEAD_REQUEST_HEADERS,
@@ -502,12 +532,17 @@ async function tryWowheadTextSearch(
   query: string,
   flavor: FlavorId,
   fetchImpl: typeof fetch,
+  locale?: string | null,
 ): Promise<{ ok: boolean; items: WowheadItemMatch[]; error?: Error }> {
   const { domainPath } = getWowheadEnvForFlavor(flavor);
   const url = new URL(
     `https://www.wowhead.com/${domainPath}search/suggestions-template`,
   );
   url.searchParams.set('q', query);
+  const whLocale = locale ? toWowheadLocale(locale) : '';
+  if (whLocale) {
+    url.searchParams.set('locale', whLocale);
+  }
 
   let response: Response;
   try {
@@ -599,11 +634,13 @@ async function searchBlizzardItems(
   isNumericId: boolean,
   oauth: BnetOAuthConfig | undefined,
   fetchImpl: typeof fetch,
+  locale?: string | null,
 ): Promise<{ attempted: boolean; ok: boolean; items: WowheadItemMatch[] }> {
   if (!oauth?.clientId || !oauth?.clientSecret) {
     return { attempted: false, ok: false, items: [] };
   }
   const bnetFetch = oauth.fetchImpl ?? fetchImpl;
+  const bnetLocale = locale ? toBlizzardLocale(locale) : 'en_US';
   let token: string | null = null;
   try {
     token = await getBlizzardAppToken(oauth, bnetFetch);
@@ -627,7 +664,7 @@ async function searchBlizzardItems(
         const itemId = Number(query);
         const itemUrl = new URL(`${apiBase}/data/wow/item/${itemId}`);
         itemUrl.searchParams.set('namespace', namespace);
-        itemUrl.searchParams.set('locale', 'en_US');
+        itemUrl.searchParams.set('locale', bnetLocale);
         const res = await bnetFetch(itemUrl, {
           headers,
           signal: AbortSignal.timeout(5000),
@@ -647,14 +684,14 @@ async function searchBlizzardItems(
           name?: unknown;
           quality?: unknown;
         } | null;
-        const name = extractLocalizedString(payload?.name);
+        const name = extractLocalizedString(payload?.name, bnetLocale);
         if (!name) continue;
         let icon = SEED_ITEM_CATALOG[itemId]?.icon;
         if (!icon) {
           try {
             const mediaUrl = new URL(`${apiBase}/data/wow/media/item/${itemId}`);
             mediaUrl.searchParams.set('namespace', namespace);
-            mediaUrl.searchParams.set('locale', 'en_US');
+            mediaUrl.searchParams.set('locale', bnetLocale);
             const mediaRes = await bnetFetch(mediaUrl, {
               headers,
               signal: AbortSignal.timeout(4000),
@@ -687,7 +724,7 @@ async function searchBlizzardItems(
 
       const searchUrl = new URL(`${apiBase}/data/wow/search/item`);
       searchUrl.searchParams.set('namespace', namespace);
-      searchUrl.searchParams.set('name.en_US', query);
+      searchUrl.searchParams.set(`name.${bnetLocale}`, query);
       searchUrl.searchParams.set('orderby', 'id');
       searchUrl.searchParams.set('_pageSize', '25');
       const res = await bnetFetch(searchUrl, {
@@ -714,7 +751,7 @@ async function searchBlizzardItems(
       const items = new Map<number, WowheadItemMatch>();
       for (const entry of payload.results.slice(0, 25)) {
         const id = entry?.data?.id;
-        const name = extractLocalizedString(entry?.data?.name);
+        const name = extractLocalizedString(entry?.data?.name, bnetLocale);
         if (
           typeof id !== 'number' ||
           !Number.isSafeInteger(id) ||
@@ -757,6 +794,7 @@ async function searchCatalogFallback(
       fetchImpl,
       edgeCache: searchOptions?.edgeCache,
       executionCtx: searchOptions?.executionCtx,
+      locale: searchOptions?.locale,
     });
     if (!response.ok || response.status === 204) {
       await response.body?.cancel().catch(() => {});
@@ -791,7 +829,7 @@ async function searchCatalogFallback(
       return { ok: true, items: [] };
     }
 
-    const needle = query.trim().toLowerCase();
+    const needle = foldDiacritics(query.trim());
     const prefixMatches: WowheadItemMatch[] = [];
     const partialMatches: WowheadItemMatch[] = [];
     for (const [idStr, entry] of Object.entries(payload.items)) {
@@ -805,7 +843,7 @@ async function searchCatalogFallback(
       ) {
         continue;
       }
-      const lower = entry.name.toLowerCase();
+      const lower = foldDiacritics(entry.name);
       if (!lower.includes(needle)) continue;
       const match = enrichItemMatch({
         id,
@@ -839,13 +877,14 @@ export async function searchWowheadItems(
 ): Promise<WowheadItemMatch[]> {
   const trimmed = name.trim();
   if (!trimmed) return [];
+  const locale = searchOptions?.locale;
 
   if (NUMERIC_ITEM_ID_RE.test(trimmed)) {
     const itemId = Number(trimmed);
     if (!Number.isSafeInteger(itemId) || itemId <= 0) {
       return [];
     }
-    const wowhead = await tryWowheadNumericItem(itemId, flavor, fetchImpl);
+    const wowhead = await tryWowheadNumericItem(itemId, flavor, fetchImpl, locale);
     if (wowhead.items.length > 0) return wowhead.items;
 
     const seeded = SEED_ITEM_CATALOG[itemId];
@@ -867,6 +906,7 @@ export async function searchWowheadItems(
       true,
       searchOptions?.oauth,
       fetchImpl,
+      locale,
     );
     if (blizzard.items.length > 0) return blizzard.items;
 
@@ -883,7 +923,7 @@ export async function searchWowheadItems(
     throw wowhead.error ?? new Error('Wowhead item search is unavailable.');
   }
 
-  const wowhead = await tryWowheadTextSearch(trimmed, flavor, fetchImpl);
+  const wowhead = await tryWowheadTextSearch(trimmed, flavor, fetchImpl, locale);
   if (wowhead.ok) {
     return wowhead.items;
   }
@@ -894,6 +934,7 @@ export async function searchWowheadItems(
     false,
     searchOptions?.oauth,
     fetchImpl,
+    locale,
   );
   if (blizzard.items.length > 0) {
     return blizzard.items;

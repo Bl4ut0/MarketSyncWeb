@@ -12,9 +12,11 @@ import {
   isChatBadgeId,
   isChatReportReason,
   isFlavorId,
+  isLanguagePreference,
   normalizeFaction,
   normalizeItemKey,
   normalizePartitionKey,
+  toBlizzardLocale,
   type AdminRole,
   type AlertCondition,
   type AnnouncementCategory,
@@ -380,6 +382,7 @@ export function createApp(options: CreateAppOptions): Hono {
       edgeCache: options.edgeCache,
       executionCtx: options.executionCtx,
       requestUrl: c.req.url,
+      locale: c.req.query('locale'),
     });
   });
 
@@ -397,6 +400,7 @@ export function createApp(options: CreateAppOptions): Hono {
   app.get('/api/items/search', async (c) => {
     const name = c.req.query('q')?.trim() ?? '';
     const flavor = c.req.query('flavor');
+    const locale = c.req.query('locale');
     const isNumericId = /^\d{1,7}$/.test(name);
     if (!isFlavorId(flavor) || (!isNumericId && name.length < 2) || name.length > 100) {
       return c.json({ error: 'invalid_item_search' }, 400);
@@ -407,6 +411,7 @@ export function createApp(options: CreateAppOptions): Hono {
         oauth: oauthConfig,
         edgeCache: options.edgeCache,
         executionCtx: options.executionCtx,
+        locale,
       });
       c.header('Cache-Control', 'public, max-age=300');
       return c.json({ items });
@@ -469,8 +474,12 @@ export function createApp(options: CreateAppOptions): Hono {
 
     const rawUrgent = c.req.query('urgent');
     const urgent = rawUrgent === '1' || rawUrgent === 'true';
+    const language = c.req.query('lang') ?? c.req.query('locale');
     const format = c.req.query('format') === 'json' ? 'json' : 'html';
-    const sample = buildSampleAlertTemplateData(kind, publicBaseUrl, urgent);
+    const sample = {
+      ...buildSampleAlertTemplateData(kind, publicBaseUrl, urgent),
+      ...(language ? { language } : {}),
+    };
     const rendered = renderAlertEmail(sample);
 
     if (format === 'json') {
@@ -1372,10 +1381,14 @@ export function createApp(options: CreateAppOptions): Hono {
         401,
       );
     }
+    const existingPrefs = await storage.getUserPreferences(authSession.user.id);
     const refreshed = await fetchAllNamespaceCharacters(oauthConfig, {
       userId: authSession.user.id,
       region: normalizeRegion(authSession.session.region),
       accessToken: authSession.session.accessToken,
+      ...(existingPrefs?.language && existingPrefs.language !== 'auto'
+        ? { locale: toBlizzardLocale(existingPrefs.language) }
+        : {}),
     });
     const characters = await storage.replaceUserCharacters(
       authSession.user.id,
@@ -1417,6 +1430,7 @@ export function createApp(options: CreateAppOptions): Hono {
       );
     }
     const region = normalizeRegion(c.req.query('region') ?? userOrRes.region);
+    const locale = c.req.query('locale');
 
     try {
       const sheet = await fetchForeverArmorySheet({
@@ -1424,6 +1438,7 @@ export function createApp(options: CreateAppOptions): Hono {
         region,
         name,
         surname,
+        ...(locale ? { locale } : {}),
       });
       return c.json({ sheet }, 200);
     } catch (err) {
@@ -1561,6 +1576,25 @@ export function createApp(options: CreateAppOptions): Hono {
           {
             error: 'invalid_faction',
             message: 'defaultFaction must be a string or null.',
+          },
+          400,
+        );
+      }
+    }
+
+    if (body.language !== undefined) {
+      if (
+        body.language === null ||
+        (typeof body.language === 'string' && body.language.trim() === '')
+      ) {
+        patch.language = null;
+      } else if (typeof body.language === 'string' && isLanguagePreference(body.language.trim())) {
+        patch.language = body.language.trim();
+      } else {
+        return c.json(
+          {
+            error: 'invalid_language',
+            message: 'Unsupported language setting.',
           },
           400,
         );
@@ -2438,11 +2472,17 @@ export function createApp(options: CreateAppOptions): Hono {
     }
 
     const urgent = Boolean(body.urgent);
-    const sample = buildSampleAlertTemplateData(
-      condition,
-      publicBaseUrl,
-      urgent,
-    );
+    const prefs = await storage.getUserPreferences(userOrRes.id);
+    const bodyLang =
+      typeof (body as { language?: unknown }).language === 'string'
+        ? (body as { language?: string }).language
+        : undefined;
+    const prefLang =
+      prefs?.language && prefs.language !== 'auto' ? prefs.language : undefined;
+    const sample = {
+      ...buildSampleAlertTemplateData(condition, publicBaseUrl, urgent),
+      ...(bodyLang ?? prefLang ? { language: bodyLang ?? prefLang } : {}),
+    };
     const rendered = renderAlertEmail(sample);
 
     if (!emailAdapter.configured) {

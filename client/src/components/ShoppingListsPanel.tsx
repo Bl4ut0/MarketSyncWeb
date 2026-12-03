@@ -2,11 +2,13 @@ import { useState } from 'react';
 import {
   encodeShoppingList,
   formatCopper,
+  hasCachedWowheadTooltipMeta,
   MAX_COPPER,
   normalizeItemKey,
   parseCopper,
   resolveItemMetadata,
   safeDecodeShoppingList,
+  toWowheadLocale,
   type FactionPartition,
   type FlavorId,
   type ShoppingList,
@@ -15,6 +17,8 @@ import {
 import type { StoredShoppingList } from '../lib/shoppingListStore.js';
 import { CopperDisplay } from './CopperDisplay.js';
 import { ItemBadge } from './ItemBadge.js';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import { formatInt, formatLocalizedCopper, localizeFlavorShort, localizeMarketLabel } from '../i18n/format.js';
 
 interface ShoppingListsPanelProps {
   lists: StoredShoppingList[];
@@ -123,6 +127,7 @@ export function ShoppingListsPanel({
   onImportList,
   onSyncListToCloud,
 }: ShoppingListsPanelProps) {
+  const lang = useLanguage();
   const [newListName, setNewListName] = useState('');
   const [manualKey, setManualKey] = useState('');
   const [manualQty, setManualQty] = useState(1);
@@ -185,6 +190,7 @@ export function ShoppingListsPanel({
     const meta = resolveItemMetadata(
       suffix > 0 ? `${itemId}:${suffix}` : String(itemId),
       activeStored.list.f,
+      lang,
     );
     const newItem: ShoppingListItem = {
       id: itemId,
@@ -279,13 +285,12 @@ export function ShoppingListsPanel({
   };
 
   return (
-    <section className="ms-panel ms-lists-panel" aria-label="Shopping Lists">
+    <section className="ms-panel ms-lists-panel" aria-label={t('NAV_SHOPPING_LISTS')}>
       <div className="ms-panel-header">
         <div>
-          <h2 className="ms-panel-title">Login-Free Shopping Lists</h2>
+          <h2 className="ms-panel-title">{t('DEAL_LISTS_TITLE')}</h2>
           <p className="ms-muted">
-            Saved automatically in your browser. Share with the MarketSync WoW
-            addon using <code>!MS1!</code> strings.
+            {t('DEAL_LISTS_SUB')}
           </p>
         </div>
 
@@ -297,7 +302,7 @@ export function ShoppingListsPanel({
             onClick={handleOpenExport}
             disabled={!activeStored}
           >
-            Export !MS1!
+            {t('DEAL_BTN_COPY_MS1')}
           </button>
           <button
             type="button"
@@ -308,23 +313,23 @@ export function ShoppingListsPanel({
               setImportModalOpen(true);
             }}
           >
-            Import !MS1!
+            {t('DEAL_BTN_IMPORT')}
           </button>
           {canCloudSync && activeStored && onSyncListToCloud && (
             <button
               type="button"
               className="ms-btn ms-btn-ghost"
               onClick={async () => {
-                setSyncStatus('Syncing…');
+                setSyncStatus(t('MSG_LOADING'));
                 const res = await onSyncListToCloud(activeStored);
                 if (res && !res.ok) {
-                  setSyncStatus(res.error ?? 'Failed to sync list to account.');
+                  setSyncStatus(res.error ?? t('ACC_FAILED_SAVE_LIST'));
                 } else {
-                  setSyncStatus('Synced to account ✓');
+                  setSyncStatus('✓');
                 }
               }}
             >
-              Sync to Account
+              {t('DEAL_BTN_REFRESH')}
             </button>
           )}
         </div>
@@ -343,7 +348,7 @@ export function ShoppingListsPanel({
 
       <div className="ms-lists-controls">
         <div className="ms-field-group">
-          <label htmlFor="shopping-list-select">Active List</label>
+          <label htmlFor="shopping-list-select">{t('DEAL_SELECT_LIST')}</label>
           <div className="ms-inline-row">
             <select
               id="shopping-list-select"
@@ -462,8 +467,7 @@ export function ShoppingListsPanel({
           {activeStored.list.i.length === 0 ? (
             <div className="ms-empty-box">
               <p>
-                This list is empty. Add items from the Auction House browser or
-                enter an Item ID above.
+                {t('DEAL_NO_ITEMS')}
               </p>
             </div>
           ) : (
@@ -471,13 +475,13 @@ export function ShoppingListsPanel({
               <table className="ms-table">
                 <thead>
                   <tr>
-                    <th>Done</th>
-                    <th>Item</th>
-                    <th>Qty</th>
-                    <th>Max Target Price</th>
-                    <th>Note</th>
-                    <th>Alert</th>
-                    <th>Actions</th>
+                    <th>{t('DEAL_MARK_DONE')}</th>
+                    <th>{t('AH_COL_ITEM')}</th>
+                    <th>{t('DEAL_COL_QTY')}</th>
+                    <th>{t('DEAL_COL_MAX_BUDGET')}</th>
+                    <th>{t('DEAL_NOTE_PLACEHOLDER')}</th>
+                    <th>{t('DEAL_BTN_ALERT')}</th>
+                    <th>{t('DEAL_COL_ACTIONS')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -486,8 +490,9 @@ export function ShoppingListsPanel({
                       item.s && item.s > 0
                         ? `${item.id}:${item.s}`
                         : String(item.id);
-                    const meta = resolveItemMetadata(key, activeStored.list.f);
-                    const displayName = item.nm || meta.name;
+                    const meta = resolveItemMetadata(key, activeStored.list.f, lang);
+                    const preferLocalized = Boolean(toWowheadLocale(lang)) && hasCachedWowheadTooltipMeta(item.id, activeStored.list.f, lang);
+                    const displayName = preferLocalized ? (meta.name || item.nm) : (item.nm || meta.name);
                     return (
                       <tr
                         key={`${key}-${idx}`}
@@ -608,26 +613,25 @@ export function ShoppingListsPanel({
         >
           <div className="ms-modal">
             <div className="ms-modal-header">
-              <h3>Export !MS1! Addon String</h3>
+              <h3>{t('SL_EXPORT_TITLE')}</h3>
               <button
                 type="button"
                 className="ms-btn ms-btn-ghost"
                 onClick={() => setExportModalText(null)}
-                aria-label="Close export modal"
+                aria-label={t('SL_EXPORT_ARIA')}
               >
                 ✕
               </button>
             </div>
             <p className="ms-muted">
-              Copy this string and paste it into the MarketSync WoW addon via{' '}
-              <code>/ms import</code> or the Shopping tab.
+              {t('SL_EXPORT_DESC')}
             </p>
             <textarea
               readOnly
               rows={4}
               className="ms-textarea ms-mono"
               data-testid="ms1-export-output"
-              aria-label="Exported !MS1! string"
+              aria-label={t('SL_EXPORT_ARIA')}
               value={exportModalText}
               onFocus={(e) => e.currentTarget.select()}
             />
@@ -644,14 +648,14 @@ export function ShoppingListsPanel({
                   }
                 }}
               >
-                {exportCopied ? 'Copied ✓' : 'Copy to Clipboard'}
+                {exportCopied ? t('SL_COPIED_BTN') : t('SL_COPY_CLIPBOARD')}
               </button>
               <button
                 type="button"
                 className="ms-btn ms-btn-ghost"
                 onClick={() => setExportModalText(null)}
               >
-                Close
+                {t('AH_CLOSE')}
               </button>
             </div>
           </div>
@@ -663,31 +667,31 @@ export function ShoppingListsPanel({
           className="ms-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Import MarketSync !MS1! String"
+          aria-label={t('SL_IMPORT_ARIA')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setImportModalOpen(false);
           }}
         >
           <div className="ms-modal">
             <div className="ms-modal-header">
-              <h3>Import !MS1! Addon String</h3>
+              <h3>{t('SL_IMPORT_TITLE')}</h3>
               <button
                 type="button"
                 className="ms-btn ms-btn-ghost"
                 onClick={() => setImportModalOpen(false)}
-                aria-label="Close import modal"
+                aria-label={t('SL_IMPORT_ARIA')}
               >
                 ✕
               </button>
             </div>
             <p className="ms-muted">
-              Paste a valid <code>!MS1!...</code> string exported from MarketSync.
+              {t('SL_IMPORT_DESC')}
             </p>
             <textarea
               rows={4}
               className="ms-textarea ms-mono"
               data-testid="ms1-import-input"
-              aria-label="Paste !MS1! string"
+              aria-label={t('SL_IMPORT_ARIA')}
               placeholder="!MS1!..."
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
@@ -708,14 +712,14 @@ export function ShoppingListsPanel({
                 data-testid="ms1-import-confirm"
                 onClick={handleConfirmImport}
               >
-                Import List
+                {t('DEAL_BTN_IMPORT_LIST')}
               </button>
               <button
                 type="button"
                 className="ms-btn ms-btn-ghost"
                 onClick={() => setImportModalOpen(false)}
               >
-                Cancel
+                {t('AH_CLOSE')}
               </button>
             </div>
           </div>

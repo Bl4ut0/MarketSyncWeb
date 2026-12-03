@@ -7,41 +7,57 @@ import { bringToFront, makeDraggable, syncWindowVisibility } from "./layout.js";
 import {
   createCraftEvaluator,
   DEFAULT_ITEM_ICON,
+  getActiveLanguage,
   getCachedWowheadTooltipMeta,
   getItemIconUrl,
   loadCraftData,
   PROFESSION_ICONS,
   snapshotClient,
+  toWowheadLocale,
   visibleProfessions,
 } from "./live-engine.js";
+import { formatInt, formatPercent } from "../../src/i18n/format.ts";
+import { localizeCatalogLabel } from "../../src/i18n/catalogLabels.ts";
 import { bus, state } from "./state.js";
 import { formatMoneyHTML, formatMoneyText, playSfx } from "./utils.js";
 import { t } from "./i18n.js";
 
 let profHydrateReqSeq = 0;
 
-function resolveProfIcon(itemId, quotes) {
-  const cached = getCachedWowheadTooltipMeta(itemId, state.flavor);
+function resolveProfIcon(itemId, quotes, lang = getActiveLanguage()) {
+  const cached = getCachedWowheadTooltipMeta(itemId, state.flavor, lang);
   const slug = cached?.icon || quotes?.[itemId]?.icon || DEFAULT_ITEM_ICON;
   return getItemIconUrl(slug);
 }
 
-function hydrateSelectedRecipeIcons(sel, quotes) {
+function resolveProfItemName(itemId, fallbackName, quotes, catalog, lang = getActiveLanguage()) {
+  if (itemId > 0 && toWowheadLocale(lang)) {
+    const cachedName = getCachedWowheadTooltipMeta(itemId, state.flavor, lang)?.name;
+    if (cachedName) return cachedName;
+  }
+  return quotes?.[itemId]?.name || catalog?.items?.[itemId] || fallbackName || t("CHR_ITEM_NUMBER", { id: itemId });
+}
+
+function hydrateSelectedRecipeIcons(sel, quotes, evaluated = []) {
+  const lang = getActiveLanguage();
+  const needsLocalizedName = Boolean(toWowheadLocale(lang));
   const needed = new Set();
   const check = (id) => {
     if (!id || id <= 0) return;
-    if (!getCachedWowheadTooltipMeta(id, state.flavor)?.icon && !quotes?.[id]?.icon) {
+    const cached = getCachedWowheadTooltipMeta(id, state.flavor, lang);
+    if (needsLocalizedName ? !cached?.name : (!cached?.icon && !quotes?.[id]?.icon)) {
       needed.add(id);
     }
   };
   check(sel.recipe.itemId);
   for (const m of sel.materials) check(m.itemId);
+  for (const row of evaluated.slice(0, 15)) check(row.est.recipe.itemId);
   if (needed.size === 0) return;
 
   const reqId = ++profHydrateReqSeq;
   const flavorAtStart = state.flavor;
   void snapshotClient
-    .hydrateWowheadItems([...needed], flavorAtStart)
+    .hydrateWowheadItems([...needed].slice(0, 24), flavorAtStart, lang)
     .then((hydrated) => {
       if (
         reqId === profHydrateReqSeq &&
@@ -102,22 +118,25 @@ export function renderProfessionsWindow() {
     return;
   }
 
+  const lang = getActiveLanguage();
   if (!profs.some((p) => p.id === state.prof.activeId)) {
     state.prof.activeId = profs[0].id;
   }
   const activeProf = profs.find((p) => p.id === state.prof.activeId) || profs[0];
+  const activeProfLabel = localizeCatalogLabel(activeProf.name, lang);
   const profSlug = PROFESSION_ICONS[activeProf.id] || DEFAULT_ITEM_ICON;
   document.getElementById("profEmblemImg").src = getItemIconUrl(profSlug);
-  titleEl.textContent = t("CHR_CRAFT_PROFIT_TITLE", { name: activeProf.name });
+  titleEl.textContent = t("CHR_CRAFT_PROFIT_TITLE", { name: activeProfLabel });
 
   // Rebuild live profession pills while keeping the AH/Vendor toggle button intact
   pillsEl.querySelectorAll(".ts-prof-pill").forEach((el) => el.remove());
   profs.slice(0, 7).forEach((p) => {
+    const profLabel = localizeCatalogLabel(p.name, lang);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `ts-prof-pill${p.id === activeProf.id ? " active" : ""}`;
-    btn.title = t("CHR_PROF_RECIPE_COUNT", { name: p.name, count: p.recipeCount });
-    btn.innerHTML = `<img src="${getItemIconUrl(PROFESSION_ICONS[p.id] || DEFAULT_ITEM_ICON)}" alt="${p.name}" />`;
+    btn.title = t("CHR_PROF_RECIPE_COUNT", { name: profLabel, count: formatInt(p.recipeCount, lang) });
+    btn.innerHTML = `<img src="${getItemIconUrl(PROFESSION_ICONS[p.id] || DEFAULT_ITEM_ICON)}" alt="${profLabel}" />`;
     btn.addEventListener("click", () => {
       state.prof.activeId = p.id;
       state.prof.selectedRecipeId = null;
@@ -142,8 +161,8 @@ export function renderProfessionsWindow() {
     .slice(0, 40);
 
   if (evaluated.length === 0) {
-    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">${t("CHR_NO_PRICED_PROF_RECIPES", { name: activeProf.name })}</div>`;
-    detName.textContent = activeProf.name;
+    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">${t("CHR_NO_PRICED_PROF_RECIPES", { name: activeProfLabel })}</div>`;
+    detName.textContent = activeProfLabel;
     detMetrics.innerHTML = "";
     grid.innerHTML = "";
     return;
@@ -159,11 +178,12 @@ export function renderProfessionsWindow() {
     row.className = `ts-recipe-row${est.recipe.id === state.prof.selectedRecipeId ? " selected" : ""}`;
     const pos = (activeProfit ?? 0) >= 0;
     const diffCls = pos ? ((activeRoi ?? 0) >= 40 ? "orange" : "yellow") : "green";
+    const rowName = resolveProfItemName(est.recipe.itemId, est.recipe.name, quotes, catalog, lang);
     row.innerHTML = `
-      <span class="ts-rec-name ${diffCls}">${est.recipe.name}</span>
+      <span class="ts-rec-name ${diffCls}">${rowName}</span>
       <span class="ts-rec-profit ${pos ? "pos" : "neg"}">
         ${formatMoneyHTML(activeProfit ?? 0, true, true)}
-        ${activeRoi !== null ? `<span>(${pos ? "+" : ""}${Math.round(activeRoi)}%)</span>` : ""}
+        ${activeRoi !== null ? `<span>(${formatPercent(activeRoi, 0, activeRoi >= 0, lang)})</span>` : ""}
       </span>
     `;
     row.addEventListener("click", () => {
@@ -176,15 +196,14 @@ export function renderProfessionsWindow() {
 
   const selEntry = evaluated.find((x) => x.est.recipe.id === state.prof.selectedRecipeId) || evaluated[0];
   const sel = selEntry.est;
-  const outQuote = quotes[sel.recipe.itemId];
-  const outName = catalog.items[sel.recipe.itemId] || outQuote?.name || sel.recipe.name;
+  const outName = resolveProfItemName(sel.recipe.itemId, sel.recipe.name, quotes, catalog, lang);
 
-  document.getElementById("profDetIcon").src = resolveProfIcon(sel.recipe.itemId, quotes);
-  detName.textContent = sel.output > 1 ? `${sel.recipe.name} (×${sel.output})` : sel.recipe.name;
+  document.getElementById("profDetIcon").src = resolveProfIcon(sel.recipe.itemId, quotes, lang);
+  detName.textContent = sel.output > 1 ? `${outName} (×${formatInt(sel.output, lang)})` : outName;
 
   const ahColor = (sel.profit ?? -1) >= 0 ? "#1eff00" : "#ff4a4a";
   const venColor = (sel.vendorProfit ?? -1) >= 0 ? "#1eff00" : "#ff4a4a";
-  const yieldSuffix = sel.output > 1 ? ` ${t("CHR_EACH_YIELD", { count: sel.output })}` : "";
+  const yieldSuffix = sel.output > 1 ? ` ${t("CHR_EACH_YIELD", { count: formatInt(sel.output, lang) })}` : "";
   detMetrics.innerHTML = `
     <div>${t("CHR_COST_AH_LINE", {
       cost: sel.cost !== null ? formatMoneyHTML(sel.cost, true) : "—",
@@ -198,8 +217,8 @@ export function renderProfessionsWindow() {
 
   grid.innerHTML = "";
   sel.materials.forEach((m) => {
-    const rName = catalog.items[m.itemId] || quotes[m.itemId]?.name || t("CHR_ITEM_NUMBER", { id: m.itemId });
-    const rIcon = resolveProfIcon(m.itemId, quotes);
+    const rName = resolveProfItemName(m.itemId, m.name, quotes, catalog, lang);
+    const rIcon = resolveProfIcon(m.itemId, quotes, lang);
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "ts-reagent-chip";
@@ -218,41 +237,42 @@ export function renderProfessionsWindow() {
             : "AH";
     const srcClass = isVendor ? "vendor" : isCraft ? "craft" : "";
     const directAh = quotes[m.itemId]?.price;
+    const subCraftName = m.craft ? resolveProfItemName(m.craft.itemId ?? 0, m.craft.name, quotes, catalog, lang) : "";
     if (isCraft && m.craft) {
       const ahNote = directAh ? ` · ${t("CHR_DIRECT_AH", { cost: formatMoneyText(directAh * m.quantity) })}` : "";
-      chip.title = t("CHR_SUBCRAFTED_TITLE", { craft: m.craft.name, cost: costTxt, note: ahNote, item: rName });
+      chip.title = t("CHR_SUBCRAFTED_TITLE", { craft: subCraftName, cost: costTxt, note: ahNote, item: rName });
     } else if (isVendor) {
-      chip.title = t("CHR_VENDOR_AVAILABLE_TITLE", { cost: costTxt, qty: m.quantity });
+      chip.title = t("CHR_VENDOR_AVAILABLE_TITLE", { cost: costTxt, qty: formatInt(m.quantity, lang) });
     } else {
       chip.title = t("CHR_TAP_SEARCH", { item: rName });
     }
     chip.innerHTML = `
       <img src="${rIcon}" alt="" />
       <div class="ts-reagent-info">
-        <span class="ts-reagent-name">${m.quantity}x ${rName}</span>
+        <span class="ts-reagent-name">${formatInt(m.quantity, lang)}x ${rName}</span>
         <span class="ts-reagent-src ${srcClass}">${m.source === "missing" ? t("CHR_UNPRICED") : t("CHR_SOURCE_COST", { source: srcLabel, cost: costTxt })}</span>
       </div>
     `;
     chip.addEventListener("click", () => {
       playSfx("click");
       if (isVendor) {
-        addChatMessage(t("CHR_VENDOR_AVAILABLE_CHAT", { item: rName, cost: costTxt, qty: m.quantity }), "info");
+        addChatMessage(t("CHR_VENDOR_AVAILABLE_CHAT", { item: rName, cost: costTxt, qty: formatInt(m.quantity, lang) }), "info");
       } else {
         if (isCraft && m.craft) {
           const ahNote = directAh ? ` (${t("CHR_DIRECT_AH", { cost: formatMoneyText(directAh * m.quantity) })})` : "";
-          addChatMessage(t("CHR_SUBCRAFT_PRICED_CHAT", { item: rName, craft: m.craft.name, cost: costTxt, note: ahNote }), "info");
+          addChatMessage(t("CHR_SUBCRAFT_PRICED_CHAT", { item: rName, craft: subCraftName, cost: costTxt, note: ahNote }), "info");
         }
-        bus.emit("ah:search", rName);
+        bus.emit("ah:search", m.itemId > 0 ? `#${m.itemId}` : rName);
       }
     });
     grid.appendChild(chip);
   });
 
-  hydrateSelectedRecipeIcons(sel, quotes);
+  hydrateSelectedRecipeIcons(sel, quotes, evaluated);
 
   document.getElementById("profSearchOutputBtn").onclick = () => {
     playSfx("click");
-    bus.emit("ah:search", outName);
+    bus.emit("ah:search", sel.recipe.itemId > 0 ? `#${sel.recipe.itemId}` : outName);
   };
 }
 

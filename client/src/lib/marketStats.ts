@@ -1,4 +1,6 @@
 import type { DatasetBlockMeta } from '@marketsync/shared';
+import { fmt, t } from '../i18n/index.js';
+import { formatInt } from '../i18n/format.js';
 import type { MarketObservations } from './marketAnalytics.js';
 
 /**
@@ -141,15 +143,16 @@ export function selectRecentBlocks(
 /** "under a day", "about 2 days", "about 3 weeks" */
 export function describeShelfTime(days: number | null): string | null {
   if (days === null || !Number.isFinite(days)) return null;
-  if (days < 1) return 'under a day';
-  if (days < 14) return `about ${Math.round(days)} day${Math.round(days) === 1 ? '' : 's'}`;
-  return `about ${Math.round(days / 7)} weeks`;
+  if (days < 1) return t('STATS_SHELF_LESS_DAY');
+  const rounded = Math.round(days);
+  if (rounded < 14) return fmt('STATS_SHELF_DAYS', { count: rounded });
+  return fmt('STATS_SHELF_WEEKS', { count: Math.round(days / 7) });
 }
 
 /** "~200 sold/day", "<1 sold/day", "none sold" */
 export function describeSales(soldPerDay: number | null): string | null {
   if (soldPerDay === null) return null;
-  if (soldPerDay === 0) return 'none sold';
-  if (soldPerDay < 1) return '<1 sold/day';
-  return `~${Math.round(soldPerDay).toLocaleString()} sold/day`;
+  if (soldPerDay === 0) return '0';
+  if (soldPerDay < 1) return '<1';
+  return fmt('STATS_SOLD_PER_DAY', { count: formatInt(Math.round(soldPerDay)) });
 }

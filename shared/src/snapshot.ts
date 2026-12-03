@@ -32,6 +32,8 @@ export interface CopperParts {
 
 export interface FormatCopperOptions {
   compact?: boolean;
+  locale?: string;
+  coinUnits?: { gold: string; silver: string; copper: string };
 }
 
 export interface ParseDatasetIndexOptions {
@@ -60,22 +62,26 @@ export function formatCopper(
   options?: FormatCopperOptions,
 ): string {
   const { gold, silver, copper } = splitCopper(copperValue);
+  const locale = options?.locale ?? 'en-US';
+  const gUnit = options?.coinUnits?.gold ?? 'g';
+  const sUnit = options?.coinUnits?.silver ?? 's';
+  const cUnit = options?.coinUnits?.copper ?? 'c';
 
   if (options?.compact) {
     const parts: string[] = [];
-    if (gold > 0) parts.push(`${gold.toLocaleString('en-US')}g`);
-    if (silver > 0) parts.push(`${silver}s`);
-    if (copper > 0 || parts.length === 0) parts.push(`${copper}c`);
+    if (gold > 0) parts.push(`${gold.toLocaleString(locale)}${gUnit}`);
+    if (silver > 0) parts.push(`${silver}${sUnit}`);
+    if (copper > 0 || parts.length === 0) parts.push(`${copper}${cUnit}`);
     return parts.join(' ');
   }
 
   if (gold > 0) {
-    return `${gold.toLocaleString('en-US')}g ${String(silver).padStart(2, '0')}s ${String(copper).padStart(2, '0')}c`;
+    return `${gold.toLocaleString(locale)}${gUnit} ${String(silver).padStart(2, '0')}${sUnit} ${String(copper).padStart(2, '0')}${cUnit}`;
   }
   if (silver > 0) {
-    return `${silver}s ${String(copper).padStart(2, '0')}c`;
+    return `${silver}${sUnit} ${String(copper).padStart(2, '0')}${cUnit}`;
   }
-  return `${copper}c`;
+  return `${copper}${cUnit}`;
 }
 
 export function parseCopper(input: string | number): number {
@@ -109,9 +115,9 @@ export function parseCopper(input: string | number): number {
     return Number(big);
   }
 
-  // WoW formatted string e.g. "9,999,999g 99s 99c", "1.5g", "25s 50c"
+  // WoW formatted string e.g. "9,999,999g 99s 99c", "1.5g", "4,5g", "25s 50c"
   const compact = trimmed.replace(/\s+/g, '');
-  const tokenRe = /^([0-9][0-9,]*(?:\.[0-9]+)?)(g|s|c)/i;
+  const tokenRe = /^([0-9][0-9.,]*)(g|s|c)/i;
   let rest = compact;
   let totalCopper = 0n;
   const seenUnits = new Set<string>();
@@ -123,7 +129,20 @@ export function parseCopper(input: string | number): number {
     if (!match || !match[1] || !match[2]) {
       throw new Error(`Malformed copper string: "${input}"`);
     }
-    const rawNum = match[1].replace(/,/g, '');
+    let rawToken = match[1];
+    // Support localized single-comma decimals (e.g. "4,5g", "1,25s", "1.000,5g")
+    // while keeping comma thousands groups (e.g. "9,999,999g").
+    const singleCommaDecimal = /^(\d+(?:\.\d{3})*),(\d{1,2})$/.exec(rawToken);
+    if (singleCommaDecimal && singleCommaDecimal[1] && singleCommaDecimal[2]) {
+      rawToken = `${singleCommaDecimal[1].replace(/\./g, '')}.${singleCommaDecimal[2]}`;
+    } else if (/^(\d+(?:,\d{3})*)(?:\.(\d+))?$/.test(rawToken)) {
+      rawToken = rawToken.replace(/,/g, '');
+    } else if (/^\d+$/.test(rawToken)) {
+      // integer
+    } else if (!/^\d+\.\d+$/.test(rawToken)) {
+      throw new Error(`Malformed copper string: "${input}"`);
+    }
+    const rawNum = rawToken;
     const unit = match[2].toLowerCase();
     if (seenUnits.has(unit)) {
       throw new Error(`Duplicate currency unit "${unit}" in "${input}"`);

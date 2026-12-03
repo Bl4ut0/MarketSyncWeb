@@ -10,7 +10,9 @@ import {
   getEraAuctionCategories,
   getItemIconUrl,
   parseDatasetIndex,
+  toWowheadLocale,
 } from "@marketsync/shared";
+import { getActiveLanguage } from "../../src/i18n/core.ts";
 import { fetchDatasetIndexRaw, fetchItemMatches } from "../../src/lib/api.js";
 import { snapshotClient } from "../../src/lib/snapshotClient.js";
 import {
@@ -58,6 +60,7 @@ export {
   disenchantFlips,
   evaluateAllRecipes,
   FLAVORS,
+  getActiveLanguage,
   getCachedWowheadTooltipMeta,
   getEraAuctionCategories,
   getItemIconUrl,
@@ -68,6 +71,7 @@ export {
   priceVolatilityPct,
   PROFESSION_ICONS,
   snapshotClient,
+  toWowheadLocale,
   vendorCrafts,
   visibleProfessions,
   VOLUME_MOVERS_RANKING,
@@ -314,16 +318,17 @@ export async function queryLiveAuctions(resetScroll = false) {
 
     // Progressive Wowhead icon & tooltip hydration for uncached visible items (just like App.tsx!)
     if (f.category !== "unclassified") {
+      const activeLocale = getActiveLanguage();
+      const needsLocalizedName = Boolean(toWowheadLocale(activeLocale));
       const fallbackIds = Array.from(
         new Set(
           res.rows
             .filter(
               (r) =>
-                r.icon === DEFAULT_ITEM_ICON &&
                 !r.isPetCage &&
                 r.itemId > 0 &&
-                !r.tooltipHtml &&
-                !getCachedWowheadTooltipMeta(r.itemId, state.flavor),
+                !getCachedWowheadTooltipMeta(r.itemId, state.flavor, activeLocale) &&
+                (needsLocalizedName || (r.icon === DEFAULT_ITEM_ICON && !r.tooltipHtml)),
             )
             .map((r) => r.itemId),
         ),
@@ -331,7 +336,7 @@ export async function queryLiveAuctions(resetScroll = false) {
       if (fallbackIds.length > 0) {
         const flavorAtStart = state.flavor;
         void snapshotClient
-          .hydrateWowheadItems(fallbackIds.slice(0, 24), flavorAtStart)
+          .hydrateWowheadItems(fallbackIds.slice(0, 24), flavorAtStart, activeLocale)
           .then((hydrated) => {
             if (
               reqId === queryReqSeq &&
@@ -579,6 +584,8 @@ export async function loadMarketAnalytics(force = false) {
 
 function hydrateAnalyticsPayloadIcons(payload, flavor, expectedKey) {
   if (!payload) return;
+  const activeLocale = getActiveLanguage();
+  const needsLocalizedName = Boolean(toWowheadLocale(activeLocale));
   const items = [
     ...(payload.blockMapByGold || []).slice(0, 32),
     ...(payload.deals || []).slice(0, 16),
@@ -594,9 +601,9 @@ function hydrateAnalyticsPayloadIcons(payload, flavor, expectedKey) {
           (row) =>
             row &&
             row.itemId > 0 &&
-            row.icon === DEFAULT_ITEM_ICON &&
             !row.isPetCage &&
-            !getCachedWowheadTooltipMeta(row.itemId, flavor),
+            !getCachedWowheadTooltipMeta(row.itemId, flavor, activeLocale) &&
+            (needsLocalizedName || row.icon === DEFAULT_ITEM_ICON),
         )
         .map((row) => row.itemId),
     ),
@@ -607,7 +614,7 @@ function hydrateAnalyticsPayloadIcons(payload, flavor, expectedKey) {
     for (let i = 0; i < ids.length; i += 12) {
       if (state.marketSync.cacheKey !== expectedKey || state.flavor !== flavor) return;
       try {
-        const hydrated = await snapshotClient.hydrateWowheadItems(ids.slice(i, i + 12), flavor);
+        const hydrated = await snapshotClient.hydrateWowheadItems(ids.slice(i, i + 12), flavor, activeLocale);
         if (state.marketSync.cacheKey === expectedKey && Object.keys(hydrated).length > 0) {
           bus.emit("marketAnalytics:updated");
         }
@@ -637,6 +644,7 @@ export async function searchQuickItem(rawQuery) {
       flavor: state.flavor,
       partitionKey: state.realm,
       faction: state.market,
+      locale: getActiveLanguage(),
       search: q,
       matchingItems,
       exactMatch: false,

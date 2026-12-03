@@ -34,13 +34,26 @@ import {
   playSfx,
   splitCopper,
 } from "./utils.js";
+import {
+  formatDateTime,
+  formatInt,
+  getLocaleBcp47,
+  localizeFlavorShort,
+  localizeMarketLabel,
+  localizePartitionLabel,
+} from "../../src/i18n/format.ts";
+import {
+  localizeCatalogLabel,
+  localizeCategoryNode,
+} from "../../src/i18n/catalogLabels.ts";
 import { t } from "./i18n.js";
 
 let suppressRowClickAfterSwipe = false;
 let pendingModalAction = null;
 
 export function updateWindowTitle() {
-  const ahTitle = marketLabel(state.market).replace(/ AH$/, ` ${t("NAV_AUCTION_HOUSE")}`);
+  const localizedMkt = localizeMarketLabel(marketLabel(state.market));
+  const ahTitle = localizedMkt.endsWith(` ${t("NAV_AUCTION_HOUSE")}`) ? localizedMkt : `${localizedMkt} — ${t("NAV_AUCTION_HOUSE")}`;
   const suffix = state.tab === "browse" ? t("AH_TAB_BROWSE") : (state.tab === "bids" ? t("AH_TAB_BIDS") : t("AH_TAB_ANALYTICS"));
   document.getElementById("ahWindowTitle").textContent = `${ahTitle} — ${suffix}`;
 }
@@ -173,7 +186,7 @@ export function renderCategories() {
   const allBtn = document.createElement("button");
   allBtn.type = "button";
   allBtn.className = `ah-cat-btn${state.filters.category === "all" ? " selected" : ""}`;
-  allBtn.innerHTML = `<span>${t("AHJ_ALL_CATEGORIES")}</span>${totalAll > 0 ? `<span class="ah-cat-count">${totalAll.toLocaleString()}</span>` : ""}`;
+  allBtn.innerHTML = `<span class="ah-cat-label">${t("AHJ_ALL_CATEGORIES")}</span>${totalAll > 0 ? `<span class="ah-cat-count">${formatInt(totalAll)}</span>` : ""}`;
   allBtn.addEventListener("click", () => {
     playSfx("click");
     state.filters.category = "all";
@@ -183,7 +196,8 @@ export function renderCategories() {
   });
   container.appendChild(allBtn);
 
-  eraCategories.forEach((cat) => {
+  eraCategories.forEach((rawCat) => {
+    const cat = rawCat.id === "unclassified" ? rawCat : localizeCategoryNode(rawCat);
     const isCatActive = state.filters.category === cat.id;
     const count = state.categoryCounts[cat.id] ?? 0;
     // Show categories that have live items in this AH, or the currently active one
@@ -192,7 +206,8 @@ export function renderCategories() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `ah-cat-btn${isCatActive && state.filters.sub === "all" ? " selected" : ""}`;
-    btn.innerHTML = `<span>${cat.label}</span>${count > 0 ? `<span class="ah-cat-count">${count.toLocaleString()}</span>` : ""}`;
+    btn.title = cat.label;
+    btn.innerHTML = `<span class="ah-cat-label">${cat.label}</span>${count > 0 ? `<span class="ah-cat-count">${formatInt(count)}</span>` : ""}`;
     btn.addEventListener("click", () => {
       playSfx("click");
       if (isCatActive && state.filters.sub === "all") {
@@ -216,7 +231,8 @@ export function renderCategories() {
         const subBtn = document.createElement("button");
         subBtn.type = "button";
         subBtn.className = `ah-cat-btn sub${isSubActive ? " selected" : ""}`;
-        subBtn.innerHTML = `<span>${sub.label}</span>${subCount > 0 ? `<span class="ah-cat-count">${subCount.toLocaleString()}</span>` : ""}`;
+        subBtn.title = sub.label;
+        subBtn.innerHTML = `<span class="ah-cat-label">${sub.label}</span>${subCount > 0 ? `<span class="ah-cat-count">${formatInt(subCount)}</span>` : ""}`;
         subBtn.addEventListener("click", () => {
           playSfx("click");
           state.filters.sub = isSubActive ? "all" : sub.id;
@@ -230,7 +246,7 @@ export function renderCategories() {
 
   // Update Retail vs Classic level header label
   const lvlSortLbl = document.querySelector('#viewBrowse .ah-sort-btn[data-sort="level"] .ah-sort-label');
-  if (lvlSortLbl) lvlSortLbl.textContent = state.flavor === "retail" ? "iLvl" : t("AH_LVL");
+  if (lvlSortLbl) lvlSortLbl.textContent = state.flavor === "retail" ? t("AH_COL_ILVL") : t("AH_LVL");
 
   updateCategoryScrollbar();
 }
@@ -259,7 +275,7 @@ export function renderBrowseResults() {
   if (state.snapshotLoading || (state.queryLoading && state.rows.length === 0)) {
     emptyEl.hidden = false;
     emptyTitle.textContent = t("AHJ_LOADING_SNAPSHOT");
-    emptySub.textContent = `${getFlavorObj().name} · ${getActivePartitionObj().label} (${marketLabel(state.market)})`;
+    emptySub.textContent = `${localizeFlavorShort(state.flavor)} · ${localizePartitionLabel(getActivePartitionObj().label)} (${localizeMarketLabel(marketLabel(state.market))})`;
     countEl.textContent = t("AHJ_LOADING");
     document.getElementById("pageCounterText").textContent = "—";
     updateResultsScrollbar();
@@ -289,9 +305,11 @@ export function renderBrowseResults() {
     row.className = `browse-row${state.selectedKey === item.itemKey ? " selected" : ""}`;
     const qColor = QUALITY_COLOR[item.quality] || "#ffffff";
     const lvl = state.flavor === "retail" ? item.itemLevel : (item.reqLevel ?? item.itemLevel);
+    const locCategory = item.category ? localizeCatalogLabel(item.category) : "";
+    const locSubCategory = item.subCategory ? localizeCatalogLabel(item.subCategory) : "";
     const subNote = item.variants && item.variants.length > 1
-      ? `<span class="row-name-sub">${t("AHJ_SUFFIX_VARIANTS", { count: item.variants.length })}</span>`
-      : (item.subCategory ? `<span class="row-name-sub">${item.subCategory}</span>` : "");
+      ? `<span class="row-name-sub">${t("AHJ_SUFFIX_VARIANTS", { count: formatInt(item.variants.length) })}</span>`
+      : (locSubCategory ? `<span class="row-name-sub">${locSubCategory}</span>` : "");
     const icoSrc = resolveItemIconSrc(item);
     const maxLine = item.maxPrice > item.minPrice
       ? `<div class="price-line"><span class="price-tag">${t("AHJ_PRICE_HIGH")}</span>${formatMoneyHTML(item.maxPrice, true)}</div>`
@@ -301,14 +319,14 @@ export function renderBrowseResults() {
       <div class="row-icon-btn">
         <img class="row-icon-img" src="${icoSrc}" alt="${item.name}" loading="lazy" draggable="false" />
         <img class="row-icon-frame" src="${TEX}/Buttons/UI-Quickslot2.PNG" alt="" draggable="false" />
-        ${item.variants && item.variants.length > 1 ? `<span class="row-stack-count">${item.variants.length}</span>` : ""}
+        ${item.variants && item.variants.length > 1 ? `<span class="row-stack-count">${formatInt(item.variants.length)}</span>` : ""}
       </div>
       <div class="row-bar">
         ${makeRowBarSkin()}
         <div class="row-cell row-name" style="color:${qColor};">${item.name}${subNote}</div>
-        <div class="row-cell row-lvl">${lvl && lvl > 1 ? lvl : ""}</div>
-        <div class="row-cell row-dur" title="${t("AHJ_UNITS_ACROSS_LISTINGS", { qty: item.totalQty.toLocaleString(), listings: item.listings.toLocaleString() })}">${item.totalQty.toLocaleString()} <span style="color:#9e9684;font-size:9.5px;">(${item.listings})</span></div>
-        <div class="row-cell row-seller" title="${item.category || ""}">${item.category || t("AHJ_MISC")}</div>
+        <div class="row-cell row-lvl">${lvl && lvl > 1 ? formatInt(lvl) : ""}</div>
+        <div class="row-cell row-dur" title="${t("AHJ_UNITS_ACROSS_LISTINGS", { qty: formatInt(item.totalQty), listings: formatInt(item.listings) })}">${formatInt(item.totalQty)} <span style="color:#9e9684;font-size:9.5px;">(${formatInt(item.listings)})</span></div>
+        <div class="row-cell row-seller" title="${locCategory}">${locCategory || t("AHJ_MISC")}</div>
         <div class="row-cell row-prices">
           <div class="price-line"><span class="price-tag bid-tag">${t("AHJ_PRICE_MIN")}</span>${formatMoneyHTML(item.minPrice, true)}</div>
           ${maxLine}
@@ -353,11 +371,11 @@ export function renderBrowseResults() {
   const endNum = Math.min(total, globalBase + state.scrollOffset + slice.length);
   countEl.textContent = total === 0
     ? t("AHJ_ZERO_ITEMS_FOUND")
-    : t("AHJ_ITEMS_RANGE", { start: startNum.toLocaleString(), end: endNum.toLocaleString(), total: total.toLocaleString() });
+    : t("AHJ_ITEMS_RANGE", { start: formatInt(startNum), end: formatInt(endNum), total: formatInt(total) });
 
   const totalScreenPages = Math.max(1, Math.ceil(total / state.pageSize));
   const currentScreenPage = Math.min(totalScreenPages, Math.floor((globalBase + state.scrollOffset) / state.pageSize) + 1);
-  document.getElementById("pageCounterText").textContent = `${currentScreenPage} / ${totalScreenPages}`;
+  document.getElementById("pageCounterText").textContent = `${formatInt(currentScreenPage)} / ${formatInt(totalScreenPages)}`;
 
   const prevDisabled = state.workerPage <= 1 && state.scrollOffset <= 0;
   const nextDisabled = (globalBase + state.scrollOffset + state.pageSize) >= total;
@@ -544,14 +562,17 @@ function selectAnalyticsItem(item, triggerPlay = true) {
 
 function formatAxisMoney(copper) {
   const v = Math.max(0, Math.round(copper || 0));
-  if (v >= 100000) return `${Math.round(v / 10000).toLocaleString()}g`;
-  if (v >= 10000) return `${(v / 10000).toFixed(1)}g`;
+  const gUnit = t("MSG_COIN_GOLD");
+  const sUnit = t("MSG_COIN_SILVER");
+  const cUnit = t("MSG_COIN_COPPER");
+  if (v >= 100000) return `${formatInt(Math.round(v / 10000))}${gUnit}`;
+  if (v >= 10000) return `${(v / 10000).toLocaleString(getLocaleBcp47(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${gUnit}`;
   if (v >= 100) {
     const s = Math.floor(v / 100);
     const c = v % 100;
-    return c > 0 && s < 10 ? `${s}s ${c}c` : `${s}s`;
+    return c > 0 && s < 10 ? `${formatInt(s)}${sUnit} ${formatInt(c)}${cUnit}` : `${formatInt(s)}${sUnit}`;
   }
-  return `${v}c`;
+  return `${formatInt(v)}${cUnit}`;
 }
 
 function unixDayOfTs(tsSec) {
@@ -789,7 +810,11 @@ export function renderAnalyticsTab() {
   nameEl.style.color = QUALITY_COLOR[item.quality] || "#ffffff";
   const subParts = [];
   if (item.itemId) subParts.push(`${t("AHJ_ITEM_ID_LABEL")} ${item.itemId}`);
-  if (item.category) subParts.push(item.subCategory ? `${item.category} (${item.subCategory})` : item.category);
+  if (item.category) {
+    const locCat = localizeCatalogLabel(item.category);
+    const locSub = item.subCategory ? localizeCatalogLabel(item.subCategory) : "";
+    subParts.push(locSub ? `${locCat} (${locSub})` : locCat);
+  }
   document.getElementById("analyticsItemSub").textContent = subParts.join("  |  ") || t("AN_TITLE");
   updateFavBannerBtn();
 
@@ -801,14 +826,14 @@ export function renderAnalyticsTab() {
   const windowLbl = state.analytics.hours === 24 ? "24h" : (state.analytics.hours === 720 ? "30d" : "7d");
   document.getElementById("chartSubtitle").textContent = state.historyLoading
     ? t("AHJ_READING_SNAPSHOTS")
-    : t("AHJ_CHART_SUBTITLE", { flavor: getFlavorObj().short, partition: getActivePartitionObj().label, market: marketLabel(state.market), shown: visiblePts.length, total: allPts.length, window: windowLbl });
+    : t("AHJ_CHART_SUBTITLE", { flavor: localizeFlavorShort(state.flavor), partition: localizePartitionLabel(getActivePartitionObj().label), market: localizeMarketLabel(marketLabel(state.market)), shown: formatInt(visiblePts.length), total: formatInt(allPts.length), window: windowLbl });
   document.getElementById("anChartHoverReadout").textContent = "";
 
   const unitNow = item.minPrice ?? item.buyout ?? 0;
   drawPriceHistoryChart(visiblePts, unitNow, allPts.length);
 
   // 3. Bottom 2-Column Metrics & Insights (Exact UI_Analytics.lua rows)
-  document.getElementById("anMetricValue").innerHTML = unitNow > 0 ? formatMoneyHTML(unitNow, true) : `<span style="color:#888">N/A</span>`;
+  document.getElementById("anMetricValue").innerHTML = unitNow > 0 ? formatMoneyHTML(unitNow, true) : `<span style="color:#888">—</span>`;
 
   const tsSec = state.activeBlockMeta?.timestamp || (allPts[allPts.length - 1]?.timestamp ?? 0);
   const ageHours = tsSec ? Math.max(0, (Date.now() - tsSec * 1000) / 3600000) : 999;
@@ -820,7 +845,7 @@ export function renderAnalyticsTab() {
     ? `<span style="color:${isStale ? "#ff4444" : "#00ff00"}">${formatCaptureFreshness(tsSec)}</span>`
     : `<span style="color:#888888">${t("AHJ_UNKNOWN")}</span>`;
   document.getElementById("anMetricSource").textContent =
-    t("AHJ_SOURCE_LOTS", { market: marketLabel(state.market), lots: (item.listings ?? 1).toLocaleString(), qty: (item.totalQty ?? 1).toLocaleString() });
+    t("AHJ_SOURCE_LOTS", { market: localizeMarketLabel(marketLabel(state.market)), lots: formatInt(item.listings ?? 1), qty: formatInt(item.totalQty ?? 1) });
 
   // Right Column: Intraday Analytics (30-min Buckets)
   const snapEl = document.getElementById("anMetricSnapshots");
@@ -937,10 +962,7 @@ function drawPriceHistoryChart(pts, fallbackNow, totalCount) {
       `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" fill="#a49b88" font-size="9" text-anchor="end">${formatAxisMoney(val)}</text>`;
   }).join("");
 
-  const fmtTick = (ts) => {
-    const d = new Date(ts * 1000);
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  };
+  const fmtTick = (ts) => formatDateTime(ts * 1000, { month: "short", day: "numeric" });
   const tickIdxs = Array.from(new Set([0, Math.floor(pts.length / 3), Math.floor((2 * pts.length) / 3), pts.length - 1]));
   const xTicks = tickIdxs.map((i) =>
     `<text x="${xAt(i).toFixed(1)}" y="${H - 4}" fill="#9c9380" font-size="9" text-anchor="middle">${i === pts.length - 1 ? t("AHJ_LATEST") : fmtTick(pts[i].timestamp)}</text>`
@@ -953,9 +975,8 @@ function drawPriceHistoryChart(pts, fallbackNow, totalCount) {
       const cx = xAt(i).toFixed(1);
       const cy = yAt(pt.minPrice).toFixed(1);
       const showMarker = i % step === 0 || i === pts.length - 1;
-      const d = new Date(pt.timestamp * 1000);
-      const stamp = `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
-      const readout = `${stamp} · ${formatMoneyText(pt.minPrice)}${pt.totalQty ? ` · ${t("AHJ_QTY_ONLY", { qty: pt.totalQty.toLocaleString() })}` : ""}`;
+      const stamp = formatDateTime(pt.timestamp * 1000, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" });
+      const readout = `${stamp} · ${formatMoneyText(pt.minPrice)}${pt.totalQty ? ` · ${t("AHJ_QTY_ONLY", { qty: formatInt(pt.totalQty) })}` : ""}`;
       return (showMarker
         ? `<rect x="${(Number(cx) - 2.2).toFixed(1)}" y="${(Number(cy) - 2.2).toFixed(1)}" width="4.4" height="4.4" fill="#33b2ff" stroke="#0b0d10" stroke-width="0.8" />`
         : "") +

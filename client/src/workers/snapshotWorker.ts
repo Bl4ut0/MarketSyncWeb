@@ -1,12 +1,16 @@
 import {
   DEFAULT_ITEM_ICON,
+  foldDiacritics,
   getCachedWowheadTooltipMeta,
   getEraAuctionCategories,
   getWowheadTooltipApiUrl,
+  hasCachedWowheadTooltipMeta,
   isFlavorId,
   normalizeSnapshot,
+  normalizeTooltipCacheLocale,
   parseWowheadTooltipPayload,
   registerWowheadTooltipMeta,
+  toCatalogLocaleCode,
   type AhCategoryId,
   type AuctionCatalogItem,
   type ComputedSnapshotStats,
@@ -89,6 +93,7 @@ export type WorkerRequest =
       type: 'QUERY_ENTRIES';
       path: string;
       flavor?: FlavorId;
+      locale?: string;
       partitionKey: string;
       faction: string;
       search: string;
@@ -109,6 +114,7 @@ export type WorkerRequest =
       type: 'GET_CRAFT_QUOTES';
       path: string;
       flavor: FlavorId;
+      locale?: string;
       partitionKey: string;
       faction: string;
     }
@@ -126,6 +132,7 @@ export type WorkerRequest =
       type: 'COMPUTE_MARKET_ANALYTICS';
       currentPath: string;
       flavor: FlavorId;
+      locale?: string;
       blocks: AnalyticsHistoryBlock[];
       partitionKey: string;
       faction: string;
@@ -152,6 +159,7 @@ export type WorkerRequest =
       type: 'GET_ITEM_ENTRY';
       path: string;
       flavor: FlavorId;
+      locale?: string;
       partitionKey: string;
       faction: string;
       itemKey: string;
@@ -162,6 +170,7 @@ export type WorkerRequest =
       type: 'HYDRATE_WOWHEAD_ITEMS';
       itemIds: number[];
       flavor: FlavorId;
+      locale?: string;
     };
 
 export type WorkerResponse =
@@ -350,24 +359,35 @@ const tooltipRetryAfter = new Map<string, number>();
 function ensureTooltipsPreloaded(): Promise<void> {
   return tooltipPreload ??= loadAllCachedTooltips().then((cached) => {
     for (const entry of cached) {
-      registerWowheadTooltipMeta(entry.itemId, entry.meta, entry.flavor);
+      registerWowheadTooltipMeta(entry.itemId, entry.meta, entry.flavor, entry.locale ?? 'enUS');
     }
   });
 }
 
-const itemCatalogs = new Map<FlavorId, { expiresAt: number; items: Promise<Record<string, AuctionCatalogItem>> }>();
+interface CatalogFetchResult {
+  items: Record<string, AuctionCatalogItem>;
+  localized: boolean;
+}
 
-function getItemCatalog(flavor: FlavorId): Promise<Record<string, AuctionCatalogItem>> {
-  const cached = itemCatalogs.get(flavor);
-  if (cached && Date.now() < cached.expiresAt) return cached.items;
-  const items = fetch(`/api/datasets/catalog?flavor=${flavor}`, { signal: AbortSignal.timeout(3500) })
+const itemCatalogs = new Map<string, { expiresAt: number; data: Promise<CatalogFetchResult> }>();
+
+function getItemCatalog(flavor: FlavorId, locale?: string | null): Promise<CatalogFetchResult> {
+  const catLoc = locale ? toCatalogLocaleCode(locale) : null;
+  const cacheKey = `${flavor}:${catLoc ?? 'enUS'}`;
+  const cached = itemCatalogs.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.data;
+  const url = `/api/datasets/catalog?flavor=${flavor}${catLoc ? `&locale=${encodeURIComponent(catLoc)}` : ''}`;
+  const data = fetch(url, { signal: AbortSignal.timeout(3500) })
     .then(async (response) => {
-      if (!response.ok || response.status === 204) return {};
+      if (!response.ok || response.status === 204) return { items: {}, localized: false };
+      const localized = response.headers.get('X-Catalog-Localized') === '1';
       const catalog = await response.json() as { version?: number; flavor?: string; items?: Record<string, AuctionCatalogItem> } | null;
-      return catalog?.version === 1 && catalog.flavor === flavor ? catalog.items ?? {} : {};
-    }).catch(() => ({}));
-  itemCatalogs.set(flavor, { expiresAt: Date.now() + 5 * 60 * 1000, items });
-  return items;
+      return catalog?.version === 1 && catalog.flavor === flavor
+        ? { items: catalog.items ?? {}, localized }
+        : { items: {}, localized: false };
+    }).catch(() => ({ items: {}, localized: false }));
+  itemCatalogs.set(cacheKey, { expiresAt: Date.now() + 5 * 60 * 1000, data });
+  return data;
 }
 
 function compareBrowseRows(
@@ -444,10 +464,11 @@ async function handleQueryEntries(
   activeSnapshotPath = msg.path;
   const flavor =
     msg.flavor ?? pathFlavors.get(msg.path) ?? inferFlavorFromPath(msg.path);
-  const [{ snapshot }, catalog] = await Promise.all([
+  const [{ snapshot }, catalogData] = await Promise.all([
     loadAndCacheSnapshot(msg.path, flavor),
-    getItemCatalog(flavor),
+    getItemCatalog(flavor, msg.locale),
   ]);
+  const catalog = catalogData.items;
 
   const partition = snapshot.partitions[msg.partitionKey];
   const factionMap = partition?.factions[msg.faction];
@@ -503,8 +524,11 @@ async function handleQueryEntries(
   const itemLevel = (row: EnrichedAuctionRow) =>
     flavor === 'retail' ? row.itemLevel : row.reqLevel ?? row.itemLevel;
 
+  const searchFolded = foldDiacritics(searchClean);
+  const nonEnLocale = normalizeTooltipCacheLocale(msg.locale) !== 'en';
+
   for (const entry of Object.values(factionMap)) {
-    const enriched = enrichEntry(entry, flavor, catalog[entry.itemId]);
+    const enriched = enrichEntry(entry, flavor, catalog[entry.itemId], msg.locale, catalogData.localized);
 
     if (qualityFilter !== null && ((enriched.isFallback && !enriched.isPetCage &&
       catalog[entry.itemId]?.quality === undefined) || enriched.quality !== qualityFilter)) {
@@ -519,23 +543,33 @@ async function handleQueryEntries(
 
     if (searchClean.length > 0) {
       const externalName = matchingItems.get(enriched.itemId);
+      const externalFolded = externalName ? foldDiacritics(externalName) : '';
       const externalMatch = exactMatch
-        ? externalName?.toLowerCase() === searchClean
-        : externalName?.toLowerCase().includes(searchClean);
-      if (externalMatch && externalName && enriched.isFallback && !enriched.isPetCage) {
+        ? externalName !== undefined && externalFolded === searchFolded
+        : externalName !== undefined && externalFolded.includes(searchFolded);
+      if (
+        externalMatch &&
+        externalName &&
+        !enriched.isPetCage &&
+        (enriched.isFallback ||
+          (nonEnLocale &&
+            !catalogData.localized &&
+            !hasCachedWowheadTooltipMeta(enriched.itemId, flavor, msg.locale)))
+      ) {
         enriched.name = enriched.suffixId === 0 ? externalName : `${externalName} (Variant #${enriched.suffixId})`;
       }
+      const nameFolded = foldDiacritics(enriched.name);
+      const baseNameFolded = foldDiacritics(baseItemName(enriched));
       if (exactMatch) {
-        const nameExact = enriched.name.toLowerCase() === searchClean ||
-          baseItemName(enriched).toLowerCase() === searchClean;
+        const nameExact = nameFolded === searchFolded || baseNameFolded === searchFolded;
         const idExact = String(enriched.itemId) === searchClean;
         const keyExact = enriched.itemKey.toLowerCase() === searchClean;
         if (!nameExact && !idExact && !keyExact && !externalMatch) continue;
       } else {
-        const nameMatch = enriched.name.toLowerCase().includes(searchClean);
+        const nameMatch = nameFolded.includes(searchFolded);
         const idMatch = String(enriched.itemId).includes(searchClean);
         const keyMatch = enriched.itemKey.toLowerCase().includes(searchClean);
-        const catMatch = enriched.category.toLowerCase().includes(searchClean);
+        const catMatch = foldDiacritics(enriched.category).includes(searchFolded);
         const speciesMatch =
           enriched.petSpeciesId !== undefined &&
           String(enriched.petSpeciesId).includes(searchClean);
@@ -612,6 +646,7 @@ async function handleHydrateWowheadItems(
     ),
   ).slice(0, 60);
 
+  const cacheLocale = normalizeTooltipCacheLocale(msg.locale);
   const CONCURRENCY = 6;
   let cursor = 0;
   const workers = Array.from(
@@ -619,20 +654,20 @@ async function handleHydrateWowheadItems(
     async () => {
       while (cursor < uniqueIds.length) {
         const itemId = uniqueIds[cursor++]!;
-        const cached = getCachedWowheadTooltipMeta(itemId, msg.flavor);
+        const cached = getCachedWowheadTooltipMeta(itemId, msg.flavor, msg.locale);
         if (cached) {
           hydrated[itemId] = cached;
           continue;
         }
-        const key = `${msg.flavor}:${itemId}`;
+        const key = `${msg.flavor}:${cacheLocale}:${itemId}`;
         if ((tooltipRetryAfter.get(key) ?? 0) > Date.now()) continue;
         let pending = tooltipRequests.get(key);
         if (!pending) {
-          pending = fetch(getWowheadTooltipApiUrl(itemId, msg.flavor), {
+          pending = fetch(getWowheadTooltipApiUrl(itemId, msg.flavor, undefined, msg.locale), {
             signal: AbortSignal.timeout(6000),
           }).then(async (response) => {
             if (!response.ok) return null;
-            const meta = parseWowheadTooltipPayload(itemId, await response.json(), msg.flavor);
+            const meta = parseWowheadTooltipPayload(itemId, await response.json(), msg.flavor, msg.locale);
             if (meta) toPersist.push({ itemId, meta });
             return meta;
           }).catch(() => null).then((meta) => {
@@ -652,7 +687,7 @@ async function handleHydrateWowheadItems(
   await Promise.all(workers);
 
   if (toPersist.length > 0) {
-    await putCachedTooltips(msg.flavor, toPersist);
+    await putCachedTooltips(msg.flavor, toPersist, msg.locale);
   }
 
   return {
@@ -807,17 +842,18 @@ async function handleComputeMarketAnalytics(
   activeHistory.set(msg.reqId, controller);
 
   try {
-    const [{ snapshot: currentSnap }, catalog] = await Promise.all([
+    const [{ snapshot: currentSnap }, catalogData] = await Promise.all([
       loadAndCacheSnapshot(msg.currentPath, msg.flavor),
-      getItemCatalog(msg.flavor),
+      getItemCatalog(msg.flavor, msg.locale),
     ]);
+    const catalog = catalogData.items;
 
     const factionMap = currentSnap.partitions[msg.partitionKey]?.factions[msg.faction];
     const samples: MarketObservations[] = [];
     let rows: EnrichedAuctionRow[] = [];
     if (factionMap) {
       rows = groupAuctionVariants(Object.values(factionMap).map(
-        (entry) => enrichEntry(entry, msg.flavor, catalog[entry.itemId]),
+        (entry) => enrichEntry(entry, msg.flavor, catalog[entry.itemId], msg.locale, catalogData.localized),
       ));
       samples.push(indexMarketObservations(currentSnap.timestamp, factionMap));
       const market = { partitionKey: msg.partitionKey, faction: msg.faction };
@@ -898,10 +934,11 @@ async function handleGetItemEntry(
   msg: Extract<WorkerRequest, { type: 'GET_ITEM_ENTRY' }>,
 ): Promise<Extract<WorkerResponse, { type: 'GET_ITEM_ENTRY' }>> {
   await ensureTooltipsPreloaded();
-  const [{ snapshot }, catalog] = await Promise.all([
+  const [{ snapshot }, catalogData] = await Promise.all([
     loadAndCacheSnapshot(msg.path, msg.flavor),
-    getItemCatalog(msg.flavor),
+    getItemCatalog(msg.flavor, msg.locale),
   ]);
+  const catalog = catalogData.items;
   const factionMap = snapshot.partitions[msg.partitionKey]?.factions[msg.faction];
   if (!factionMap) {
     return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_ENTRY', item: null };
@@ -923,7 +960,7 @@ async function handleGetItemEntry(
       Number.isFinite(parsedBaseId) &&
       entry.itemId === parsedBaseId;
     if (sameKey || sameBase) {
-      matches.push(enrichEntry(entry, msg.flavor, catalog[entry.itemId]));
+      matches.push(enrichEntry(entry, msg.flavor, catalog[entry.itemId], msg.locale, catalogData.localized));
     }
   }
 
@@ -955,7 +992,7 @@ async function handleGetItemEntry(
       reqId: msg.reqId,
       ok: true,
       type: 'GET_ITEM_ENTRY',
-      item: enrichEntry(exactDirect, msg.flavor, catalog[exactDirect.itemId]),
+      item: enrichEntry(exactDirect, msg.flavor, catalog[exactDirect.itemId], msg.locale, catalogData.localized),
     };
   }
 
@@ -986,23 +1023,29 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
       } else if (msg.type === 'QUERY_ENTRIES') {
         workerScope.postMessage(await handleQueryEntries(msg));
       } else if (msg.type === 'GET_CRAFT_QUOTES') {
-        const [{ snapshot }, catalogItems] = await Promise.all([
+        const [{ snapshot }, catalogData] = await Promise.all([
           loadAndCacheSnapshot(msg.path, msg.flavor),
-          getItemCatalog(msg.flavor),
+          getItemCatalog(msg.flavor, msg.locale),
           ensureTooltipsPreloaded(),
         ]);
+        const catalogItems = catalogData.items;
         const market = snapshot.partitions[msg.partitionKey]?.factions[msg.faction] ?? {};
         const quotes: CraftQuotes = {};
+        const nonEn = normalizeTooltipCacheLocale(msg.locale) !== 'en';
         for (const { itemId, minPrice, totalQty, isPetCage } of Object.values(market)) {
           if (isPetCage || minPrice <= 0 || totalQty <= 0) continue;
           const catItem = catalogItems[String(itemId)];
-          const cachedMeta = getCachedWowheadTooltipMeta(itemId, msg.flavor);
+          const cachedMeta = getCachedWowheadTooltipMeta(itemId, msg.flavor, msg.locale);
+          const resolvedName =
+            !catalogData.localized && nonEn && cachedMeta?.name
+              ? cachedMeta.name
+              : (catItem?.name ?? cachedMeta?.name);
           const quote = quotes[itemId] ??= {
             price: minPrice,
             quantity: 0,
             icon: cachedMeta?.icon,
             quality: catItem?.quality ?? cachedMeta?.quality,
-            name: catItem?.name ?? cachedMeta?.name,
+            name: resolvedName,
             itemClass: catItem?.itemClass,
             itemLevel: catItem?.itemLevel,
           };

@@ -4,9 +4,13 @@ import {
   getCachedWowheadTooltipMeta,
   getItemIconUrl,
   getWowheadItemUrl,
+  hasCachedWowheadTooltipMeta,
+  toWowheadLocale,
   type FlavorId,
   type WowheadTooltipMeta,
 } from '@marketsync/shared';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import { formatInt, formatPercent } from '../i18n/format.js';
 import {
   createCraftEvaluator,
   CRAFT_SALE_FEE,
@@ -73,8 +77,8 @@ function Amount({ value }: { value: number | null }) {
 }
 
 function routeLabel(route: CraftRoute, professionName: (id: number) => string | undefined): string {
-  if (route.kind === 'auction') return 'Buy on the Auction House';
-  if (route.kind === 'vendor') return 'Buy from a vendor';
+  if (route.kind === 'auction') return t('CRAFT_BUY_AH');
+  if (route.kind === 'vendor') return t('CRAFT_BUY_VENDOR');
   const recipe = route.recipe!;
   const prof = professionName(recipe.profession);
   return `${recipe.name}${prof ? ` (${prof})` : ''}`;
@@ -144,8 +148,9 @@ function resolveVisual(
   flavor: FlavorId,
   quotes: CraftQuotes | undefined,
   hydrated: Record<number, WowheadTooltipMeta>,
+  lang?: Parameters<typeof formatInt>[1],
 ): ItemVisual {
-  const meta = hydrated[itemId] ?? getCachedWowheadTooltipMeta(itemId, flavor);
+  const meta = hydrated[itemId] ?? getCachedWowheadTooltipMeta(itemId, flavor, lang);
   const quote = quotes?.[itemId];
   const icon = meta?.icon ?? quote?.icon ?? DEFAULT_ITEM_ICON;
   const quality = meta?.quality ?? quote?.quality ?? 1;
@@ -164,6 +169,7 @@ function MaterialsTree({
   hydrated,
   onJumpToItem,
   craftableItems,
+  lang,
 }: {
   materials: CraftMaterial[];
   catalog: RecipeCatalog;
@@ -172,13 +178,17 @@ function MaterialsTree({
   hydrated: Record<number, WowheadTooltipMeta>;
   onJumpToItem: (itemId: number) => void;
   craftableItems: ReadonlySet<number>;
+  lang?: Parameters<typeof formatInt>[1];
 }) {
+  const needsLocalized = Boolean(toWowheadLocale(lang));
   return (
     <ul className="ms-craft-tree">
       {materials.map((material) => {
-        const vis = resolveVisual(material.itemId, flavor, quotes, hydrated);
+        const vis = resolveVisual(material.itemId, flavor, quotes, hydrated, lang);
         const qColor = QUALITY_COLORS[vis.quality] ?? QUALITY_COLORS[1];
         const canJump = craftableItems.has(material.itemId);
+        const locMeta = hydrated[material.itemId] ?? getCachedWowheadTooltipMeta(material.itemId, flavor, lang);
+        const displayName = (needsLocalized && locMeta?.name) ? locMeta.name : (catalog.items[material.itemId] ?? fmt('ACC_ITEM_FALLBACK_NAME', { id: material.itemId }));
         return (
           <li key={material.itemId}>
             <div className="ms-craft-material">
@@ -192,14 +202,17 @@ function MaterialsTree({
                     style={{ color: qColor }}
                     data-disable-wowhead-touch-tooltip="true"
                   >
-                    {catalog.items[material.itemId] ?? `Item #${material.itemId}`}
+                    {displayName}
                   </a>
-                  <span> × {material.quantity.toLocaleString()}</span>
+                  <span> × {formatInt(material.quantity, lang)}</span>
                   <small>
                     {material.craft
-                      ? `Craft ${material.craft.batches.toLocaleString()} × ${material.craft.name} (yields ${material.craft.output.toLocaleString()})`
-                      : SOURCE_LABELS[material.source]}
-                    {material.reused ? ` · ${material.reused.toLocaleString()} from surplus` : ''}
+                      ? `${t('CHR_SRC_CRAFT')} ${formatInt(material.craft.batches, lang)} × ${material.craft.name} (×${formatInt(material.craft.output, lang)})`
+                      : material.source === 'vendor' ? t('CHR_SRC_VENDOR')
+                        : material.source === 'surplus' ? t('CHR_SRC_SURPLUS')
+                          : material.source === 'missing' ? t('CHR_UNPRICED')
+                            : t('CHR_BUY_AH')}
+                    {material.reused ? ` · ${formatInt(material.reused, lang)} ${t('CHR_SRC_SURPLUS')}` : ''}
                     {canJump && (
                       <>
                         {' · '}
@@ -208,7 +221,7 @@ function MaterialsTree({
                           className="ms-craft-jump-link"
                           onClick={() => onJumpToItem(material.itemId)}
                         >
-                          Inspect recipe →
+                          →
                         </button>
                       </>
                     )}
@@ -226,6 +239,7 @@ function MaterialsTree({
                 hydrated={hydrated}
                 onJumpToItem={onJumpToItem}
                 craftableItems={craftableItems}
+                lang={lang}
               />
             )}
           </li>
@@ -249,6 +263,7 @@ export function CraftProfitPanel({
   /** Sales speed and typical prices for this market; null while loading. */
   marketStats?: MarketStats | null;
 }) {
+  const lang = useLanguage();
   const [catalogState, setCatalogState] = useState<{ flavor: FlavorId; catalog?: RecipeCatalog; error?: string }>();
   const [quoteState, setQuoteState] = useState<{ key: string; quotes?: CraftQuotes; error?: string }>();
   const [hydrated, setHydrated] = useState<Record<number, WowheadTooltipMeta>>({});
@@ -399,25 +414,31 @@ export function CraftProfitPanel({
 
   const visibleSlice = useMemo(() => results.slice(0, limit), [results, limit]);
 
-  // Hydrate icons & item tooltip metadata for visible recipes + selected schematic
+  // Hydrate icons & item tooltip metadata (and localized names) for visible recipes + selected schematic
   useEffect(() => {
     if (!catalog) return;
+    const needsLocalized = Boolean(toWowheadLocale(lang));
     const needed = new Set<number>();
     for (const entry of visibleSlice.slice(0, 30)) {
       const id = entry.recipe.itemId;
-      if (!getCachedWowheadTooltipMeta(id, flavor) && !quotes?.[id]?.icon) {
+      if ((!getCachedWowheadTooltipMeta(id, flavor, lang) && !quotes?.[id]?.icon)
+        || (needsLocalized && !hasCachedWowheadTooltipMeta(id, flavor, lang))) {
         needed.add(id);
       }
     }
     if (selectedEntry) {
       const outId = selectedEntry.recipe.itemId;
-      if (!getCachedWowheadTooltipMeta(outId, flavor)?.tooltipHtml) {
+      if (!getCachedWowheadTooltipMeta(outId, flavor, lang)?.tooltipHtml
+        || (needsLocalized && !hasCachedWowheadTooltipMeta(outId, flavor, lang))) {
         needed.add(outId);
       }
       const matIds = new Set<number>();
       collectMaterialItemIds(selectedEntry.materials, matIds);
       for (const id of matIds) {
-        if (!getCachedWowheadTooltipMeta(id, flavor)) needed.add(id);
+        if (!getCachedWowheadTooltipMeta(id, flavor, lang)
+          || (needsLocalized && !hasCachedWowheadTooltipMeta(id, flavor, lang))) {
+          needed.add(id);
+        }
       }
     }
     if (needed.size === 0) return;
@@ -439,7 +460,7 @@ export function CraftProfitPanel({
     return () => {
       active = false;
     };
-  }, [catalog, flavor, visibleSlice, selectedEntry, quotes]);
+  }, [catalog, flavor, lang, visibleSlice, selectedEntry, quotes]);
 
   const jumpToCraftedItem = (itemId: number) => {
     if (!catalog) return;
@@ -480,7 +501,7 @@ export function CraftProfitPanel({
   }, [evaluate, selectedEntry]);
 
   const selectedOutputVisual = selectedEntry
-    ? resolveVisual(selectedEntry.recipe.itemId, flavor, quotes, hydrated)
+    ? resolveVisual(selectedEntry.recipe.itemId, flavor, quotes, hydrated, lang)
     : undefined;
   const selectedOutputQuote = selectedEntry ? quotes?.[selectedEntry.recipe.itemId] : undefined;
   const hasNestedCrafts = Boolean(selectedEntry?.materials.some((m) => m.craft));
@@ -493,18 +514,17 @@ export function CraftProfitPanel({
       : 0;
 
   return (
-    <section className="ms-panel ms-craft-profit" aria-label="Professions & Crafting Schematic">
+    <section className="ms-panel ms-craft-profit" aria-label={t('NAV_PROFESSIONS')}>
       <header className="ms-craft-heading-row">
         <div className="ms-craft-heading">
-          <h2>Professions &amp; Crafting Schematic</h2>
+          <h2>{t('NAV_PROFESSIONS')}</h2>
           <p>
-            Select a profession and recipe to inspect the crafted item, required reagents, and live ground-up profit
-            after the {CRAFT_SALE_FEE}% Auction House cut.
+            {t('CHR_AH_SALE_MODE')} (−{CRAFT_SALE_FEE}%) · {t('PROF_REAGENTS')}
           </p>
         </div>
         {catalog && (
           <span className="ms-craft-build-badge">
-            Build {catalog.build} · {results.length.toLocaleString()} recipes ({pricedCount.toLocaleString()} priced)
+            {formatInt(results.length, lang)} · {formatInt(pricedCount, lang)}
           </span>
         )}
       </header>
@@ -512,11 +532,11 @@ export function CraftProfitPanel({
       {error ? (
         <div className="ms-alert-error" role="alert">{error}</div>
       ) : !catalog ? (
-        <p role="status">Loading profession catalog…</p>
+        <p role="status">{t('CHR_LOADING_RECIPES_SHORT')}</p>
       ) : (
         <>
           {/* WoW Forever Profession Skill Strip */}
-          <div className="ms-prof-strip" role="tablist" aria-label="Professions">
+          <div className="ms-prof-strip" role="tablist" aria-label={t('NAV_PROFESSIONS')}>
             {professions
               .map((entry) => {
                 const active = entry.id === profession?.id;
@@ -527,9 +547,6 @@ export function CraftProfitPanel({
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    title={entry.unsupportedCount
-                      ? `${entry.recipeCount.toLocaleString()} priced · ${entry.unsupportedCount.toLocaleString()} not priced`
-                      : undefined}
                     className={`ms-prof-pill ${active ? 'is-active' : ''}`}
                     onClick={() => {
                       setProfessionId(entry.id);
@@ -539,7 +556,7 @@ export function CraftProfitPanel({
                   >
                     <img src={getItemIconUrl(iconName)} alt="" className="ms-prof-pill-icon" />
                     <span>{entry.name}</span>
-                    <small>{entry.recipeCount}</small>
+                    <small>{formatInt(entry.recipeCount, lang)}</small>
                   </button>
                 );
               })}
@@ -548,11 +565,11 @@ export function CraftProfitPanel({
           {/* Search, Strategy & Sort Toolbar */}
           <div className="ms-craft-controls">
             <label className="ms-craft-search-field">
-              Search recipe or reagent
+              {t('SEARCH_LABEL')}
               <input
                 className="ms-input"
                 type="search"
-                placeholder="e.g. Flask, Thorium, Lionheart…"
+                placeholder={t('CRAFT_RECIPE_SEARCH')}
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
@@ -561,53 +578,52 @@ export function CraftProfitPanel({
               />
             </label>
             <label>
-              Sale target
+              {t('CRAFT_SELL_TO_LABEL')}
               <select
                 className="ms-select"
                 value={saleTarget}
                 onChange={(event) => setSaleTarget(event.target.value as CraftSaleTarget)}
               >
-                <option value="ah">Auction House (−{CRAFT_SALE_FEE}% Cut)</option>
-                <option value="vendor">Bulk Vendor Shuffle (0% Cut)</option>
+                <option value="ah">{t('CHR_AH_SALE_MODE')}</option>
+                <option value="vendor">{t('CHR_VENDOR_MODE')}</option>
               </select>
             </label>
             <label>
-              Sale price
+              {t('CRAFT_PRICING_LABEL')}
               <select
                 className="ms-select"
                 value={priceMode}
                 onChange={(event) => setPriceMode(event.target.value as CraftPriceMode)}
                 disabled={saleTarget === 'vendor'}
-                title="Typical price is the median of the lowest listing over the last day"
               >
-                <option value="lowest">Lowest listing</option>
-                <option value="typical" disabled={!marketStats}>Typical price (24h median)</option>
+                <option value="lowest">{t('CRAFT_PRICE_LOWEST')}</option>
+                <option value="typical" disabled={!marketStats}>{t('CRAFT_PRICE_TYPICAL')}</option>
               </select>
             </label>
             <label>
-              Reagent strategy
+              {t('CRAFT_STRATEGY_LABEL')}
               <select
                 className="ms-select"
                 value={strategy}
                 onChange={(event) => setStrategy(event.target.value as CraftStrategy)}
               >
-                {Object.entries(STRATEGIES).map(([id, title]) => (
-                  <option key={id} value={id}>{title}</option>
-                ))}
+                <option value="lowest">{t('CRAFT_SUB_OPTIMAL')}</option>
+                <option value="buy">{t('CRAFT_SUB_BUY_ALL')}</option>
+                <option value="craft">{t('CRAFT_SUB_COMPONENTS')}</option>
               </select>
             </label>
             <label>
-              Sort recipes
+              {t('SORT_BY')}
               <select
                 className="ms-select"
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as CraftSortKey)}
               >
-                <option value="profit_desc">Highest Net Profit</option>
-                <option value="profit_day_desc" disabled={!marketStats}>Highest Profit a Day</option>
-                <option value="roi_desc">Highest ROI %</option>
-                <option value="cost_asc">Lowest Craft Cost</option>
-                <option value="name_asc">Recipe Name (A–Z)</option>
+                <option value="profit_desc">{t('AH_COL_ACTIONS')} ({t('CHR_AH_SALE_MODE')})</option>
+                <option value="profit_day_desc" disabled={!marketStats}>{t('DETAIL_THROUGHPUT_HEAD')}</option>
+                <option value="roi_desc">ROI %</option>
+                <option value="cost_asc">{t('PROF_REAGENTS')}</option>
+                <option value="name_asc">{t('SORT_NAME')}</option>
               </select>
             </label>
             <div className="ms-craft-filter-toggle">
@@ -617,15 +633,15 @@ export function CraftProfitPanel({
                 aria-pressed={pricedOnly}
                 onClick={() => setPricedOnly((v) => !v)}
               >
-                {pricedOnly ? '✓ Priced Recipes Only' : 'Show Priced Only'}
+                {pricedOnly ? `✓ ${t('CRAFT_HIDE_UNPRICED')}` : t('CRAFT_HIDE_UNPRICED')}
               </button>
             </div>
           </div>
 
-          {!path && <p role="status">No auction capture is available for this edition.</p>}
+          {!path && <p role="status">{t('DEAL_NO_SNAPSHOT')}</p>}
           {unpricedNote && (
             <p className="ms-craft-unpriced-note" role="note" data-testid="craft-unpriced-note">
-              <strong>Not priced:</strong> {unpricedNote}
+              <strong>{t('CHR_UNPRICED')}:</strong> {unpricedNote}
             </p>
           )}
           {profession?.id === ENCHANTING_PROFESSION_ID && catalog && quotes && (catalog.enchants?.length ?? 0) > 0 && (() => {
@@ -636,7 +652,7 @@ export function CraftProfitPanel({
             const slots = [...new Set(costs.map((c) => c.slot))].sort();
             return (
               <details className="ms-enchant-costs" data-testid="enchant-costs">
-                <summary>Enchant costs ({costs.length}) · reagents at the lowest listing or vendor price</summary>
+                <summary>{t('CHR_SUB_CRAFT')} ({formatInt(costs.length, lang)})</summary>
                 {slots.map((slot) => (
                   <div key={slot} className="ms-enchant-slot">
                     <h4>{slot}</h4>
@@ -645,10 +661,10 @@ export function CraftProfitPanel({
                         <li key={c.enchant.id}>
                           <span className="ms-enchant-name">{c.enchant.name.replace(/^Enchant\s+.+?\s+-\s+/, '')}</span>
                           <span className="ms-enchant-reagents">
-                            {c.enchant.reagents.map(([id, n]) => `${n}× ${catalog.items[id] ?? `#${id}`}`).join(', ')}
+                            {c.enchant.reagents.map(([id, n]) => `${n}× ${(toWowheadLocale(lang) && getCachedWowheadTooltipMeta(id, flavor, lang)?.name) ?? catalog.items[id] ?? `#${id}`}`).join(', ')}
                           </span>
                           <span className="ms-enchant-cost">
-                            {c.cost === null ? <span className="ms-muted">unpriced</span> : <Amount value={c.cost} />}
+                            {c.cost === null ? <span className="ms-muted">{t('CHR_UNPRICED')}</span> : <Amount value={c.cost} />}
                           </span>
                         </li>
                       ))}
@@ -659,15 +675,15 @@ export function CraftProfitPanel({
             );
           })()}
           {!quotes ? (
-            <p role="status">Loading auction market quotes…</p>
+            <p role="status">{t('CHR_LOADING_RECIPES_SHORT')}</p>
           ) : !results.length ? (
             <div className="ms-empty-box" role="status">
               {profession && profession.recipeCount === 0 ? (
-                <p><strong>No priced recipes</strong> in {profession.name}.</p>
+                <p><strong>{fmt('CHR_NO_PRICED_PROF_RECIPES', { name: profession.name })}</strong></p>
               ) : (
                 <>
-                  <p><strong>No matching recipes</strong> in {profession?.name ?? 'this profession'}.</p>
-                  <p className="ms-muted">Try clearing your search or disabling the Priced Only filter.</p>
+                  <p><strong>{fmt('CHR_NO_PRICED_PROF_RECIPES', { name: profession?.name ?? t('NAV_PROFESSIONS') })}</strong></p>
+                  <p className="ms-muted">{t('AH_CLEAR_FILTERS_HINT')}</p>
                 </>
               )}
             </div>
@@ -675,16 +691,20 @@ export function CraftProfitPanel({
             /* WoW Forever 2-Column Professions Split Workspace */
             <div className="ms-forever-prof-workspace">
               {/* LEFT PANE: Recipe Directory */}
-              <aside className="ms-forever-recipe-pane" aria-label="Recipe List">
+              <aside className="ms-forever-recipe-pane" aria-label={t('NAV_PROFESSIONS')}>
                 <div className="ms-forever-pane-header">
-                  <span>{profession?.name} Recipes</span>
-                  <small>{results.length.toLocaleString()} shown</small>
+                  <span>{profession?.name}</span>
+                  <small>{formatInt(results.length, lang)}</small>
                 </div>
                 <div className="ms-forever-recipe-scroll">
                   {visibleSlice.map((entry) => {
                     const isSelected = entry.recipe.id === selectedEntry?.recipe.id;
-                    const vis = resolveVisual(entry.recipe.itemId, flavor, quotes, hydrated);
+                    const vis = resolveVisual(entry.recipe.itemId, flavor, quotes, hydrated, lang);
                     const qColor = QUALITY_COLORS[vis.quality] ?? QUALITY_COLORS[1];
+                    const locOutput = hydrated[entry.recipe.itemId] ?? getCachedWowheadTooltipMeta(entry.recipe.itemId, flavor, lang);
+                    const outputTitle = (toWowheadLocale(lang) && locOutput?.name)
+                      ? locOutput.name
+                      : (catalog.items[entry.recipe.itemId] ?? entry.recipe.name);
                     return (
                       <button
                         key={entry.recipe.id}
@@ -701,10 +721,9 @@ export function CraftProfitPanel({
                         </span>
                         <span className="ms-forever-recipe-title">
                           <strong style={{ color: qColor }}>
-                            {catalog.items[entry.recipe.itemId] ?? entry.recipe.name}
+                            {outputTitle}
                           </strong>
-                          {catalog.items[entry.recipe.itemId] &&
-                            catalog.items[entry.recipe.itemId] !== entry.recipe.name && (
+                          {outputTitle !== entry.recipe.name && (
                               <small>{entry.recipe.name}</small>
                             )}
                         </span>
@@ -719,13 +738,13 @@ export function CraftProfitPanel({
                             >
                               <Amount value={rowProfit} />
                               {rowRoi !== null && (
-                                <small>{rowRoi >= 0 ? '+' : ''}{Math.round(rowRoi)}% {saleTarget === 'vendor' ? 'Vendor' : 'ROI'}</small>
+                                <small>{formatPercent(Math.round(rowRoi), 0, true, lang)} {saleTarget === 'vendor' ? t('CHR_SRC_VENDOR') : 'ROI'}</small>
                               )}
                               {describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null) && (
                                 <small>{describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null)}</small>
                               )}
                               {isUnconfirmed(entry) && (
-                                <small className="ms-craft-unconfirmed" title="Fewer than 3 listed: this sale price may not hold">unconfirmed</small>
+                                <small className="ms-craft-unconfirmed">!</small>
                               )}
                             </span>
                           );
@@ -739,7 +758,7 @@ export function CraftProfitPanel({
                       className="ms-btn ms-btn-secondary ms-craft-more"
                       onClick={() => setLimit((visible) => visible + PAGE_SIZE)}
                     >
-                      Show more ({(results.length - limit).toLocaleString()} remaining)
+                      +{formatInt(results.length - limit, lang)}
                     </button>
                   )}
                 </div>
@@ -778,17 +797,19 @@ export function CraftProfitPanel({
                           className="ms-forever-hero-name"
                           style={{ color: QUALITY_COLORS[selectedOutputVisual.quality] ?? '#f0f4fa' }}
                         >
-                          {catalog.items[selectedEntry.recipe.itemId] ?? selectedEntry.recipe.name}
+                          {(toWowheadLocale(lang) && (hydrated[selectedEntry.recipe.itemId] ?? getCachedWowheadTooltipMeta(selectedEntry.recipe.itemId, flavor, lang))?.name)
+                            ?? catalog.items[selectedEntry.recipe.itemId]
+                            ?? selectedEntry.recipe.name}
                         </h3>
                         <div className="ms-forever-hero-links">
                           <span className="ms-forever-supply-pill">
                             {selectedOutputQuote
-                              ? `${selectedOutputQuote.quantity.toLocaleString()} available on AH`
-                              : 'No active AH listings'}
+                              ? fmt('DETAIL_AVAILABLE_COUNT', { count: formatInt(selectedOutputQuote.quantity, lang) })
+                              : t('GM_NOT_ON_AH')}
                           </span>
                           {selectedEntry.vendorProfit !== null && selectedEntry.vendorProfit > 0 && (
                             <span className="ms-forever-shuffle-pill">
-                              ★ Bulk Vendor Shuffle (+<CopperDisplay copper={selectedEntry.vendorProfit} />)
+                              ★ {t('CHR_VENDOR_MODE')} (+<CopperDisplay copper={selectedEntry.vendorProfit} />)
                             </span>
                           )}
                           <a
@@ -797,7 +818,7 @@ export function CraftProfitPanel({
                             rel="noreferrer"
                             data-disable-wowhead-touch-tooltip="true"
                           >
-                            Wowhead ↗
+                            {t('DETAIL_WOWHEAD_LINK')}
                           </a>
                         </div>
                       </div>
@@ -867,21 +888,16 @@ export function CraftProfitPanel({
                       const perDay = profitPerDay(selectedEntry);
                       return (
                         <div className="ms-forever-kpi" data-testid="craft-sales-kpi">
-                          <small>Sells (last 24h)</small>
-                          <strong>{describeSales(stat?.soldPerDay ?? null) ?? (marketStats ? 'no data' : '…')}</strong>
+                          <small>{t('INSIGHTS_SALES_HEAD')}</small>
+                          <strong>{describeSales(stat?.soldPerDay ?? null) ?? (marketStats ? t('STATS_NOT_ENOUGH_SCANS') : '…')}</strong>
                           {describeShelfTime(stat?.shelfDays ?? null) && (
                             <span className="ms-profit-range">
-                              {stat!.listed.toLocaleString()} listed clear in {describeShelfTime(stat!.shelfDays)}
+                              {formatInt(stat!.listed, lang)} {t('INSIGHTS_COL_LISTED').toLowerCase()} · {describeShelfTime(stat!.shelfDays)}
                             </span>
                           )}
                           {perDay !== null && (
                             <span className="ms-profit-range">
-                              {perDay >= 0 ? 'Up to ' : ''}<Amount value={Math.round(perDay)} /> a day supplying all sales
-                            </span>
-                          )}
-                          {isUnconfirmed(selectedEntry) && (
-                            <span className="ms-profit-range ms-craft-unconfirmed">
-                              Unconfirmed: fewer than {THIN_LISTING_UNITS} listed, so this sale price may not hold
+                              <Amount value={Math.round(perDay)} /> / {fmt('STATS_SHELF_DAYS', { count: 1 }).replace(/^1\s*/, '').trim()}
                             </span>
                           )}
                         </div>
@@ -896,20 +912,19 @@ export function CraftProfitPanel({
                             : 'is-loss'
                       }`}
                     >
-                      <small>{selectedEntry.range ? 'Expected AH Profit' : 'Estimated AH Profit'}</small>
+                      <small>{t('CHR_AH_SALE_MODE')}</small>
                       <strong><Amount value={selectedEntry.profit} /></strong>
                       {selectedEntry.roi !== null && (
                         <span className="ms-forever-roi-tag">
-                          {selectedEntry.roi >= 0 ? '+' : ''}
-                          {Math.round(selectedEntry.roi).toLocaleString()}% ROI
+                          {formatPercent(Math.round(selectedEntry.roi), 0, true, lang)} ROI
                         </span>
                       )}
                       {selectedEntry.range && selectedEntry.range.profitMin !== null && (
                         <span className="ms-profit-range" data-testid="craft-profit-range">
-                          Range <Amount value={selectedEntry.range.profitMin} /> to{' '}
+                          {t('DETAIL_RANGE_SPAN')} <Amount value={selectedEntry.range.profitMin} /> –{' '}
                           <Amount value={selectedEntry.range.profitMax} />
                           {selectedEntry.range.chanceOfProfit !== null && (
-                            <> · {Math.round(selectedEntry.range.chanceOfProfit * 100)}% chance of profit</>
+                            <> · {formatPercent(Math.round(selectedEntry.range.chanceOfProfit * 100), 0, false, lang)}</>
                           )}
                         </span>
                       )}
@@ -923,18 +938,18 @@ export function CraftProfitPanel({
                             : 'is-loss'
                       }`}
                     >
-                      <small>Bulk Vendor Shuffle (0% Cut)</small>
+                      <small>{t('CHR_VENDOR_MODE')}</small>
                       <strong><Amount value={selectedEntry.vendorProfit} /></strong>
                       <span className="ms-forever-roi-tag">
                         {selectedEntry.vendorSale !== null ? (
                           <>
-                            Sells <CopperDisplay copper={selectedEntry.vendorSale} />
+                            <CopperDisplay copper={selectedEntry.vendorSale} />
                             {selectedEntry.vendorRoi !== null && (
-                              <> ({selectedEntry.vendorRoi >= 0 ? '+' : ''}{Math.round(selectedEntry.vendorRoi)}%)</>
+                              <> ({formatPercent(Math.round(selectedEntry.vendorRoi), 0, true, lang)})</>
                             )}
                           </>
                         ) : (
-                          'Not vendorable'
+                          t('CHR_UNPRICED')
                         )}
                       </span>
                     </div>
@@ -944,8 +959,10 @@ export function CraftProfitPanel({
                   {outputRoutes.length > 1 && (
                     <div className="ms-craft-routes-card" data-testid="craft-output-routes">
                       <h4>
-                        All ways to get {catalog.items[selectedEntry.recipe.itemId] ?? selectedEntry.recipe.name}
-                        <small> · {selectedEntry.output.toLocaleString()} needed</small>
+                        {(toWowheadLocale(lang) && (hydrated[selectedEntry.recipe.itemId] ?? getCachedWowheadTooltipMeta(selectedEntry.recipe.itemId, flavor, lang))?.name)
+                          ?? catalog.items[selectedEntry.recipe.itemId]
+                          ?? selectedEntry.recipe.name}
+                        <small> · ×{formatInt(selectedEntry.output, lang)}</small>
                       </h4>
                       <RoutesList routes={outputRoutes} professionName={professionName} onOpenRecipe={openRecipe} />
                     </div>
@@ -954,7 +971,7 @@ export function CraftProfitPanel({
                   {/* Two-Column Schematic Body: Item Tooltip Card + Reagent Slots */}
                   <div className="ms-forever-schematic-body">
                     <div className="ms-forever-item-card-section">
-                      <h4>Crafted Item Preview</h4>
+                      <h4>{t('DETAIL_MS_ANALYTICS')}</h4>
                       <div className="ms-forever-tooltip-card">
                         <ItemTooltip
                           html={selectedOutputVisual.tooltipHtml}
@@ -964,17 +981,21 @@ export function CraftProfitPanel({
                     </div>
 
                     <div className="ms-forever-reagents-section">
-                      <h4>Required Reagents ({selectedEntry.materials.length})</h4>
+                      <h4>{t('PROF_REAGENTS')} ({selectedEntry.materials.length})</h4>
                       <div className="ms-forever-reagent-grid">
                         {selectedEntry.materials.map((mat) => {
-                          const vis = resolveVisual(mat.itemId, flavor, quotes, hydrated);
+                          const vis = resolveVisual(mat.itemId, flavor, quotes, hydrated, lang);
                           const qColor = QUALITY_COLORS[vis.quality] ?? QUALITY_COLORS[1];
                           const canJump = craftableItems.has(mat.itemId);
+                          const locMeta = hydrated[mat.itemId] ?? getCachedWowheadTooltipMeta(mat.itemId, flavor, lang);
+                          const displayMatName = (toWowheadLocale(lang) && locMeta?.name)
+                            ? locMeta.name
+                            : (catalog.items[mat.itemId] ?? fmt('ACC_ITEM_FALLBACK_NAME', { id: mat.itemId }));
                           return (
                             <div key={mat.itemId} className="ms-forever-reagent-slot">
                               <div className="ms-forever-reagent-icon-box" style={{ borderColor: qColor }}>
                                 <img src={vis.iconUrl} alt="" className="ms-forever-reagent-icon" />
-                                <span className="ms-forever-reagent-qty">×{mat.quantity.toLocaleString()}</span>
+                                <span className="ms-forever-reagent-qty">×{formatInt(mat.quantity, lang)}</span>
                               </div>
                               <div className="ms-forever-reagent-info">
                                 <a
@@ -985,11 +1006,16 @@ export function CraftProfitPanel({
                                   style={{ color: qColor }}
                                   data-disable-wowhead-touch-tooltip="true"
                                 >
-                                  {catalog.items[mat.itemId] ?? `Item #${mat.itemId}`}
+                                  {displayMatName}
                                 </a>
                                 <div className="ms-forever-reagent-sub">
                                   <span className={`ms-forever-src-badge is-${mat.source}`}>
-                                    {mat.craft ? `Craft (${mat.craft.batches}×)` : SOURCE_LABELS[mat.source]}
+                                    {mat.craft
+                                      ? `${t('CHR_SRC_CRAFT')} (${formatInt(mat.craft.batches, lang)}×)`
+                                      : mat.source === 'vendor' ? t('CHR_SRC_VENDOR')
+                                        : mat.source === 'surplus' ? t('CHR_SRC_SURPLUS')
+                                          : mat.source === 'missing' ? t('CHR_UNPRICED')
+                                            : t('CHR_BUY_AH')}
                                   </span>
                                   <Amount value={mat.cost} />
                                 </div>
@@ -1007,7 +1033,7 @@ export function CraftProfitPanel({
                                     className="ms-craft-jump-link"
                                     onClick={() => jumpToCraftedItem(mat.itemId)}
                                   >
-                                    Open sub-recipe →
+                                    →
                                   </button>
                                 )}
                               </div>
@@ -1022,8 +1048,7 @@ export function CraftProfitPanel({
                   {hasNestedCrafts && (
                     <div className="ms-craft-breakdown">
                       <div className="ms-craft-breakdown-heading">
-                        <h3>Multi-Tier Ground-Up Crafting Chain</h3>
-                        <span>Sub-components crafted from raw materials for optimal cost</span>
+                        <h3>{t('CRAFT_SUB_COMPONENTS')}</h3>
                       </div>
                       <MaterialsTree
                         materials={selectedEntry.materials}
@@ -1033,6 +1058,7 @@ export function CraftProfitPanel({
                         hydrated={hydrated}
                         onJumpToItem={jumpToCraftedItem}
                         craftableItems={craftableItems}
+                        lang={lang}
                       />
                     </div>
                   )}

@@ -9,6 +9,8 @@ import {
   marketLabel, NEUTRAL_AH_CUT_PERCENT, neutralRoutes, recipesMaking, recipesUsing, type ItemMarketRow,
 } from '../lib/itemInsights.js';
 import { describeSales, describeShelfTime, type ItemMarketStats } from '../lib/marketStats.js';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import { formatInt, localizeMarketLabel } from '../i18n/format.js';
 
 const USED_IN_SHOWN = 12;
 
@@ -79,48 +81,50 @@ export function ItemMarketInsights({
     return { making, using };
   }, [recipeCatalog, marketQuotes, itemId]);
 
+  const lang = useLanguage();
   const professionName = (id: number) => recipeCatalog?.professions.find((p) => p.id === id)?.name ?? '';
   const sales = describeSales(stats?.soldPerDay ?? null);
   const shelf = describeShelfTime(stats?.shelfDays ?? null);
   const sortedRows = rows ? [...rows].sort((a, b) => a.minPrice - b.minPrice) : null;
 
   return (
-    <section className="ms-item-insights" aria-label="Market details" data-testid="item-market-insights">
+    <section className="ms-item-insights" aria-label={t('INSIGHTS_EVERY_MARKET')} data-testid="item-market-insights">
       <div className="ms-item-insights-sales">
-        <h3>Sales on this market</h3>
+        <h3>{t('INSIGHTS_SALES_HEAD')}</h3>
         {stats ? (
           <p>
-            <strong>{sales ?? 'not enough scans yet'}</strong>
-            {stats.typicalPrice !== null && <> · typical price <Money value={stats.typicalPrice} /></>}
-            {shelf && <> · {stats.listed.toLocaleString()} listed clear in {shelf}</>}
+            <strong>{sales ?? t('STATS_NOT_ENOUGH_SCANS')}</strong>
+            {stats.typicalPrice !== null && <> · <Money value={stats.typicalPrice} /></>}
+            {shelf && <> · {formatInt(stats.listed, lang)} {t('INSIGHTS_COL_LISTED').toLowerCase()} · {shelf}</>}
           </p>
-        ) : <p className="ms-muted">Loading the last day of scans…</p>}
+        ) : <p className="ms-muted">{t('MSG_LOADING')}</p>}
         <p className="ms-muted ms-item-insights-note">
-          Estimated from units that disappear between hourly scans; cancelled listings look like sales.
+          {t('INSIGHTS_SALES_NOTE')}
         </p>
       </div>
 
       {sortedRows && sortedRows.length > 1 && (
         <div className="ms-item-insights-markets">
-          <h3>Every market</h3>
+          <h3>{t('INSIGHTS_EVERY_MARKET')}</h3>
           <table className="ms-insights-table">
-            <thead><tr><th>Market</th><th>Lowest</th><th>Listed</th></tr></thead>
+            <thead><tr><th>{t('INSIGHTS_COL_MARKET')}</th><th>{t('INSIGHTS_COL_LOWEST')}</th><th>{t('INSIGHTS_COL_LISTED')}</th></tr></thead>
             <tbody>
               {sortedRows.map((row) => (
                 <tr key={`${row.partitionKey}:${row.faction}`}
                   className={row.partitionKey === partitionKey && row.faction === faction ? 'is-current' : ''}>
-                  <td>{marketLabel(row.partitionKey, row.faction)}</td>
+                  <td>{localizeMarketLabel(marketLabel(row.partitionKey, row.faction))}</td>
                   <td><Money value={row.minPrice} /></td>
-                  <td>{row.totalQty.toLocaleString()}</td>
+                  <td>{formatInt(row.totalQty, lang)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           {routes.length > 0 && (
             <p className="ms-item-insights-route" data-testid="neutral-route">
-              Buy on {marketLabel(routes[0]!.partitionKey, routes[0]!.buyFaction)} at <Money value={routes[0]!.buyPrice} />,
-              {' '}sell to {routes[0]!.sellFaction} through the neutral house at <Money value={routes[0]!.sellPrice} />:
-              {' '}<strong>+<Money value={routes[0]!.profitPerUnit} /></strong> a unit after its {NEUTRAL_AH_CUT_PERCENT}% cut.
+              {localizeMarketLabel(marketLabel(routes[0]!.partitionKey, routes[0]!.buyFaction))} (<Money value={routes[0]!.buyPrice} />)
+              {' → '}
+              {localizeMarketLabel(routes[0]!.sellFaction)} (<Money value={routes[0]!.sellPrice} />):
+              {' '}<strong>+<Money value={routes[0]!.profitPerUnit} /></strong> (−{NEUTRAL_AH_CUT_PERCENT}%)
             </p>
           )}
         </div>

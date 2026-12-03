@@ -354,6 +354,18 @@ export function findLoadedItemByName(name) {
   return state.rows.find((r) => r.name.toLowerCase() === lower) || null;
 }
 
+export function findLoadedItemById(itemId, itemKey) {
+  if (itemKey) {
+    const exact = state.rows.find((r) => r.itemKey === itemKey);
+    if (exact) return exact;
+  }
+  const numId = Number(itemId);
+  if (Number.isFinite(numId) && numId > 0) {
+    return state.rows.find((r) => r.itemId === numId) || null;
+  }
+  return null;
+}
+
 export function applyBagIconsToState() {
   for (const key of BAG_KEYS) {
     if (!state.bags[key]) continue;

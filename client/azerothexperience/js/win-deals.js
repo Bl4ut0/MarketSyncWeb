@@ -41,6 +41,7 @@ import {
   describeVolatility,
   disenchantFlips,
   evaluateAllRecipes,
+  getActiveLanguage,
   getCachedWowheadTooltipMeta,
   getItemIconUrl,
   hasFactionMarkets,
@@ -48,9 +49,19 @@ import {
   loadMarketAnalytics,
   marketLabel,
   searchQuickItem,
+  toWowheadLocale,
   vendorCrafts,
   VOLUME_MOVERS_RANKING,
 } from "./live-engine.js";
+import {
+  formatInt,
+  formatLocalizedCopper,
+  formatPercent,
+  localizeFlavorShort,
+  localizeMarketLabel,
+  localizePartitionLabel,
+} from "../../src/i18n/format.ts";
+import { localizeCatalogLabel, localizeCategoryId } from "../../src/i18n/catalogLabels.ts";
 import { bus, getActivePartitionObj, getFlavorObj, state } from "./state.js";
 import { hideTooltip, moveTooltip, showItemTooltip } from "./tooltip.js";
 import { formatMoneyHTML, formatMoneyText, playSfx } from "./utils.js";
@@ -65,16 +76,27 @@ const KIND_LABELS = {
 };
 
 function resolveHydratedRow(row) {
-  if (!row || row.isPetCage || row.icon !== DEFAULT_ITEM_ICON) return row;
-  const meta = getCachedWowheadTooltipMeta(row.itemId, state.flavor);
+  if (!row || row.isPetCage) return row;
+  const lang = getActiveLanguage();
+  const needsLocalizedName = Boolean(toWowheadLocale(lang));
+  if (!needsLocalizedName && row.icon !== DEFAULT_ITEM_ICON) return row;
+  const meta = getCachedWowheadTooltipMeta(row.itemId, state.flavor, lang);
   if (!meta) return row;
   return {
     ...row,
-    name: row.isFallback && meta.name ? meta.name : row.name,
+    name: (row.isFallback || needsLocalizedName) && meta.name ? meta.name : row.name,
     quality: meta.quality ?? row.quality,
     icon: meta.icon ?? row.icon,
     iconUrl: meta.icon ? getItemIconUrl(meta.icon) : row.iconUrl,
   };
+}
+
+function resolveHydratedName(itemId, fallbackName, lang = getActiveLanguage()) {
+  if (itemId > 0 && toWowheadLocale(lang)) {
+    const cachedName = getCachedWowheadTooltipMeta(itemId, state.flavor, lang)?.name;
+    if (cachedName) return cachedName;
+  }
+  return fallbackName;
 }
 
 function rowIconSrc(row) {
@@ -83,8 +105,7 @@ function rowIconSrc(row) {
 
 function formatSignedPct(pct, observations) {
   if (observations < 2) return t("DEAL_ONE_SCAN");
-  const sign = pct > 0 ? "+" : "";
-  return `${sign}${pct.toFixed(1)}%`;
+  return formatPercent(pct, 1, pct > 0);
 }
 
 function getTileTone(pct, observations) {
@@ -235,15 +256,19 @@ function renderKpiStrip() {
   const payload = ms.payload;
   const macro = payload?.macro;
   const winLbl = ms.hours === 24 ? "24h" : (ms.hours === 720 ? "30d" : "7d");
+  const locFlavor = localizeFlavorShort(state.flavor);
+  const locPart = localizePartitionLabel(getActivePartitionObj().label);
+  const locMkt = localizeMarketLabel(marketLabel(state.market));
 
   document.getElementById("msWinSubtitle").textContent =
-    `${getFlavorObj().short} · ${getActivePartitionObj().label} · ${marketLabel(state.market)}`;
+    `${locFlavor} · ${locPart} · ${locMkt}`;
   document.getElementById("msKpiBreadthLbl").textContent = t("DEAL_KPI_BREADTH", { window: winLbl });
   document.getElementById("msKpiCapturesSub").textContent = t("DEAL_KPI_SAMPLED", { window: winLbl });
 
+  const rawCatLbl = payload?.categories?.find((c) => c.id === ms.category)?.label || ms.category;
   const activeCatLbl = ms.category === "all"
     ? t("DEAL_KPI_TOTAL_VALUE")
-    : t("DEAL_KPI_CATEGORY_VALUE", { category: payload?.categories?.find((c) => c.id === ms.category)?.label || ms.category });
+    : t("DEAL_KPI_CATEGORY_VALUE", { category: localizeCategoryId(ms.category, rawCatLbl) });
   document.getElementById("msKpiCapLbl").textContent = activeCatLbl;
 
   if (!macro) {
@@ -261,21 +286,21 @@ function renderKpiStrip() {
   const outEl = document.getElementById("msKpiOutliers");
   if (outliers.length > 0) {
     outEl.textContent = outliers.length > 1
-      ? t("DEAL_OUTLIER_MANY", { count: outliers.length, name: outliers[0].name })
+      ? t("DEAL_OUTLIER_MANY", { count: formatInt(outliers.length), name: outliers[0].name })
       : t("DEAL_OUTLIER_ONE", { name: outliers[0].name });
-    outEl.title = outliers.map((o) => `${o.name} at ${formatMoneyText(o.minPrice)}`).join(", ");
+    outEl.title = outliers.map((o) => `${o.name} (${formatMoneyText(o.minPrice)})`).join(", ");
   } else {
-    outEl.textContent = `${getFlavorObj().short} · ${marketLabel(state.market)}`;
+    outEl.textContent = `${locFlavor} · ${locMkt}`;
     outEl.title = "";
   }
 
-  document.getElementById("msKpiSupplyVal").textContent = t("DEAL_UNITS", { count: macro.totalUnits.toLocaleString() });
+  document.getElementById("msKpiSupplyVal").textContent = t("DEAL_UNITS", { count: formatInt(macro.totalUnits) });
   document.getElementById("msKpiSupplySub").textContent =
-    t("DEAL_LISTINGS_ITEMS", { listings: macro.totalListings.toLocaleString(), items: macro.uniqueItems.toLocaleString() });
+    t("DEAL_LISTINGS_ITEMS", { listings: formatInt(macro.totalListings), items: formatInt(macro.uniqueItems) });
   document.getElementById("msKpiBreadthVal").innerHTML =
-    `<span style="color:#4ade80">▲${macro.risingCount}</span> · <span style="color:#94a3b8">●${macro.stableCount}</span> · <span style="color:#f87171">▼${macro.fallingCount}</span>`;
+    `<span style="color:#4ade80">▲${formatInt(macro.risingCount)}</span> · <span style="color:#94a3b8">●${formatInt(macro.stableCount)}</span> · <span style="color:#f87171">▼${formatInt(macro.fallingCount)}</span>`;
   document.getElementById("msKpiCapturesVal").textContent =
-    macro.sampledCaptures === 1 ? t("DEAL_CAPTURE_ONE", { count: macro.sampledCaptures }) : t("DEAL_CAPTURE_MANY", { count: macro.sampledCaptures });
+    macro.sampledCaptures === 1 ? t("DEAL_CAPTURE_ONE", { count: formatInt(macro.sampledCaptures) }) : t("DEAL_CAPTURE_MANY", { count: formatInt(macro.sampledCaptures) });
 }
 
 function renderSectorSidebar() {
@@ -293,7 +318,7 @@ function renderSectorSidebar() {
   const allBtn = document.createElement("button");
   allBtn.type = "button";
   allBtn.className = `ms-sector-btn${ms.category === "all" ? " active" : ""}`;
-  allBtn.innerHTML = `<div class="ms-sector-top"><span>${t("DEAL_ALL_SECTORS")}</span><span>100%</span></div>`;
+  allBtn.innerHTML = `<div class="ms-sector-top"><span>${t("DEAL_ALL_SECTORS")}</span><span>${formatPercent(100, 0)}</span></div>`;
   allBtn.addEventListener("click", () => {
     if (ms.category === "all") return;
     ms.category = "all";
@@ -306,14 +331,15 @@ function renderSectorSidebar() {
     const share = Math.max(1, Math.round((cat.totalMarketValue / totalGold) * 100));
     const isAct = ms.category === cat.id;
     const chColor = cat.avgChangePct > 2 ? "#4ade80" : (cat.avgChangePct < -2 ? "#f87171" : "#94a3b8");
+    const catLabel = localizeCategoryId(cat.id, cat.label);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `ms-sector-btn${isAct ? " active" : ""}`;
     btn.innerHTML = `
-      <div class="ms-sector-top"><span>${cat.label}</span><span>${share}%</span></div>
+      <div class="ms-sector-top"><span>${catLabel}</span><span>${formatPercent(share, 0)}</span></div>
       <div class="ms-sector-sub">
-        <span>${t("DEAL_QTY", { count: cat.totalUnits.toLocaleString() })}</span>
-        <span style="color:${chColor}">${cat.avgChangePct > 0 ? "+" : ""}${cat.avgChangePct.toFixed(1)}%</span>
+        <span>${t("DEAL_QTY", { count: formatInt(cat.totalUnits) })}</span>
+        <span style="color:${chColor}">${formatPercent(cat.avgChangePct, 1, cat.avgChangePct > 0)}</span>
       </div>
       <div class="ms-sector-bar"><div style="width:${Math.min(100, share)}%"></div></div>
     `;
@@ -330,9 +356,10 @@ function renderBlockMapView(container) {
   const ms = state.marketSync;
   const payload = ms.payload;
   const winLbl = ms.hours === 24 ? "24h" : (ms.hours === 720 ? "30d" : "7d");
+  const rawCatLbl = payload.categories.find((c) => c.id === ms.category)?.label || ms.category;
   const catLbl = ms.category === "all"
     ? t("DEAL_ALL_SECTORS")
-    : (payload.categories.find((c) => c.id === ms.category)?.label || ms.category);
+    : localizeCategoryId(ms.category, rawCatLbl);
 
   const head = document.createElement("div");
   head.className = "ms-pane-head";
@@ -402,7 +429,7 @@ function renderBlockMapView(container) {
                ${isLarge ? `<span>${formatMoneyHTML(row.minPrice, true)}</span>` : ""}
                <span class="ms-tile-delta" style="color:${tone.badgeColor}">${
                  ms.mapMetric === "units" && !isLarge
-                   ? `x${row.totalQty.toLocaleString()}`
+                   ? `×${formatInt(row.totalQty)}`
                    : formatSignedPct(it.priceChangePct, it.observations)
                }</span>
              </div>`
@@ -533,15 +560,15 @@ function renderRankedTableView(container, mode) {
 
     let signalHtml = "";
     if (mode === "deals") {
-      signalHtml = `<span class="ms-sig-deal">${it.dealPctOfMedian}%</span>`;
+      signalHtml = `<span class="ms-sig-deal">${formatPercent(it.dealPctOfMedian, 0)}</span>`;
     } else if (mode === "gainers") {
       signalHtml = `<span class="ms-sig-surge">${formatSignedPct(it.priceChangePct, it.observations)}</span>`;
     } else if (mode === "stable") {
       const vol = describeVolatility(it.volatilityPct);
-      signalHtml = `<span class="ms-sig-stable">${it.stabilityScore}%</span><span class="ms-muted-sm">${t("DEAL_VOL")} <span style="color:${vol.color}">${vol.text}</span></span>`;
+      signalHtml = `<span class="ms-sig-stable">${formatPercent(it.stabilityScore, 0)}</span><span class="ms-muted-sm">${t("DEAL_VOL")} <span style="color:${vol.color}">${vol.text}</span></span>`;
     } else {
       signalHtml = `<span class="ms-sig-vol">${
-        it.observations >= 2 ? `${it.qtyDelta > 0 ? "+" : ""}${it.qtyDelta.toLocaleString()}` : "—"
+        it.observations >= 2 ? `${it.qtyDelta > 0 ? "+" : ""}${formatInt(it.qtyDelta)}` : "—"
       }</span>`;
     }
 
@@ -552,13 +579,13 @@ function renderRankedTableView(container, mode) {
           <img src="${rowIconSrc(row)}" alt="" style="border-color:${qColor}" loading="lazy" />
           <div>
             <div class="ms-item-name" style="color:${qColor}">${row.name}</div>
-            <div class="ms-item-cat">${row.category || t("DEAL_MISC")}</div>
+            <div class="ms-item-cat">${row.category ? localizeCatalogLabel(row.category) : t("DEAL_MISC")}</div>
           </div>
         </div>
       </td>
       <td class="num">${formatMoneyHTML(row.minPrice, true)}</td>
       <td class="num">${formatMoneyHTML(col3Val, true)}</td>
-      <td class="num">${row.totalQty.toLocaleString()}<span class="ms-muted-sm">${t("DEAL_LOTS", { count: row.listings.toLocaleString() })}</span></td>
+      <td class="num">${formatInt(row.totalQty)}<span class="ms-muted-sm">${t("DEAL_LOTS", { count: formatInt(row.listings) })}</span></td>
       <td class="num">${signalHtml}</td>
     `;
     tr.addEventListener("click", () => inspectRowInAHAnalytics(row));
@@ -626,15 +653,16 @@ function renderMoneyMakersView(container) {
     row.className = "deal-row";
     const ico = d.iconUrl || getItemIconUrl(d.icon || DEFAULT_ITEM_ICON);
     const kindLbl = KIND_LABELS[d.kind] ? t(KIND_LABELS[d.kind]) : d.kind;
+    const itemName = resolveHydratedName(d.itemId, d.name);
     row.innerHTML = `
       <img class="d-ico" src="${ico}" alt="" />
       <div class="deal-mid">
-        <div class="deal-name" style="color:${QUALITY_COLOR[d.quality ?? 1]}">${d.name}</div>
-        <div class="deal-meta">${t("DEAL_MONEY_META", { kind: kindLbl, cost: formatMoneyText(d.cost) })}${d.supply ? ` · ${t("DEAL_LISTED", { count: d.supply })}` : ""}</div>
+        <div class="deal-name" style="color:${QUALITY_COLOR[d.quality ?? 1]}">${itemName}</div>
+        <div class="deal-meta">${t("DEAL_MONEY_META", { kind: kindLbl, cost: formatMoneyText(d.cost) })}${d.supply ? ` · ${t("DEAL_LISTED", { count: formatInt(d.supply) })}` : ""}</div>
       </div>
       <div class="deal-right">
         <div>${formatMoneyHTML(d.profit, true, true)}</div>
-        <div class="deal-roi">${t("DEAL_ROI", { roi: Math.round(d.roi) })}</div>
+        <div class="deal-roi">${t("DEAL_ROI", { roi: formatInt(Math.round(d.roi)) })}</div>
       </div>
     `;
     row.addEventListener("click", () => {
@@ -642,7 +670,7 @@ function renderMoneyMakersView(container) {
       if ((d.kind === "craft" || d.kind === "vendorCraft") && d.profession && d.estimate) {
         bus.emit("prof:openRecipe", { profId: d.profession, recipeId: d.estimate.recipe.id });
       } else {
-        bus.emit("ah:search", d.name);
+        bus.emit("ah:search", d.itemId > 0 ? `#${d.itemId}` : itemName);
       }
     });
     listEl.appendChild(row);
@@ -1258,7 +1286,7 @@ function renderShoppingListsView(container) {
         tr.querySelector('[data-act="ah"]')?.addEventListener("click", (e) => {
           e.stopPropagation();
           playSfx("click");
-          bus.emit("ah:search", displayName);
+          bus.emit("ah:search", it.id > 0 ? `#${it.id}` : displayName);
         });
         tr.querySelector('[data-act="rm"]')?.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -1310,7 +1338,7 @@ function formatRuleThreshold(rule) {
   const cond = rule.condition || "below";
   if (cond === "qty_below" || cond === "qty_above") {
     const val = Math.round(Number(rule.thresholdValue ?? rule.maxPriceCopper ?? 0));
-    return t("DEAL_UNITS", { count: val.toLocaleString() });
+    return t("DEAL_UNITS", { count: formatInt(val) });
   }
   if (cond === "sales_above") {
     const val = Number(rule.thresholdValue ?? 0);
@@ -1376,7 +1404,7 @@ function renderAlertsWatchlist(container) {
 
       <div class="ms-scope-row">
         <div class="ms-scope-pills" role="group" aria-label="${t("DEAL_SCOPE_ARIA")}">
-          <button type="button" class="ms-seg-btn${alertsUiState.scope !== "neutral" ? " active" : ""}" data-scope="main">${hasFactionMarkets(state.availableMarkets) ? t("DEAL_SCOPE_MAIN", { faction: state.homeFaction }) : marketLabel(state.market)}</button>
+          <button type="button" class="ms-seg-btn${alertsUiState.scope !== "neutral" ? " active" : ""}" data-scope="main">${hasFactionMarkets(state.availableMarkets) ? t("DEAL_SCOPE_MAIN", { faction: state.homeFaction }) : localizeMarketLabel(marketLabel(state.market))}</button>
           ${hasNeutral ? `<button type="button" class="ms-seg-btn${alertsUiState.scope === "neutral" ? " active" : ""}" data-scope="neutral">${t("DEAL_SCOPE_NEUTRAL")}</button>` : ""}
         </div>
         <label class="ms-check-inline urgent"><input type="checkbox" data-field="urgent"${alertsUiState.urgent ? " checked" : ""} /> ${t("DEAL_URGENT")}</label>
@@ -1434,7 +1462,7 @@ function renderAlertsWatchlist(container) {
       const mktQ = alertsUiState.marketSupply || sel.totalQty || 0;
       itemPreview.innerHTML = `
         <span style="color:${QUALITY_COLOR[sel.quality ?? 1] || "#fff"}; font-weight:700;">${esc(sel.name)}</span>
-        <span>${mktP > 0 ? formatMoneyText(mktP) : `#${esc(sel.itemKey)}`} · ${mktQ.toLocaleString()} qty</span>
+        <span>${mktP > 0 ? formatMoneyText(mktP) : `#${esc(sel.itemKey)}`} · ${formatInt(mktQ)}</span>
       `;
       itemPreview.hidden = false;
     } else {
@@ -1451,13 +1479,13 @@ function renderAlertsWatchlist(container) {
     }
     if (isPriceCond) {
       const c = parseFlexibleMoney(raw);
-      parsedPreview.textContent = c > 0 ? `= ${formatCopper(c, { compact: true })}` : t("DEAL_INVALID");
+      parsedPreview.textContent = c > 0 ? `= ${formatLocalizedCopper(c)}` : t("DEAL_INVALID");
       parsedPreview.style.color = c > 0 ? "#86efac" : "#fca5a5";
     } else {
-      const num = Number(raw);
+      const num = Number(raw.replace(",", "."));
       const valid = Number.isFinite(num) && num > 0;
       parsedPreview.textContent = valid
-        ? (isQtyCond ? `= ${t("DEAL_UNITS", { count: Math.round(num) })}` : `= ${t("DEAL_CHIP_PER_DAY", { count: Number(num.toFixed(1)) })}`)
+        ? (isQtyCond ? `= ${t("DEAL_UNITS", { count: formatInt(Math.round(num)) })}` : `= ${t("DEAL_CHIP_PER_DAY", { count: Number(num.toFixed(1)) })}`)
         : t("DEAL_INVALID");
       parsedPreview.style.color = valid ? "#86efac" : "#fca5a5";
     }
@@ -1856,10 +1884,10 @@ function renderAlertsHistory(container) {
     const row = document.createElement("div");
     row.className = `ms-notif-row${n.read ? " read" : " unread"}`;
     const observedStr = isQtyOrSales
-      ? `${Number(n.observedValue ?? 0).toLocaleString()}`
+      ? formatInt(Number(n.observedValue ?? 0))
       : formatMoneyHTML(n.observedPriceCopper || 0, true);
     const targetStr = isQtyOrSales
-      ? `${Number(n.thresholdValue ?? 0).toLocaleString()}`
+      ? formatInt(Number(n.thresholdValue ?? 0))
       : formatMoneyHTML(n.thresholdPriceCopper || 0, true);
 
     row.innerHTML = `
@@ -1873,7 +1901,7 @@ function renderAlertsHistory(container) {
           <span class="ms-notif-time">${formatRelAgo(n.createdAt || n.snapshotTimestamp)}</span>
         </div>
         <div class="ms-notif-sub">
-          ${t("DEAL_OBSERVED_LINE", { observed: observedStr, target: targetStr, flavor: esc(n.flavor), partition: esc(n.partitionKey), faction: esc(n.faction) })}
+          ${t("DEAL_OBSERVED_LINE", { observed: observedStr, target: targetStr, flavor: esc(localizeFlavorShort(n.flavor)), partition: esc(localizePartitionLabel(n.partitionKey)), faction: esc(localizeMarketLabel(n.faction)) })}
         </div>
       </div>
       <div class="ms-row-actions">

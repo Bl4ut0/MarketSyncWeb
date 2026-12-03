@@ -343,4 +343,46 @@ describe('Proxy, SSRF Validation, Raw Streaming & /api/items', () => {
     expect(mixedBody['82800:48213']?.name).toBe('Direhorn Runt');
     expect(mixedBody['invalid_id']).toBeUndefined();
   });
+
+  it('tries localized dataset catalogs before falling back to canonical catalog.json', async () => {
+    const requested: string[] = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (url) => {
+      const target = String(url);
+      requested.push(target);
+      if (target.endsWith('/datasets/retail/catalog.frFR.json')) {
+        return Response.json({ version: 1, flavor: 'retail', items: { 2589: { name: 'Tissu de lin' } } });
+      }
+      if (target.endsWith('/datasets/forever/catalog.frFR.json')) {
+        return new Response('Not found', { status: 404 });
+      }
+      if (target.endsWith('/datasets/forever/catalog.json')) {
+        return Response.json({ version: 1, flavor: 'forever', items: { 2589: { name: 'Linen Cloth' } } });
+      }
+      return new Response('Not found', { status: 404 });
+    });
+
+    const app = createApp({
+      mode: 'cloudflare',
+      storage: new NullStorageAdapter(),
+      emailAdapter: new NullEmailAdapter(),
+      dataBaseUrl: 'https://data.example.test',
+      fetchImpl,
+      edgeCache: null,
+    });
+
+    const hitRes = await app.request('http://localhost/api/datasets/catalog?flavor=retail&locale=frFR');
+    expect(hitRes.status).toBe(200);
+    expect(hitRes.headers.get('X-Catalog-Localized')).toBe('1');
+    expect(await hitRes.json()).toMatchObject({ items: { 2589: { name: 'Tissu de lin' } } });
+
+    const fallbackRes = await app.request('http://localhost/api/datasets/catalog?flavor=forever&locale=frFR');
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.headers.get('X-Catalog-Localized')).toBe('0');
+    expect(await fallbackRes.json()).toMatchObject({ items: { 2589: { name: 'Linen Cloth' } } });
+    expect(requested).toEqual([
+      'https://data.example.test/datasets/retail/catalog.frFR.json',
+      'https://data.example.test/datasets/forever/catalog.frFR.json',
+      'https://data.example.test/datasets/forever/catalog.json',
+    ]);
+  });
 });

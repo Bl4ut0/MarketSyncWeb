@@ -1,5 +1,7 @@
 import {
   getCatalogAuctionCategory,
+  hasCachedWowheadTooltipMeta,
+  normalizeTooltipCacheLocale,
   resolveItemMetadata,
   type AhCategoryId,
   type AuctionCatalogItem,
@@ -25,8 +27,14 @@ export interface EnrichedAuctionRow extends NormalizedAuctionEntry {
   variants?: EnrichedAuctionRow[];
 }
 
-export function enrichEntry(entry: NormalizedAuctionEntry, flavor: FlavorId, catalogItem?: AuctionCatalogItem): EnrichedAuctionRow {
-  const meta = resolveItemMetadata(entry.itemKey, flavor);
+export function enrichEntry(
+  entry: NormalizedAuctionEntry,
+  flavor: FlavorId,
+  catalogItem?: AuctionCatalogItem,
+  locale?: string | null,
+  isLocalizedCatalog = false,
+): EnrichedAuctionRow {
+  const meta = resolveItemMetadata(entry.itemKey, flavor, locale);
   const row: EnrichedAuctionRow = {
     ...entry,
     name: meta.name,
@@ -46,15 +54,22 @@ export function enrichEntry(entry: NormalizedAuctionEntry, flavor: FlavorId, cat
   if (!catalogItem || entry.isPetCage ||
     !Number.isInteger(catalogItem.itemClass) || !Number.isInteger(catalogItem.itemSubclass)) return row;
 
+  const hasLocalizedTooltipName =
+    !isLocalizedCatalog &&
+    normalizeTooltipCacheLocale(locale) !== 'en' &&
+    hasCachedWowheadTooltipMeta(entry.itemId, flavor, locale);
+
   const classification = getCatalogAuctionCategory(catalogItem, flavor);
   return {
     ...row,
     ...classification,
     ahSubcategory: classification.ahSubcategory,
     subCategory: catalogItem.subclassName ?? row.subCategory,
-    name: catalogItem.name
-      ? (entry.suffixId ? `${catalogItem.name} (Variant #${entry.suffixId})` : catalogItem.name)
-      : row.name,
+    name: hasLocalizedTooltipName
+      ? row.name
+      : catalogItem.name
+        ? (entry.suffixId ? `${catalogItem.name} (Variant #${entry.suffixId})` : catalogItem.name)
+        : row.name,
     quality: catalogItem.quality ?? row.quality,
     itemLevel: catalogItem.itemLevel ?? row.itemLevel,
     reqLevel: catalogItem.reqLevel ?? row.reqLevel,

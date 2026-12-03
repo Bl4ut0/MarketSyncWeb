@@ -89,14 +89,15 @@
 /* Sub-Tabs Bar */
 .ms-win-tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   margin-bottom: 7px;
   flex-shrink: 0;
 }
 .ms-tab-btn {
-  height: 24px;
-  padding: 0 11px;
+  min-height: 24px;
+  padding: 2px 11px;
   border: 1px solid #6d5c3e;
   border-radius: 3px;
   background: linear-gradient(180deg, #272017 0%, #15110c 100%);

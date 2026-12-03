@@ -16,10 +16,15 @@ import type { MarketStats } from '../lib/marketStats.js';
 import { ItemTooltip, useItemTooltip } from './ItemTooltip.js';
 import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
 import { describeVolatility, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
-
-const formatChange = new Intl.NumberFormat(undefined, {
-  style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero',
-});
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import {
+  formatInt,
+  formatPercent,
+  localizeFactionName,
+  localizeFlavorShort,
+  localizePartitionLabel,
+} from '../i18n/format.js';
+import { localizeCatalogLabel } from '../i18n/catalogLabels.js';
 
 interface ItemDetailModalProps {
   item: EnrichedAuctionRow | null;
@@ -81,6 +86,7 @@ export function ItemDetailModal({
   onExpandFullPage,
   directLinkUrl,
 }: ItemDetailModalProps) {
+  const lang = useLanguage();
   const [qty, setQty] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -167,37 +173,37 @@ export function ItemDetailModal({
               {item.name}
             </h2>
             <div className="ms-detail-meta">
-              <span>Key: {item.itemKey}</span>
+              <span>{fmt('AHJ_TT_KEY', { key: item.itemKey })}</span>
               <span>•</span>
               <span>
-                {item.category}
-                {item.subCategory ? ` (${item.subCategory})` : ''}
+                {localizeCatalogLabel(item.category, lang)}
+                {item.subCategory ? ` (${localizeCatalogLabel(item.subCategory, lang)})` : ''}
               </span>
               {item.itemLevel !== undefined && (
                 <>
                   <span>•</span>
-                  <span>iLvl {item.itemLevel}</span>
+                  <span>{t('AH_COL_ILVL')} {item.itemLevel}</span>
                 </>
               )}
               {item.reqLevel !== undefined && (
                 <>
                   <span>•</span>
-                  <span>Req Lv {item.reqLevel}</span>
+                  <span>{fmt('AHJ_TT_REQ_LEVEL', { level: item.reqLevel })}</span>
                 </>
               )}
               <span>•</span>
               <span>
-                {flavor} / {partitionLabel || partitionKey} / {faction}
+                {localizeFlavorShort(flavor)} / {localizePartitionLabel(partitionLabel || partitionKey)} / {localizeFactionName(faction)}
               </span>
               <a className="ms-wowhead-link" href={getWowheadItemUrl(item.itemId, flavor, item.petSpeciesId, item.suffixId)}
                 target="_blank" rel="noreferrer" data-disable-wowhead-tooltip="true">
-                View on Wowhead ↗
+                {t('DETAIL_WOWHEAD_LINK')}
               </a>
             </div>
             {mobile && (
               <button type="button" className="ms-btn ms-btn-ghost ms-detail-tooltip-jump"
                 onClick={() => tooltipSection.current?.scrollIntoView({ block: 'start' })}>
-                Item tooltip ↓
+                {t('DETAIL_MS_ANALYTICS')} ↓
               </button>
             )}
           </div>
@@ -210,9 +216,9 @@ export function ItemDetailModal({
                 className="ms-btn ms-btn-secondary ms-btn-xs"
                 data-testid="expand-item-analytics-btn"
                 onClick={onExpandFullPage}
-                title="Open full-page per-item analytics"
+                title={t('DETAIL_EXPAND_ANALYTICS')}
               >
-                Full Analytics ⤢
+                {t('NAV_ANALYTICS')} ⤢
               </button>
             )}
             {directLinkUrl && (
@@ -229,9 +235,9 @@ export function ItemDetailModal({
                     }).catch(() => undefined);
                   }
                 }}
-                title="Copy direct link to this item"
+                title={t('DETAIL_COPY_LINK')}
               >
-                {copiedLink ? 'Copied ✓' : 'Link'}
+                {copiedLink ? t('DETAIL_COPIED_LINK') : t('DETAIL_COPY_LINK')}
               </button>
             )}
             <button
@@ -239,7 +245,7 @@ export function ItemDetailModal({
               type="button"
               className="ms-btn ms-btn-ghost"
               onClick={onClose}
-              aria-label="Close item details"
+              aria-label={t('DETAIL_CLOSE_ARIA')}
             >
               ✕
             </button>
@@ -249,90 +255,90 @@ export function ItemDetailModal({
 
       {!mobile && onViewParent && (
         <button type="button" className="ms-btn ms-btn-secondary ms-detail-back" onClick={onViewParent}>
-          ← Back to item
+          {t('DETAIL_BACK_TO_ITEM')}
         </button>
       )}
 
       {comparison && (
-        <section className="ms-detail-comparison" aria-label="Item analytics">
+        <section className="ms-detail-comparison" aria-label={t('DETAIL_MS_ANALYTICS')}>
           <div>
-            <h3>Item analytics · {HISTORY_RANGE_LABELS[comparison.hours]}</h3>
-            <span>{comparison.observations} {comparison.observations === 1 ? 'observation' : 'observations'}</span>
+            <h3>{fmt('DETAIL_ITEM_ANALYTICS_HEAD', { range: HISTORY_RANGE_LABELS[comparison.hours] })}</h3>
+            <span>{formatInt(comparison.observations, lang)} {t('AN_M_SNAPSHOTS').toLowerCase()}</span>
           </div>
           <dl className="ms-detail-analytics-metrics">
             <div>
-              <dt>Price change</dt>
-              <dd>{comparison.observations > 1 ? formatChange.format(comparison.priceChangePct / 100) : '—'}</dd>
+              <dt>{t('DEAL_COL_UNIT_PRICE')}</dt>
+              <dd>{comparison.observations > 1 ? formatPercent(comparison.priceChangePct, 1, true, lang) : '—'}</dd>
             </div>
             <div>
-              <dt>Earlier price median</dt>
+              <dt>{t('DEAL_COL_WINDOW_MEDIAN')}</dt>
               <dd>{comparison.observations > 1 ? <CopperDisplay copper={comparison.baselinePrice} /> : '—'}</dd>
             </div>
             <div>
-              <dt>Window price median</dt>
+              <dt>{t('DEAL_COL_WINDOW_MEDIAN')}</dt>
               <dd><CopperDisplay copper={comparison.windowMedianPrice} /></dd>
             </div>
             {comparison.source === 'deals' && (
-              <div><dt>% of window median</dt><dd>{comparison.dealPctOfMedian}%</dd></div>
+              <div><dt>{t('DEAL_COL_PCT_MEDIAN')}</dt><dd>{formatPercent(comparison.dealPctOfMedian, 0, false, lang)}</dd></div>
             )}
             {comparison.source === 'stable' && (
               <>
-                <div><dt>Stability score</dt><dd>{comparison.stabilityScore}%</dd></div>
+                <div><dt>{t('DEAL_COL_STABILITY')}</dt><dd>{formatPercent(comparison.stabilityScore, 0, false, lang)}</dd></div>
                 <div>
-                  <dt>Price volatility</dt>
+                  <dt>{t('AN_M_VOLATILITY')}</dt>
                   <dd style={{ color: volatility.color }}>{volatility.text}</dd>
                 </div>
-                <div><dt>Price spread (CV)</dt><dd>{(comparison.volatilityCv * 100).toFixed(1)}%</dd></div>
-                <div><dt>Average unit price</dt><dd><CopperDisplay copper={comparison.windowAvgPrice} /></dd></div>
+                <div><dt>CV</dt><dd>{formatPercent(comparison.volatilityCv * 100, 1, false, lang)}</dd></div>
+                <div><dt>{t('DEAL_COL_WINDOW_AVG')}</dt><dd><CopperDisplay copper={comparison.windowAvgPrice} /></dd></div>
               </>
             )}
             {comparison.source === 'volume' && (
               <>
-                <div><dt>Listed value</dt><dd><CopperDisplay copper={comparison.marketValueCopper} /></dd></div>
+                <div><dt>{t('DETAIL_LISTED_VALUE')}</dt><dd><CopperDisplay copper={comparison.marketValueCopper} /></dd></div>
                 <div>
-                  <dt>Supply change</dt>
+                  <dt>{t('DETAIL_SUPPLY_CHANGE')}</dt>
                   <dd>{comparison.observations > 1
-                    ? `${comparison.qtyDelta > 0 ? '+' : ''}${comparison.qtyDelta.toLocaleString()} (${formatChange.format(comparison.qtyChangePct / 100)})`
+                    ? `${comparison.qtyDelta > 0 ? '+' : ''}${formatInt(comparison.qtyDelta, lang)} (${formatPercent(comparison.qtyChangePct, 1, true, lang)})`
                     : '—'}</dd>
                 </div>
-                <div><dt>Earlier median supply</dt><dd>{comparison.observations > 1 ? comparison.baselineQty.toLocaleString() : '—'}</dd></div>
+                <div><dt>{t('DETAIL_EARLIER_MEDIAN_SUPPLY')}</dt><dd>{comparison.observations > 1 ? formatInt(comparison.baselineQty, lang) : '—'}</dd></div>
               </>
             )}
           </dl>
           <p>{comparison.observations > 1
             ? `${comparison.source === 'block' ? 'The block map percentage' : 'Price change'} compares the latest lowest unit price with the median of earlier observations.`
-            : 'An earlier observation is needed to calculate a change.'}</p>
+            : t('AHJ_NEED_3_POINTS')}</p>
           {comparison.source === 'deals' && (
-            <p><strong>{comparison.dealPctOfMedian}% of median</strong> means the current lowest price is {comparison.dealPctOfMedian}% of the median price across all samples in the window.</p>
+            <p><strong>{formatPercent(comparison.dealPctOfMedian, 0, false, lang)}</strong></p>
           )}
-          {comparison.source === 'stable' && <p>Price volatility is (highest − lowest) ÷ average of the observed prices, as in the addon. The stability score combines the price spread (CV, standard deviation ÷ average) with how often the item appeared in the captures.</p>}
-          {comparison.source === 'volume' && <p>Listed value uses the lowest unit price and current quantity. Supply change compares quantity with the earlier median.</p>}
+          {comparison.source === 'stable' && <p>{t('AN_INTRADAY_NOTE')}</p>}
+          {comparison.source === 'volume' && <p>{t('INSIGHTS_SALES_NOTE')}</p>}
         </section>
       )}
 
       <div className="ms-detail-stats-grid">
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Lowest unit price</span>
+          <span className="ms-stat-label">{t('HISTORY_LOWEST_UNIT')}</span>
           <strong className="ms-stat-value">
             <CopperDisplay copper={item.minPrice} />
           </strong>
         </div>
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Highest unit price</span>
+          <span className="ms-stat-label">{t('HISTORY_HIGHEST_UNIT')}</span>
           <strong className="ms-stat-value">
             <CopperDisplay copper={item.maxPrice} />
           </strong>
         </div>
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Total Quantity</span>
+          <span className="ms-stat-label">{t('AH_COL_QUANTITY')}</span>
           <strong className="ms-stat-value">
-            {item.totalQty.toLocaleString('en-US')}
+            {formatInt(item.totalQty, lang)}
           </strong>
         </div>
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Listings</span>
+          <span className="ms-stat-label">{t('AH_COL_LISTINGS')}</span>
           <strong className="ms-stat-value">
-            {item.listings.toLocaleString('en-US')}
+            {formatInt(item.listings, lang)}
           </strong>
         </div>
       </div>
@@ -366,7 +372,7 @@ export function ItemDetailModal({
 
       {item.variants && onViewVariant && (
         <details className="ms-detail-variants" open={!mobile ? true : undefined}>
-          <summary>Listings by variant ({item.variants.length})</summary>
+          <summary>{fmt('DETAIL_LISTINGS_BY_VARIANT', { count: item.variants.length })}</summary>
           {item.variants.map((variant) => (
             <button
               key={variant.itemKey}
@@ -374,8 +380,8 @@ export function ItemDetailModal({
               className="ms-btn ms-btn-secondary ms-detail-variant"
               onClick={() => onViewVariant(variant)}
             >
-              <span>{variant.suffixId ? `Variant #${variant.suffixId}` : 'Base item'}</span>
-              <span><CopperDisplay copper={variant.minPrice} /> · {variant.totalQty.toLocaleString('en-US')} available</span>
+              <span>{variant.suffixId ? fmt('DETAIL_VARIANT_NUM', { id: variant.suffixId }) : t('DETAIL_BASE_ITEM')}</span>
+              <span><CopperDisplay copper={variant.minPrice} /> · {fmt('DETAIL_AVAILABLE_COUNT', { count: formatInt(variant.totalQty, lang) })}</span>
             </button>
           ))}
         </details>
@@ -383,7 +389,7 @@ export function ItemDetailModal({
 
       {!item.variants && onAddToShoppingList && <div className="ms-detail-actions">
         <div className="ms-inline-field">
-          <label htmlFor="detail-add-qty">Qty</label>
+          <label htmlFor="detail-add-qty">{t('DEAL_COL_QTY')}</label>
           <input
             id="detail-add-qty"
             type="number"
@@ -404,7 +410,7 @@ export function ItemDetailModal({
             setAddedFeedback(true);
           }}
         >
-          {addedFeedback ? 'Added to Shopping List ✓' : 'Add to Shopping List'}
+          {addedFeedback ? t('DETAIL_ADDED_LIST_OK') : t('DETAIL_ADD_LIST_BTN')}
         </button>
 
         {canCreateAlert && onQuickAlert && (
@@ -413,7 +419,7 @@ export function ItemDetailModal({
             className="ms-btn ms-btn-secondary"
             onClick={() => onQuickAlert(item, item.minPrice)}
           >
-            Create Price Alert
+            {t('DEAL_BTN_ALERT')}
           </button>
         )}
       </div>}
@@ -430,10 +436,10 @@ export function ItemDetailModal({
       >
         <div className="ms-detail-sheet-nav">
           <button type="button" ref={mobileBack} className="ms-btn ms-btn-ghost" onClick={onViewParent ?? onClose}>
-            <span aria-hidden="true">←</span> {onViewParent ? 'Back to item' : returnLabel}
+            <span aria-hidden="true">←</span> {onViewParent ? t('DETAIL_BACK_TO_ITEM').replace(/^←\s*/, '') : returnLabel}
           </button>
           {onViewParent && (
-            <button type="button" className="ms-btn ms-btn-ghost" onClick={onClose} aria-label="Close item details">✕</button>
+            <button type="button" className="ms-btn ms-btn-ghost" onClick={onClose} aria-label={t('DETAIL_CLOSE_ARIA')}>✕</button>
           )}
         </div>
         {body}

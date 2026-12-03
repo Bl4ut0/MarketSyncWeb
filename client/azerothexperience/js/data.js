@@ -297,18 +297,18 @@ export const PROF_RECIPES = [
 ];
 
 export const INITIAL_BACKPACK = [
-  { name: "Black Lotus", qty: 4, icon: "INV_Misc_Herb_BlackLotus.PNG", quality: 2 },
-  { name: "Arcanite Bar", qty: 3, icon: "INV_Ore_Arcanite_01.PNG", quality: 2 },
-  { name: "Dreamfoil", qty: 20, icon: "INV_Misc_Herb_DreamFoil.PNG", quality: 1 },
-  { name: "Flask of Supreme Power", qty: 2, icon: "INV_Potion_41.PNG", quality: 1 },
-  { name: "Major Mana Potion", qty: 5, icon: "INV_Potion_76.PNG", quality: 1 },
-  { name: "Thorium Bar", qty: 20, icon: "INV_Ingot_Thorium.PNG", quality: 1 },
-  { name: "Rugged Leather", qty: 20, icon: "INV_Misc_LeatherScrap_03.PNG", quality: 1 },
-  { name: "Illusion Dust", qty: 18, icon: "INV_MISC_DUST_06.PNG", quality: 1 },
-  { name: "Krol Blade", qty: 1, icon: "INV_Sword_39.PNG", quality: 4 },
-  { name: "Mooncloth Bag", qty: 1, icon: "INV_MISC_BAG_10_BLUE.PNG", quality: 2 },
-  { name: "Nightfin Soup", qty: 10, icon: "INV_Misc_Fish_02.PNG", quality: 1 },
-  { name: "Hearthstone", qty: 1, icon: "INV_MISC_RUNE_01.PNG", quality: 1, soulbound: true, desc: "Returns you to Stormwind Inn. Tap to toggle clear view of the Auction House hall!" },
+  { itemId: 13468, itemKey: "13468", name: "Black Lotus", qty: 4, icon: "INV_Misc_Herb_BlackLotus.PNG", quality: 2 },
+  { itemId: 12360, itemKey: "12360", name: "Arcanite Bar", qty: 3, icon: "INV_Ore_Arcanite_01.PNG", quality: 2 },
+  { itemId: 13463, itemKey: "13463", name: "Dreamfoil", qty: 20, icon: "INV_Misc_Herb_DreamFoil.PNG", quality: 1 },
+  { itemId: 13512, itemKey: "13512", name: "Flask of Supreme Power", qty: 2, icon: "INV_Potion_41.PNG", quality: 1 },
+  { itemId: 13444, itemKey: "13444", name: "Major Mana Potion", qty: 5, icon: "INV_Potion_76.PNG", quality: 1 },
+  { itemId: 12359, itemKey: "12359", name: "Thorium Bar", qty: 20, icon: "INV_Ingot_Thorium.PNG", quality: 1 },
+  { itemId: 8170, itemKey: "8170", name: "Rugged Leather", qty: 20, icon: "INV_Misc_LeatherScrap_03.PNG", quality: 1 },
+  { itemId: 16204, itemKey: "16204", name: "Illusion Dust", qty: 18, icon: "INV_MISC_DUST_06.PNG", quality: 1 },
+  { itemId: 2244, itemKey: "2244", name: "Krol Blade", qty: 1, icon: "INV_Sword_39.PNG", quality: 4 },
+  { itemId: 14155, itemKey: "14155", name: "Mooncloth Bag", qty: 1, icon: "INV_MISC_BAG_10_BLUE.PNG", quality: 2 },
+  { itemId: 13931, itemKey: "13931", name: "Nightfin Soup", qty: 10, icon: "INV_Misc_Fish_02.PNG", quality: 1 },
+  { itemId: 6948, itemKey: "6948", name: "Hearthstone", qty: 1, icon: "INV_MISC_RUNE_01.PNG", quality: 1, soulbound: true, desc: "Returns you to Stormwind Inn. Tap to toggle clear view of the Auction House hall!" },
 ];
 
 export const DEFAULT_SCENE_ID = "stormwind";

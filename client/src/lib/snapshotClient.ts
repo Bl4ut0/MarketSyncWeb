@@ -5,6 +5,7 @@ import {
   type WowheadItemMatch,
   type WowheadTooltipMeta,
 } from '@marketsync/shared';
+import { getActiveLanguage } from '../i18n/core.js';
 import type {
   EnrichedAuctionRow,
   MarketAnalyticsCategory,
@@ -97,6 +98,7 @@ class SnapshotWorkerClient {
   async queryEntries(params: {
     path: string;
     flavor?: FlavorId;
+    locale?: string;
     partitionKey: string;
     faction: string;
     search: string;
@@ -120,6 +122,7 @@ class SnapshotWorkerClient {
   }> {
     const res = await this.call<Extract<WorkerResponse, { type: 'QUERY_ENTRIES' }>>({
       type: 'QUERY_ENTRIES',
+      locale: params.locale ?? getActiveLanguage(),
       ...params,
     });
     return {
@@ -134,6 +137,7 @@ class SnapshotWorkerClient {
   async hydrateWowheadItems(
     itemIds: number[],
     flavor: FlavorId,
+    locale: string = getActiveLanguage(),
   ): Promise<Record<number, WowheadTooltipMeta>> {
     const res = await this.call<
       Extract<WorkerResponse, { type: 'HYDRATE_WOWHEAD_ITEMS' }>
@@ -141,9 +145,10 @@ class SnapshotWorkerClient {
       type: 'HYDRATE_WOWHEAD_ITEMS',
       itemIds,
       flavor,
+      locale,
     });
     for (const [idStr, meta] of Object.entries(res.hydrated)) {
-      registerWowheadTooltipMeta(Number(idStr), meta, flavor);
+      registerWowheadTooltipMeta(Number(idStr), meta, flavor, locale);
     }
     return res.hydrated;
   }
@@ -151,11 +156,14 @@ class SnapshotWorkerClient {
   async getCraftQuotes(params: {
     path: string;
     flavor: FlavorId;
+    locale?: string;
     partitionKey: string;
     faction: string;
   }) {
     const result = await this.call<Extract<WorkerResponse, { type: 'GET_CRAFT_QUOTES' }>>({
-      type: 'GET_CRAFT_QUOTES', ...params,
+      type: 'GET_CRAFT_QUOTES',
+      locale: params.locale ?? getActiveLanguage(),
+      ...params,
     });
     return result.quotes;
   }
@@ -205,12 +213,13 @@ class SnapshotWorkerClient {
   async getItemEntry(params: {
     path: string;
     flavor: FlavorId;
+    locale?: string;
     partitionKey: string;
     faction: string;
     itemKey: string;
   }): Promise<{ item: EnrichedAuctionRow | null; parentItem?: EnrichedAuctionRow }> {
     const res = await this.call<Extract<WorkerResponse, { type: 'GET_ITEM_ENTRY' }>>(
-      { type: 'GET_ITEM_ENTRY', ...params },
+      { type: 'GET_ITEM_ENTRY', locale: params.locale ?? getActiveLanguage(), ...params },
     );
     return { item: res.item, parentItem: res.parentItem };
   }
@@ -219,6 +228,7 @@ class SnapshotWorkerClient {
     params: {
       currentPath: string;
       flavor: FlavorId;
+      locale?: string;
       blocks: Extract<WorkerRequest, { type: 'COMPUTE_MARKET_ANALYTICS' }>['blocks'];
       partitionKey: string;
       faction: string;
@@ -231,6 +241,7 @@ class SnapshotWorkerClient {
     >(
       {
         type: 'COMPUTE_MARKET_ANALYTICS',
+        locale: params.locale ?? getActiveLanguage(),
         ...params,
       },
       signal,

@@ -63,7 +63,10 @@ interface RawWowCharacter {
  * Extracts a plain string from either a direct string field or a Blizzard
  * localized string map (e.g. `{ en_US: "Alliance" }`).
  */
-export function extractLocalizedString(raw: unknown): string | undefined {
+export function extractLocalizedString(
+  raw: unknown,
+  preferredLocale?: string | null,
+): string | undefined {
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
     return trimmed !== '' ? trimmed : undefined;
@@ -72,7 +75,10 @@ export function extractLocalizedString(raw: unknown): string | undefined {
     return undefined;
   }
   const map = raw as Record<string, unknown>;
-  for (const preferred of ['en_US', 'en_GB']) {
+  const prefs = preferredLocale
+    ? [preferredLocale, 'en_US', 'en_GB']
+    : ['en_US', 'en_GB'];
+  for (const preferred of prefs) {
     if (typeof map[preferred] === 'string' && map[preferred].trim() !== '') {
       return map[preferred].trim();
     }
@@ -263,9 +269,9 @@ export function getProfileNamespacesForRegion(
 
 export function parseWowCharacter(
   raw: RawWowCharacter,
-  ctx: { userId: string; region: BnetRegion; flavor: FlavorId; namespace: string },
+  ctx: { userId: string; region: BnetRegion; flavor: FlavorId; namespace: string; locale?: string },
 ): LinkedCharacter | null {
-  const name = extractLocalizedString(raw.name);
+  const name = extractLocalizedString(raw.name, ctx.locale);
   if (!name) {
     return null;
   }
@@ -274,7 +280,7 @@ export function parseWowCharacter(
     typeof raw.realm?.slug === 'string' && raw.realm.slug.trim() !== ''
       ? raw.realm.slug.trim()
       : undefined;
-  const surname = extractLocalizedString(raw.surname);
+  const surname = extractLocalizedString(raw.surname, ctx.locale);
 
   const realmPart = realmSlug ? realmSlug.toLowerCase() : 'realmless';
   const charId =
@@ -322,11 +328,11 @@ export function parseWowCharacter(
   if (typeof raw.level === 'number' && Number.isFinite(raw.level)) {
     character.level = raw.level;
   }
-  const className = extractLocalizedString(raw.playable_class?.name);
+  const className = extractLocalizedString(raw.playable_class?.name, ctx.locale);
   if (className) {
     character.className = className;
   }
-  const raceName = extractLocalizedString(raw.playable_race?.name);
+  const raceName = extractLocalizedString(raw.playable_race?.name, ctx.locale);
   if (raceName) {
     character.race = raceName;
   }
@@ -340,15 +346,17 @@ export async function fetchAllNamespaceCharacters(
     userId: string;
     region: BnetRegion;
     accessToken: string;
+    locale?: string;
   },
 ): Promise<LinkedCharacter[]> {
   const fetchFn = config.fetchImpl ?? fetch;
   const apiBase = getApiBaseUrl(config, params.region);
   const targets = getProfileNamespacesForRegion(params.region);
+  const bnetLocale = params.locale ?? 'en_US';
 
   const results = await Promise.allSettled(
     targets.map(async ({ flavor, namespace }) => {
-      const url = `${apiBase}/profile/user/wow?namespace=${encodeURIComponent(namespace)}&locale=en_US`;
+      const url = `${apiBase}/profile/user/wow?namespace=${encodeURIComponent(namespace)}&locale=${encodeURIComponent(bnetLocale)}`;
       const res = await fetchFn(url, {
         method: 'GET',
         headers: {
@@ -369,6 +377,7 @@ export async function fetchAllNamespaceCharacters(
             region: params.region,
             flavor,
             namespace,
+            locale: bnetLocale,
           });
           if (parsed) characters.push(parsed);
         }

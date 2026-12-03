@@ -12,6 +12,8 @@ import type {
   WowheadItemMatch,
 } from '@marketsync/shared';
 
+import { getActiveLanguage } from '../i18n/core.js';
+
 export interface AuthUser {
   id?: string;
   battletag: string;
@@ -145,8 +147,9 @@ export async function fetchItemMatches(
   name: string,
   flavor: FlavorId,
   signal: AbortSignal,
+  locale: string = getActiveLanguage(),
 ): Promise<WowheadItemMatch[]> {
-  const params = new URLSearchParams({ q: name, flavor });
+  const params = new URLSearchParams({ q: name, flavor, locale });
   const res = await requestJson<{ items: WowheadItemMatch[] }>(`/api/items/search?${params}`, { signal });
   if (!res.ok) throw new Error('Wowhead name lookup is unavailable.');
   return res.data?.items ?? [];

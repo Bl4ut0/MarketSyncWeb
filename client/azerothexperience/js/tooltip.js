@@ -6,6 +6,8 @@ import { marketLabel } from "./live-engine.js";
 import { getActivePartitionObj, getFlavorObj, state } from "./state.js";
 import { formatMoneyHTML } from "./utils.js";
 import { t } from "./i18n.js";
+import { formatInt, formatNumber, localizeFlavorShort, localizeMarketLabel, localizePartitionLabel } from "../../src/i18n/format.ts";
+import { localizeCatalogLabel } from "../../src/i18n/catalogLabels.ts";
 
 const CONTROL_SELECTOR = "button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=menuitem]";
 const TOOLTIP_SELECTOR = `${CONTROL_SELECTOR}, [data-wow-tooltip], [data-native-wow-tooltip]`;
@@ -14,7 +16,6 @@ const generatedLabels = new WeakMap();
 const armoryItemTooltips = new WeakMap();
 const armoryItemColors = new Map(Object.entries(QUALITY_COLOR).map(([id, color]) => [QUALITY_NAME[id].toLowerCase(), color]));
 const armoryLineStyles = new Map([["effect", "tt-green"], ["restriction", "tt-gold"], ["flavor", "tt-flavor"]]);
-const itemNumberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let interfaceTooltip = null;
 let richTooltipAnchor = null;
 
@@ -68,7 +69,9 @@ export function showItemTooltip(item, event, footerHint) {
   const lines = [];
   lines.push(`<div class="tt-title" style="color:${qColor};">${escapeHtml(item.name)}</div>`);
   if (item.slot || item.subCategory || item.category) {
-    lines.push(`<div class="tt-row tt-white"><span>${escapeHtml(item.slot || item.category)}</span><span>${escapeHtml(item.subCategory)}</span></div>`);
+    const primary = item.slot || localizeCatalogLabel(item.category);
+    const secondary = item.subCategory ? localizeCatalogLabel(item.subCategory) : "";
+    lines.push(`<div class="tt-row tt-white"><span>${escapeHtml(primary)}</span><span>${escapeHtml(secondary)}</span></div>`);
   }
   if (item.itemLevel > 0) lines.push(`<div class="tt-gold">${t("AHJ_TT_ITEM_LEVEL", { level: escapeHtml(item.itemLevel) })}</div>`);
   if (item.reqLevel > 1) lines.push(`<div class="tt-white">${t("AHJ_TT_REQ_LEVEL", { level: escapeHtml(item.reqLevel) })}</div>`);
@@ -77,14 +80,18 @@ export function showItemTooltip(item, event, footerHint) {
   }
 
   lines.push(`<div class="tt-divider"></div>`);
-  lines.push(`<div class="tt-ms-head">${t("AHJ_TT_MARKET_HEAD", { flavor: getFlavorObj().short, partition: getActivePartitionObj().label, market: marketLabel(state.market) })}</div>`);
+  lines.push(`<div class="tt-ms-head">${t("AHJ_TT_MARKET_HEAD", {
+    flavor: localizeFlavorShort(getFlavorObj().id),
+    partition: localizePartitionLabel(getActivePartitionObj().label),
+    market: localizeMarketLabel(marketLabel(state.market)),
+  })}</div>`);
   if (minPrice > 0) {
     lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_TT_LOWEST")}</span><span>${formatMoneyHTML(minPrice)}</span></div>`);
   }
   if (maxPrice > minPrice) {
     lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_TT_HIGHEST")}</span><span>${formatMoneyHTML(maxPrice)}</span></div>`);
   }
-  lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_TT_AVAILABLE")}</span><span class="tt-white">${t("AHJ_QTY_LISTINGS", { qty: qty.toLocaleString(), listings: listings.toLocaleString() })}</span></div>`);
+  lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_TT_AVAILABLE")}</span><span class="tt-white">${t("AHJ_QTY_LISTINGS", { qty: formatInt(qty), listings: formatInt(listings) })}</span></div>`);
   if (item.itemId) {
     lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_ITEM_ID_LABEL")}</span><span class="tt-muted">#${escapeHtml(item.itemId)}</span></div>`);
   }
@@ -121,16 +128,20 @@ export function showSimpleTooltip(title, color, lines, greenText, event) {
 }
 
 export function getArmoryItemQualityColor(quality) {
-  return armoryItemColors.get(String(quality ?? "").toLowerCase()) || QUALITY_COLOR[1];
+  if (typeof quality === "number" && QUALITY_COLOR[quality]) return QUALITY_COLOR[quality];
+  const raw = String(quality ?? "").trim().toLowerCase();
+  const enumIdx = ["poor", "common", "uncommon", "rare", "epic", "legendary", "artifact", "heirloom"].indexOf(raw);
+  if (enumIdx >= 0 && QUALITY_COLOR[enumIdx]) return QUALITY_COLOR[enumIdx];
+  return armoryItemColors.get(raw) || QUALITY_COLOR[1];
 }
 
 export function renderArmoryItemDetails(item, slotLabel = item.slot) {
   const title = item.name || (item.itemId ? t("AHJ_TT_ITEM_NUMBER", { id: item.itemId }) : t("AHJ_TT_UNKNOWN_ITEM"));
   const quality = typeof item.quality === "string" ? item.quality : "";
-  const color = getArmoryItemQualityColor(quality);
+  const color = getArmoryItemQualityColor(item.qualityType ?? item.qualityId ?? quality);
   const { subclass, lines } = item.tooltip ?? {};
   const details = Array.isArray(lines) ? lines.filter((line) => typeof line?.text === "string" && line.text.trim()) : [];
-  if (!details.length && Number.isFinite(item.dps)) details.push({ text: `${itemNumberFormat.format(item.dps)} DPS` });
+  if (!details.length && Number.isFinite(item.dps)) details.push({ text: `${formatNumber(item.dps, { maximumFractionDigits: 2 })} DPS` });
 
   return `<div class="tt-armory">
     <div class="tt-title" style="color:${color}">${escapeHtml(title)}</div>

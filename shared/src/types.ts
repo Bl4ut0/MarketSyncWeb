@@ -436,6 +436,7 @@ export interface UserPreferences {
   defaultFlavor: FlavorId | null;
   defaultPartition: string | null;
   defaultFaction: FactionPartition | null;
+  language?: string | null;
   sceneId?: string | null;
   bagIcons?: Record<string, string> | null;
   chatBadge?: ChatBadgeId | null;

@@ -18,11 +18,22 @@ import {
   makeElementDraggable,
   syncWindowVisibility,
 } from "./layout.js";
+import { getCachedWowheadTooltipMeta, toWowheadLocale } from "@marketsync/shared";
 import { resolveItemIconSrc } from "./live-engine.js";
-import { BAG_KEYS, bus, findLoadedItemByName, isAdminUser, isPunished, state } from "./state.js";
+import { BAG_KEYS, bus, findLoadedItemById, findLoadedItemByName, isAdminUser, isPunished, state } from "./state.js";
 import { hideTooltip, moveTooltip, showItemTooltip, showSimpleTooltip } from "./tooltip.js";
 import { formatMoneyHTML, playSfx } from "./utils.js";
 import { t } from "./i18n.js";
+import { getActiveLanguage } from "../../src/i18n/core.ts";
+
+function resolveBagDisplayName(item) {
+  const lang = getActiveLanguage();
+  if (item?.itemId && toWowheadLocale(lang)) {
+    const meta = getCachedWowheadTooltipMeta(item.itemId, state.flavor, lang);
+    if (meta?.name) return meta.name;
+  }
+  return item?.name || "";
+}
 
 // The item currently being dragged (mouse HTML5 drag or touch pointer drag).
 let dragSource = null;
@@ -95,8 +106,13 @@ export function addToActiveBag(listing, explicitBagKey = null) {
     return false;
   }
   const bag = state.bags[bagKey];
-  if (bag.items.some((i) => i.name === listing.name)) {
-    addChatMessage(t("CHR_BAG_ALREADY_CONTAINS", { label: bag.label, item: `<span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${listing.name}]</span>` }), "info");
+  const exists = bag.items.some((i) =>
+    (listing.itemKey && i.itemKey && i.itemKey === listing.itemKey)
+    || (listing.itemId && i.itemId && Number(i.itemId) === Number(listing.itemId))
+    || i.name === listing.name,
+  );
+  if (exists) {
+    addChatMessage(t("CHR_BAG_ALREADY_CONTAINS", { label: bag.label, item: `<span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${resolveBagDisplayName(listing)}]</span>` }), "info");
     return false;
   }
   if (bag.items.length >= bag.slots) {
@@ -122,7 +138,7 @@ export function addToActiveBag(listing, explicitBagKey = null) {
   state.openBags[bagKey] = true;
   bringToFront(bagKey);
   playSfx("coin");
-  addChatMessage(t("CHR_ADDED_TO_BAG", { item: `<span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${listing.name}]</span>`, label: bag.label }), "info");
+  addChatMessage(t("CHR_ADDED_TO_BAG", { item: `<span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${resolveBagDisplayName(listing)}]</span>`, label: bag.label }), "info");
   if (isOAuth()) scheduleCloudPreferencesSync();
   bus.emit("bag:changed");
   syncWindowVisibility();
@@ -135,7 +151,7 @@ function removeFromBag(bagKey, bagItem) {
   const idx = bag.items.indexOf(bagItem);
   if (idx >= 0) {
     bag.items.splice(idx, 1);
-    addChatMessage(t("CHR_REMOVED_FROM_BAG", { item: `[${bagItem.name}]`, label: bag.label }), "info");
+    addChatMessage(t("CHR_REMOVED_FROM_BAG", { item: `[${resolveBagDisplayName(bagItem)}]`, label: bag.label }), "info");
     if (isOAuth()) scheduleCloudPreferencesSync();
   }
   renderBag(bagKey);
@@ -192,8 +208,9 @@ export function renderBag(bagKey) {
 
     if (bagItem) {
       const icoSrc = resolveItemIconSrc(bagItem);
+      const displayName = resolveBagDisplayName(bagItem);
       cell.innerHTML = `
-        <img src="${icoSrc}" alt="${bagItem.name}" draggable="false" />
+        <img src="${icoSrc}" alt="${displayName}" draggable="false" />
         ${bagItem.qty > 1 ? `<span class="bag-cell-qty">${bagItem.qty}</span>` : ""}
       `;
 
@@ -307,7 +324,7 @@ export function renderBag(bagKey) {
         playSfx("click");
         if (e.shiftKey) { removeFromBag(bagKey, bagItem); return; }
         if (bagItem.soulbound) { bus.emit("spell:cast", "hearth"); return; }
-        bus.emit("ah:search", bagItem.name);
+        bus.emit("ah:search", bagItem.itemId ? `#${bagItem.itemId}` : bagItem.name);
       });
 
       cell.addEventListener("contextmenu", (e) => {
@@ -318,10 +335,11 @@ export function renderBag(bagKey) {
 
       cell.addEventListener("pointerenter", (e) => {
         if (e.pointerType === "touch") return;
+        const displayName = resolveBagDisplayName(bagItem);
         if (bagItem.soulbound) {
-          showSimpleTooltip(bagItem.name, "#ffffff", [t("CHR_BINDS_ON_PICKUP"), t("CHR_UNIQUE")], t("CHR_USE_TEXT", { text: bagItem.desc }), e);
+          showSimpleTooltip(displayName, "#ffffff", [t("CHR_BINDS_ON_PICKUP"), t("CHR_UNIQUE")], t("CHR_USE_TEXT", { text: bagItem.desc }), e);
         } else {
-          const ahMatch = findLoadedItemByName(bagItem.name) || bagItem;
+          const ahMatch = findLoadedItemById(bagItem.itemId, bagItem.itemKey) || findLoadedItemByName(bagItem.name) || { ...bagItem, name: displayName };
           showItemTooltip(ahMatch, e, t("CHR_BAG_ITEM_HINT", { label: bag.label, qty: bagItem.qty }));
         }
       });

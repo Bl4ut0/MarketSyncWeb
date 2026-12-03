@@ -7,6 +7,8 @@ import { bus, getFlavorObj, isPunished, state } from "./state.js";
 import { bindArmoryItemTooltip, getArmoryItemQualityColor, hideTooltip, renderArmoryItemDetails } from "./tooltip.js";
 import { bindTabKeys, playSfx, skinWowButton } from "./utils.js";
 import { t } from "./i18n.js";
+import { getActiveLanguage } from "../../src/i18n/core.ts";
+import { formatNumber as formatLocaleNumber, localizeFactionName, localizeFlavorShort, localizePartitionLabel } from "../../src/i18n/format.ts";
 
 const BUTTON_TEXTURES = "/azerothexperience/assets/classic/Buttons";
 const EMPTY_BUTTON = `${BUTTON_TEXTURES}/UI-MicroButtonCharacter-Up.PNG`;
@@ -18,9 +20,17 @@ const BUNDLED_PORTRAITS = new Set([
 ]);
 const ARMORY_NAME = /^[\p{L}\p{M}'-]{2,24}$/u;
 const GEAR_SLOTS = {
-  left: ["Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist"],
-  right: ["Hands", "Waist", "Legs", "Feet", "Finger 1", "Finger 2", "Trinket 1", "Trinket 2"],
-  weapons: ["Main Hand", "Off Hand", "Ranged", "Ammo"],
+  left: [
+    ["Head", "ARMORY_SLOT_HEAD"], ["Neck", "ARMORY_SLOT_NECK"], ["Shoulder", "ARMORY_SLOT_SHOULDER"], ["Back", "ARMORY_SLOT_BACK"],
+    ["Chest", "ARMORY_SLOT_CHEST"], ["Shirt", "ARMORY_SLOT_SHIRT"], ["Tabard", "ARMORY_SLOT_TABARD"], ["Wrist", "ARMORY_SLOT_WRIST"],
+  ],
+  right: [
+    ["Hands", "ARMORY_SLOT_HANDS"], ["Waist", "ARMORY_SLOT_WAIST"], ["Legs", "ARMORY_SLOT_LEGS"], ["Feet", "ARMORY_SLOT_FEET"],
+    ["Finger 1", "ARMORY_SLOT_FINGER_1"], ["Finger 2", "ARMORY_SLOT_FINGER_2"], ["Trinket 1", "ARMORY_SLOT_TRINKET_1"], ["Trinket 2", "ARMORY_SLOT_TRINKET_2"],
+  ],
+  weapons: [
+    ["Main Hand", "ARMORY_SLOT_MAIN_HAND"], ["Off Hand", "ARMORY_SLOT_OFF_HAND"], ["Ranged", "ARMORY_SLOT_RANGED"], ["Ammo", "ARMORY_SLOT_AMMO"],
+  ],
 };
 const SLOT_ALIASES = new Map([
   ["shoulders", "shoulder"], ["cloak", "back"], ["body", "shirt"], ["wrists", "wrist"],
@@ -42,7 +52,9 @@ const STAT_GROUPS = [
     ["natureResistance", "CHR_STAT_NATURE"], ["shadowResistance", "CHR_STAT_SHADOW"]]],
   ["CHR_STAT_OTHER", [["mastery", "CHR_STAT_MASTERY", "%"], ["versatility", "CHR_STAT_VERSATILITY"]]],
 ];
-const formatNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const formatNumber = {
+  format: (value) => formatLocaleNumber(value, { maximumFractionDigits: 2 }),
+};
 
 let currentTab = "profile";
 let activeKey = null;
@@ -103,13 +115,13 @@ function slotKey(label) {
   return SLOT_ALIASES.get(key) ?? key;
 }
 
-function gearSlot(label, index) {
-  const key = slotKey(label);
+function gearSlot(canonicalKey, label, index) {
+  const key = slotKey(canonicalKey);
   const item = index >= 0 ? sheet.equipment[index] : null;
   if (!item) return `<span class="character-gear-slot is-empty" data-gear-slot="${key}" data-wow-tooltip="${escapeHtml(label)}" data-wow-tooltip-detail="${escapeHtml(t("CHR_EMPTY_SLOT"))}"></span>`;
   const name = item.name || t("CHR_ITEM_NUMBER", { id: item.itemId ?? "?" });
   const title = `${label} — ${name}`;
-  const color = getArmoryItemQualityColor(item.quality);
+  const color = getArmoryItemQualityColor(item.qualityType ?? item.qualityId ?? item.quality);
   const initials = name.split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
   return `<button type="button" class="character-gear-slot" style="--item-quality: ${color}" data-gear-slot="${key}" data-character-gear="${index}"
     data-character-slot="${escapeHtml(label)}" aria-label="${escapeHtml(title)}"
@@ -121,17 +133,17 @@ function gearSlot(label, index) {
 function renderGear(character) {
   const equipment = sheet?.equipment || [];
   const seen = new Set();
-  const slots = (labels) => labels.map((label) => {
-    const key = slotKey(label);
+  const slots = (entries) => entries.map(([canonicalKey, labelKey]) => {
+    const key = slotKey(canonicalKey);
     let index = equipment.findIndex((item, i) => !seen.has(i) && slotKey(item.slotType) === key);
     if (index < 0) index = equipment.findIndex((item, i) => !seen.has(i) && slotKey(item.slot) === key);
     if (index >= 0) seen.add(index);
-    return gearSlot(label, index);
+    return gearSlot(canonicalKey, t(labelKey), index);
   }).join("");
   const left = slots(GEAR_SLOTS.left);
   const right = slots(GEAR_SLOTS.right);
   const weapons = slots(GEAR_SLOTS.weapons);
-  const extras = equipment.map((item, i) => seen.has(i) ? "" : gearSlot(item.slot || t("CHR_EQUIPMENT"), i)).join("");
+  const extras = equipment.map((item, i) => seen.has(i) ? "" : gearSlot(item.slotType || item.slot || "extra", item.slot || t("CHR_EQUIPMENT"), i)).join("");
   const render = sheet?.media?.renderUrl;
 
   return `<section class="character-gear" aria-label="${t("CHR_EQUIPPED_ITEMS")}">
@@ -306,7 +318,11 @@ function renderCharacterWindow() {
     const labels = [level ? t("CHR_LEVEL", { level }) : "", identity?.raceName || character.race, identity?.className || character.className]
       .filter(Boolean).join(" ");
     const realm = identity?.ruleset || character.ruleset || character.realmSlug;
-    const realmLabels = [getFlavorObj(character.flavor).short, identity?.faction || character.faction, realm].filter(Boolean);
+    const realmLabels = [
+      localizeFlavorShort(character.flavor),
+      localizeFactionName(identity?.faction || character.faction),
+      realm ? localizePartitionLabel(realm) : "",
+    ].filter(Boolean);
     const renderers = { professions: renderProfessions, talents: renderTalents, pvp: renderPvp };
     const canShare = currentTab === "profile" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
     const shareAction = gameStream ? action("stop-share", t("CHR_STOP_SHARING"), t("CHR_RETURN_ARMORY_VIEW")) :
@@ -351,7 +367,12 @@ async function loadActiveCharacter() {
   request = controller;
   status = t("CHR_LOADING_ARMORY");
   renderCharacterWindow();
-  const params = new URLSearchParams({ name: character.name, surname: character.surname, region: character.region || state.account.region });
+  const params = new URLSearchParams({
+    name: character.name,
+    surname: character.surname,
+    region: character.region || state.account.region,
+    locale: getActiveLanguage(),
+  });
   const result = await apiRequest(`/api/armory/forever/character?${params}`, { signal: controller.signal });
   if (request !== controller) return;
   request = null;

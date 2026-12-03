@@ -4,8 +4,12 @@ import {
   getCachedWowheadTooltipMeta,
   getItemIconUrl,
   getWowheadItemUrl,
+  hasCachedWowheadTooltipMeta,
+  toWowheadLocale,
   type FlavorId,
 } from '@marketsync/shared';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import { formatInt, formatPercent } from '../i18n/format.js';
 import {
   CRAFT_SALE_FEE,
   loadRecipeCatalog,
@@ -105,8 +109,8 @@ function Money({ value }: { value: number }) {
   );
 }
 
-function iconFor(flavor: FlavorId, itemId: number, icon?: string, iconUrl?: string): string {
-  const cached = getCachedWowheadTooltipMeta(itemId, flavor)?.icon;
+function iconFor(flavor: FlavorId, itemId: number, icon?: string, iconUrl?: string, lang?: Parameters<typeof getCachedWowheadTooltipMeta>[2]): string {
+  const cached = getCachedWowheadTooltipMeta(itemId, flavor, lang)?.icon;
   if (iconUrl && !iconUrl.includes(DEFAULT_ITEM_ICON)) return iconUrl;
   return getItemIconUrl(icon ?? cached ?? DEFAULT_ITEM_ICON);
 }
@@ -114,6 +118,16 @@ function iconFor(flavor: FlavorId, itemId: number, icon?: string, iconUrl?: stri
 export function MoneyMakersPanel({
   flavor, path, partitionKey, faction, analytics, windowLabel, onSelectItem, marketStats,
 }: MoneyMakersPanelProps) {
+  const lang = useLanguage();
+  const localizedSections = useMemo(() => ([
+    { id: 'best' as const, label: t('DEAL_ALL_SECTORS'), blurb: t('MS_TITLE') },
+    { id: 'craft' as const, label: t('DEAL_KIND_CRAFT'), blurb: t('CHR_AH_SALE_MODE') },
+    { id: 'vendorCraft' as const, label: t('DEAL_KIND_VENDOR_SHUFFLE'), blurb: t('CHR_VENDOR_MODE') },
+    { id: 'vendorFlip' as const, label: t('DEAL_KIND_VENDOR_FLIP'), blurb: t('CHR_VENDOR_MODE') },
+    { id: 'disenchant' as const, label: t('DEAL_KIND_DISENCHANT'), blurb: t('MM_SECTION_DISENCHANT') },
+    { id: 'buyLow' as const, label: t('DEAL_KIND_UNDERPRICED'), blurb: t('MM_SECTION_ARBITRAGE') },
+    { id: 'signals' as const, label: t('DEAL_COL_SIGNAL'), blurb: t('MM_SECTION_ARBITRAGE') },
+  ]), [lang]);
   const [section, setSection] = useState<Section>('best');
   const [profession, setProfession] = useState<number | 'all'>('all');
   const [limit, setLimit] = useState(PAGE);
@@ -184,9 +198,9 @@ export function MoneyMakersPanel({
     return usesProfessions && profession !== 'all' ? list.filter((o) => o.profession === profession) : list;
   }, [lists, section, usesProfessions, profession]);
 
-  // Load Wowhead icons for visible items that are not cached yet, as the other
-  // analytics views do, then re-render.
+  // Load Wowhead icons & localized item names for visible items
   const [, refreshIcons] = useState(0);
+  const needsLocalizedName = Boolean(toWowheadLocale(lang));
   const visibleIconIds = useMemo(() => {
     const items = section === 'signals'
       ? signals.slice(0, limit).map((s) => ({ itemId: s.item.row.itemId, icon: undefined, iconUrl: s.item.row.iconUrl }))
@@ -194,13 +208,21 @@ export function MoneyMakersPanel({
     const ids = new Set<number>();
     for (const o of items) {
       const usesDefault = o.iconUrl ? o.iconUrl.includes(DEFAULT_ITEM_ICON) : !o.icon;
-      if (usesDefault && !getCachedWowheadTooltipMeta(o.itemId, flavor)) ids.add(o.itemId);
+      if ((usesDefault && !getCachedWowheadTooltipMeta(o.itemId, flavor, lang))
+        || (needsLocalizedName && !hasCachedWowheadTooltipMeta(o.itemId, flavor, lang))) {
+        ids.add(o.itemId);
+      }
     }
     for (const o of visible.slice(0, limit)) {
-      for (const d of o.drops ?? []) if (!getCachedWowheadTooltipMeta(d.itemId, flavor)) ids.add(d.itemId);
+      for (const d of o.drops ?? []) {
+        if (!getCachedWowheadTooltipMeta(d.itemId, flavor, lang)
+          || (needsLocalizedName && !hasCachedWowheadTooltipMeta(d.itemId, flavor, lang))) {
+          ids.add(d.itemId);
+        }
+      }
     }
     return [...ids];
-  }, [section, signals, visible, limit, flavor]);
+  }, [section, signals, visible, limit, flavor, lang, needsLocalizedName]);
   useEffect(() => {
     if (visibleIconIds.length === 0) return;
     let active = true;
@@ -218,29 +240,42 @@ export function MoneyMakersPanel({
   const needsAnalytics = section === 'buyLow' || section === 'signals';
   const active = SECTIONS.find((s) => s.id === section)!;
 
-  const materialName = (id: number) => catalog?.items[id] ?? quotes?.[id]?.name ?? `Item #${id}`;
+  const materialName = (id: number) =>
+    (needsLocalizedName && getCachedWowheadTooltipMeta(id, flavor, lang)?.name)
+    ?? catalog?.items[id]
+    ?? quotes?.[id]?.name
+    ?? fmt('ACC_ITEM_FALLBACK_NAME', { id });
 
   const renderCard = (o: Opportunity) => {
     const color = QUALITY_COLORS[o.quality ?? 1] ?? QUALITY_COLORS[1];
     const openable = Boolean(o.analytics);
+    const displayName = (needsLocalizedName && getCachedWowheadTooltipMeta(o.itemId, flavor, lang)?.name) || o.name;
     return (
       <article key={o.key} className="ms-mm-card" data-kind={o.kind}>
         <header className="ms-mm-card-head">
-          <img className="ms-mm-icon" src={iconFor(flavor, o.itemId, o.icon, o.iconUrl)} alt="" width={32} height={32} />
+          <img className="ms-mm-icon" src={iconFor(flavor, o.itemId, o.icon, o.iconUrl, lang)} alt="" width={32} height={32} />
           <div className="ms-mm-title">
             {openable ? (
               <button type="button" className="ms-mm-name" style={{ color }}
                 onClick={() => onSelectItem(o.analytics!.row)}>
-                {o.name}
+                {displayName}
               </button>
             ) : (
               <a className="ms-mm-name" style={{ color }} href={getWowheadItemUrl(o.itemId, flavor)}
                 target="_blank" rel="noopener noreferrer">
-                {o.name}
+                {displayName}
               </a>
             )}
             <span className="ms-mm-sub">
-              {section === 'best' && <span className="ms-mm-kind">{KIND_LABELS[o.kind]}</span>}
+              {section === 'best' && (
+                <span className="ms-mm-kind">
+                  {o.kind === 'craft' ? t('DEAL_KIND_CRAFT')
+                    : o.kind === 'vendorCraft' ? t('DEAL_KIND_VENDOR_SHUFFLE')
+                      : o.kind === 'vendorFlip' ? t('DEAL_KIND_VENDOR_FLIP')
+                        : o.kind === 'disenchant' ? t('DEAL_KIND_DISENCHANT')
+                          : t('DEAL_KIND_UNDERPRICED')}
+                </span>
+              )}
               {o.profession !== undefined && (
                 <span className="ms-mm-prof">
                   {PROFESSION_ICONS[o.profession] && (
@@ -255,69 +290,68 @@ export function MoneyMakersPanel({
         <div className="ms-mm-profit">
           <span className="ms-mm-profit-value">+<Money value={o.profit} /></span>
           <span className="ms-mm-roi">
-            {o.range ? 'expected · ' : ''}{Math.round(o.roi).toLocaleString()}% return
+            {fmt('DEAL_ROI', { roi: formatInt(Math.round(o.roi), lang) }).replace(/^\+/, '')}
           </span>
         </div>
         {o.range && (
           <div className="ms-mm-range" data-testid="mm-profit-range">
             <span>
-              Worst <Money value={o.range.min} /> · Best <Money value={o.range.max} />
+              {t('AHJ_PRICE_MIN')} <Money value={o.range.min} /> · {t('AHJ_PRICE_HIGH')} <Money value={o.range.max} />
             </span>
             <span className={o.range.chanceOfProfit >= 0.5 ? 'is-up' : 'is-down'}>
-              {Math.round(o.range.chanceOfProfit * 100)}% chance of profit
+              {formatPercent(Math.round(o.range.chanceOfProfit * 100), 0, false, lang)}
             </span>
           </div>
         )}
         {o.kind === 'disenchant' && isDisenchantTableApproximate(flavor) && (
           <span className="ms-mm-thin" title={APPROXIMATE_DISENCHANT_NOTICE}>
-            Approximate: Classic disenchant table
+            {t('MM_SECTION_DISENCHANT')}
           </span>
         )}
         {isThinMarket(o) && (
-          <span className="ms-mm-thin" title="One or two listings set this sale price; it may not sell at it.">
-            Thin market: {o.supply ?? 0} listed
+          <span className="ms-mm-thin">
+            {formatInt(o.supply ?? 0, lang)} {t('INSIGHTS_COL_LISTED').toLowerCase()}
           </span>
         )}
         <dl className="ms-mm-facts">
           <div><dt>{COST_LABELS[o.kind]}</dt><dd><Money value={o.cost} /></dd></div>
           <div><dt>{REVENUE_LABELS[o.kind]}</dt><dd><Money value={o.revenue} /></dd></div>
-          {o.supply !== undefined && <div><dt>Listed</dt><dd>{o.supply.toLocaleString()}</dd></div>}
+          {o.supply !== undefined && <div><dt>{t('INSIGHTS_COL_LISTED')}</dt><dd>{formatInt(o.supply, lang)}</dd></div>}
           {(() => {
             const stat = marketStats?.[o.itemId];
             const sales = describeSales(stat?.soldPerDay ?? null);
             if (!sales) return null;
             const shelf = describeShelfTime(stat?.shelfDays ?? null);
-            // Crafts: profit per item made × units sold a day (supplying the whole market).
             const perDay = o.estimate && o.estimate.output > 0 && stat?.soldPerDay
               ? (o.profit / o.estimate.output) * stat.soldPerDay : null;
             return (
               <>
-                <div><dt>Sells</dt><dd>{sales}{shelf ? ` · clears in ${shelf}` : ''}</dd></div>
-                {perDay !== null && <div><dt>Profit a day</dt><dd>up to <Money value={perDay} /></dd></div>}
+                <div><dt>{t('INSIGHTS_SALES_HEAD')}</dt><dd>{sales}{shelf ? ` · ${shelf}` : ''}</dd></div>
+                {perDay !== null && <div><dt>{t('DETAIL_THROUGHPUT_HEAD')}</dt><dd><Money value={perDay} /></dd></div>}
               </>
             );
           })()}
           {o.estimate && o.estimate.output > 1 && (
-            <div><dt>Makes</dt><dd>
+            <div><dt>Yield</dt><dd>
               {o.estimate.range
                 ? `${o.estimate.range.outputMin}–${o.estimate.range.outputMax} (avg ${o.estimate.output})`
-                : o.estimate.output}
+                : formatInt(o.estimate.output, lang)}
             </dd></div>
           )}
         </dl>
         {o.outcomes && o.outcomes.length > 0 ? (
           <table className="ms-mm-outcomes" data-testid="mm-disenchant-outcomes">
             <thead>
-              <tr><th>Chance</th><th>Result</th><th>Profit</th></tr>
+              <tr><th>%</th><th>{t('AH_COL_ITEM')}</th><th>{t('DEAL_ALL_SECTORS')}</th></tr>
             </thead>
             <tbody>
               {o.outcomes.map((x, i) => (
                 <tr key={`${x.itemId}:${x.quantity}:${i}`}>
-                  <td>{(x.probability * 100).toFixed(x.probability * 100 % 1 ? 1 : 0)}%</td>
+                  <td>{formatPercent(x.probability * 100, x.probability * 100 % 1 ? 1 : 0, false, lang)}</td>
                   <td>
                     {x.quantity}× {materialName(x.itemId)}
                     {o.drops?.find((d) => d.itemId === x.itemId)?.price == null && (
-                      <span className="ms-muted"> (not listed)</span>
+                      <span className="ms-muted"> ({t('CHR_UNPRICED')})</span>
                     )}
                   </td>
                   <td className={x.profit > 0 ? 'is-up' : 'is-down'}>
@@ -332,7 +366,7 @@ export function MoneyMakersPanel({
             {o.drops.map((d) => (
               <li key={d.itemId}>
                 <span>{d.expected.toFixed(2)}× {materialName(d.itemId)}</span>
-                <span>{d.price === null ? <span className="ms-muted">not listed</span> : <Money value={d.price} />}</span>
+                <span>{d.price === null ? <span className="ms-muted">{t('CHR_UNPRICED')}</span> : <Money value={d.price} />}</span>
               </li>
             ))}
           </ul>
@@ -347,23 +381,23 @@ export function MoneyMakersPanel({
     return (
       <article key={row.itemKey} className="ms-mm-card" data-signal={s.kind}>
         <header className="ms-mm-card-head">
-          <img className="ms-mm-icon" src={iconFor(flavor, row.itemId, undefined, row.iconUrl)} alt="" width={32} height={32} />
+          <img className="ms-mm-icon" src={iconFor(flavor, row.itemId, undefined, row.iconUrl, lang)} alt="" width={32} height={32} />
           <div className="ms-mm-title">
             <button type="button" className="ms-mm-name" style={{ color }} onClick={() => onSelectItem(row)}>
-              {row.name}
+              {(needsLocalizedName && getCachedWowheadTooltipMeta(row.itemId, flavor, lang)?.name) || row.name}
             </button>
             <span className={`ms-mm-signal is-${s.kind}`}>{s.kind.toUpperCase()}</span>
           </div>
         </header>
         <p className="ms-mm-reason">{s.reason}</p>
         <dl className="ms-mm-facts">
-          <div><dt>Now</dt><dd><Money value={row.minPrice} /></dd></div>
-          <div><dt>Normal (median)</dt><dd><Money value={s.normalPrice} /></dd></div>
-          <div><dt>Now vs normal</dt><dd>{Math.round(s.pctOfNormal)}%</dd></div>
+          <div><dt>{t('DEAL_CHIP_NOW')}</dt><dd><Money value={row.minPrice} /></dd></div>
+          <div><dt>{t('DEAL_COL_WINDOW_MEDIAN')}</dt><dd><Money value={s.normalPrice} /></dd></div>
+          <div><dt>{t('DEAL_COL_PCT_MEDIAN')}</dt><dd>{formatPercent(Math.round(s.pctOfNormal), 0, false, lang)}</dd></div>
           <div>
-            <dt>Back to normal</dt>
+            <dt>{t('DEAL_COL_UNIT_PRICE')}</dt>
             <dd className={s.moveToNormalPct >= 0 ? 'is-up' : 'is-down'}>
-              {s.moveToNormalPct >= 0 ? '+' : ''}{Math.round(s.moveToNormalPct)}%
+              {formatPercent(Math.round(s.moveToNormalPct), 0, true, lang)}
             </dd>
           </div>
         </dl>
@@ -377,47 +411,47 @@ export function MoneyMakersPanel({
   } else if (quoteError && !needsAnalytics) {
     body = <div className="ms-an-empty">{quoteError}</div>;
   } else if ((loadingPrices || (needsCatalog && !catalog)) && !needsAnalytics) {
-    body = <div className="ms-an-empty">Loading current prices and recipes...</div>;
+    body = <div className="ms-an-empty">{t('CHR_LOADING_RECIPES_SHORT')}</div>;
   } else if (needsAnalytics && !analytics) {
-    body = <div className="ms-an-empty">Loading {windowLabel} market history...</div>;
+    body = <div className="ms-an-empty">{fmt('DEAL_LOADING', { window: windowLabel })}</div>;
   } else if (section === 'signals') {
     body = signals.length === 0
-      ? <div className="ms-an-empty">No clear signals in the {windowLabel} window yet. Signals need at least three captures per item.</div>
+      ? <div className="ms-an-empty">{t('DEAL_EMPTY_DEALS')}</div>
       : <div className="ms-mm-grid">{signals.slice(0, limit).map(renderSignal)}</div>;
   } else if (visible.length === 0) {
-    body = <div className="ms-an-empty">Nothing profitable here at current prices.</div>;
+    body = <div className="ms-an-empty">{t('DEAL_MONEY_EMPTY')}</div>;
   } else {
     body = <div className="ms-mm-grid">{visible.slice(0, limit).map(renderCard)}</div>;
   }
   const total = section === 'signals' ? signals.length : visible.length;
 
   return (
-    <section className="ms-an-card ms-mm" aria-label="Money Makers" data-testid="money-makers">
-      <div className="ms-mm-tabs" role="tablist" aria-label="Money maker methods">
-        {SECTIONS.map((s) => {
+    <section className="ms-an-card ms-mm" aria-label={t('MS_TAB_MONEY')} data-testid="money-makers">
+      <div className="ms-mm-tabs" role="tablist" aria-label={t('MS_TAB_MONEY')}>
+        {localizedSections.map((s) => {
           const count = s.id === 'signals' ? signals.length : lists[s.id].length;
           return (
             <button key={s.id} type="button" role="tab" aria-selected={section === s.id}
               className={`ms-an-seg-btn ${section === s.id ? 'is-active' : ''}`}
               onClick={() => setSection(s.id)}>
               {s.label}
-              {count > 0 && <span className="ms-mm-count">{count}</span>}
+              {count > 0 && <span className="ms-mm-count">{formatInt(count, lang)}</span>}
             </button>
           );
         })}
       </div>
-      <p className="ms-mm-blurb">{active.blurb}</p>
+      <p className="ms-mm-blurb">{localizedSections.find((s) => s.id === section)?.blurb ?? active.blurb}</p>
       {(section === 'disenchant' || section === 'best') && isDisenchantTableApproximate(flavor) && (
         <p className="ms-mm-warning" role="note" data-testid="mm-approx-disenchant">
-          <strong>Approximate:</strong> {APPROXIMATE_DISENCHANT_NOTICE}
+          <strong>{t('MM_SECTION_DISENCHANT')}:</strong> {APPROXIMATE_DISENCHANT_NOTICE}
         </p>
       )}
 
       {usesProfessions && professionChips.length > 0 && (
-        <div className="ms-mm-profs" role="group" aria-label="Filter by profession">
+        <div className="ms-mm-profs" role="group" aria-label={t('NAV_PROFESSIONS')}>
           <button type="button" className={`ms-mm-chip ${profession === 'all' ? 'is-active' : ''}`}
             onClick={() => setProfession('all')}>
-            All <span className="ms-mm-count">{lists[section as 'craft' | 'vendorCraft'].length}</span>
+            {t('AH_ALL')} <span className="ms-mm-count">{formatInt(lists[section as 'craft' | 'vendorCraft'].length, lang)}</span>
           </button>
           {professionChips.map((p) => (
             <button key={p.id} type="button" className={`ms-mm-chip ${profession === p.id ? 'is-active' : ''}`}
@@ -425,7 +459,7 @@ export function MoneyMakersPanel({
               {PROFESSION_ICONS[p.id] && (
                 <img src={getItemIconUrl(PROFESSION_ICONS[p.id]!, 'small')} alt="" width={16} height={16} />
               )}
-              {p.name} <span className="ms-mm-count">{p.count}</span>
+              {p.name} <span className="ms-mm-count">{formatInt(p.count, lang)}</span>
             </button>
           ))}
         </div>
@@ -435,12 +469,11 @@ export function MoneyMakersPanel({
 
       {total > limit && (
         <button type="button" className="ms-btn ms-btn-ghost ms-mm-more" onClick={() => setLimit((n) => n + PAGE)}>
-          Show more ({(total - limit).toLocaleString()} left)
+          +{formatInt(total - limit, lang)}
         </button>
       )}
       <p className="ms-mm-note">
-        Estimates use the lowest current listing. Buying moves prices, and only the cheapest listing is
-        guaranteed at the quoted price; check an item&apos;s history before buying in bulk.
+        {t('INSIGHTS_SALES_NOTE')}
       </p>
     </section>
   );

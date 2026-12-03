@@ -1,5 +1,20 @@
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
-import { DEFAULT_ITEM_ICON, getCachedWowheadTooltipMeta, getItemIconUrl, getWowheadItemUrl, type FlavorId } from '@marketsync/shared';
+import {
+  DEFAULT_ITEM_ICON,
+  getCachedWowheadTooltipMeta,
+  getItemIconUrl,
+  getWowheadItemUrl,
+  hasCachedWowheadTooltipMeta,
+  toWowheadLocale,
+  type FlavorId,
+} from '@marketsync/shared';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import {
+  formatInt,
+  formatPercent,
+  localizeFactionName,
+} from '../i18n/format.js';
+import { localizeCatalogLabel, localizeCategoryId } from '../i18n/catalogLabels.js';
 import type { HistoryHours } from '../lib/priceHistory.js';
 import { describeVolatility, VOLUME_MOVERS_RANKING, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
 import { snapshotClient } from '../lib/snapshotClient.js';
@@ -216,9 +231,9 @@ function getTileTone(pct: number, observations: number): {
   };
 }
 
-function formatSignedPct(pct: number, observations: number): string {
-  if (observations < 2) return '1 scan';
-  return `${pct > 0 ? '+' : ''}${pct.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+function formatSignedPct(pct: number, observations: number, lang?: Parameters<typeof formatPercent>[3]): string {
+  if (observations < 2) return t('DEAL_ONE_SCAN');
+  return formatPercent(pct, 1, true, lang);
 }
 
 export function MarketAnalyticsPanel({
@@ -237,16 +252,18 @@ export function MarketAnalyticsPanel({
   onSelectItem,
   moneyMakers,
 }: MarketAnalyticsPanelProps) {
+  const lang = useLanguage();
   const displayRow = (row: EnrichedAuctionRow): EnrichedAuctionRow => {
-    if (row.isPetCage || row.icon !== DEFAULT_ITEM_ICON) return row;
-    const meta = getCachedWowheadTooltipMeta(row.itemId, flavor);
+    const meta = getCachedWowheadTooltipMeta(row.itemId, flavor, lang);
     if (!meta) return row;
+    const preferLocalizedName = Boolean(toWowheadLocale(lang)) && hasCachedWowheadTooltipMeta(row.itemId, flavor, lang);
+    if (row.isPetCage || (row.icon !== DEFAULT_ITEM_ICON && !preferLocalizedName)) return row;
     return {
       ...row,
-      name: row.isFallback && meta.name ? meta.name : row.name,
+      name: (preferLocalizedName || row.isFallback) && meta.name ? meta.name : row.name,
       quality: meta.quality ?? row.quality,
-      icon: meta.icon ?? row.icon,
-      iconUrl: meta.icon ? getItemIconUrl(meta.icon) : row.iconUrl,
+      icon: row.icon === DEFAULT_ITEM_ICON && meta.icon ? meta.icon : row.icon,
+      iconUrl: row.icon === DEFAULT_ITEM_ICON && meta.icon ? getItemIconUrl(meta.icon) : row.iconUrl,
     };
   };
   const itemLink = (row: EnrichedAuctionRow, comparison: ItemAnalyticsDetails) => ({
@@ -292,10 +309,14 @@ export function MarketAnalyticsPanel({
     else if (section === 'money') items = [...lists.deals, ...lists.stable, ...lists.gainers];
     else items = lists[section];
 
+    const needsLocalizedName = Boolean(toWowheadLocale(lang));
     const ids = [...new Set(items.map(({ row }) => row)
-      .filter((row) => row.icon === DEFAULT_ITEM_ICON && !row.isPetCage &&
-        !getCachedWowheadTooltipMeta(row.itemId, flavor))
+      .filter((row) => !row.isPetCage && row.itemId > 0 && (
+        (row.icon === DEFAULT_ITEM_ICON && !getCachedWowheadTooltipMeta(row.itemId, flavor, lang))
+        || (needsLocalizedName && !hasCachedWowheadTooltipMeta(row.itemId, flavor, lang))
+      ))
       .map((row) => row.itemId))];
+    if (ids.length === 0) return;
     let active = true;
     const hydrate = async () => {
       for (let i = 0; active && i < ids.length; i += 12) {
@@ -305,7 +326,7 @@ export function MarketAnalyticsPanel({
     };
     void hydrate().catch(() => undefined);
     return () => { active = false; };
-  }, [analytics, flavor, mapSource, mobileSection, moversView, section, variant]);
+  }, [analytics, flavor, lang, mapSource, mobileSection, moversView, section, variant]);
 
   const itemAnalytics = ({ row, ...metrics }: MarketAnalyticsItem, source: ItemAnalyticsDetails['source']): ItemAnalyticsDetails =>
     ({ ...metrics, hours: windowHours, source });
@@ -330,15 +351,13 @@ export function MarketAnalyticsPanel({
   }, [analytics]);
 
   const activeCategoryLabel = useMemo(() => {
-    if (activeCategory === 'all') return 'All Sectors';
-    return (
-      analytics?.categories.find((c) => c.id === activeCategory)?.label ??
-      activeCategory
-    );
-  }, [activeCategory, analytics]);
+    if (activeCategory === 'all') return t('DEAL_ALL_SECTORS');
+    const found = analytics?.categories.find((c) => c.id === activeCategory);
+    return found ? localizeCategoryId(found.id, found.label) : activeCategory;
+  }, [activeCategory, analytics, lang]);
 
   const windowLabel =
-    windowHours === 24 ? '24h' : windowHours === 168 ? '7d' : '30d';
+    windowHours === 24 ? t('HISTORY_RANGE_24H') : windowHours === 168 ? t('HISTORY_RANGE_7D') : t('HISTORY_RANGE_30D');
 
   const renderBlockMap = (isMobile: boolean) => {
     if (treemapRects.length === 0) {
@@ -467,31 +486,31 @@ export function MarketAnalyticsPanel({
             let metaLine: ReactNode = '';
 
             if (mode === 'deals') {
-              badge = `${it.dealPctOfMedian}% of median`;
+              badge = `${formatPercent(it.dealPctOfMedian, 0, false, lang)}`;
               badgeColor = '#6ee7b7';
-              metaLine = `${formatSignedPct(it.priceChangePct, it.observations)} vs ${windowLabel} · x${row.totalQty.toLocaleString()}`;
+              metaLine = `${formatSignedPct(it.priceChangePct, it.observations, lang)} · ${windowLabel} · ×${formatInt(row.totalQty, lang)}`;
             } else if (mode === 'gainers') {
-              badge = formatSignedPct(it.priceChangePct, it.observations);
+              badge = formatSignedPct(it.priceChangePct, it.observations, lang);
               badgeColor = '#fca5a5';
-              metaLine = `${row.category} · x${row.totalQty.toLocaleString()} listed`;
+              metaLine = `${localizeCatalogLabel(row.category, lang)} · ×${formatInt(row.totalQty, lang)}`;
             } else if (mode === 'stable') {
-              badge = `${it.stabilityScore}% Stable`;
+              badge = `${formatPercent(it.stabilityScore, 0, false, lang)} ${t('DEAL_LEGEND_STABLE')}`;
               badgeColor = '#f3d078';
               const volatility = describeVolatility(it.volatilityPct);
               metaLine = (
                 <>
-                  Volatility <span style={{ color: volatility.color }}>{volatility.text}</span>
-                  {` · x${row.totalQty.toLocaleString()}`}
+                  {t('AN_M_VOLATILITY')} <span style={{ color: volatility.color }}>{volatility.text}</span>
+                  {` · ×${formatInt(row.totalQty, lang)}`}
                 </>
               );
             } else {
-              badge = `x${row.totalQty.toLocaleString()}`;
+              badge = `×${formatInt(row.totalQty, lang)}`;
               badgeColor = '#93c5fd';
               const deltaStr =
                 it.observations >= 2 && it.qtyDelta !== 0
-                  ? `${it.qtyDelta > 0 ? '+' : ''}${it.qtyDelta.toLocaleString()} qty · `
+                  ? `${it.qtyDelta > 0 ? '+' : ''}${formatInt(it.qtyDelta, lang)} · `
                   : '';
-              metaLine = `${deltaStr}${row.listings} listings`;
+              metaLine = `${deltaStr}${fmt('DEAL_LOTS', { count: formatInt(row.listings, lang) })}`;
             }
 
             return (
@@ -568,12 +587,12 @@ export function MarketAnalyticsPanel({
           <div className="ms-m-chips">
             {(
               [
-                ['map', 'Block Map'],
-                ['deals', 'Deals (% of median)'],
-                ['gainers', 'Price Surges'],
-                ['stable', 'Stable Staples'],
-                ['volume', 'Big Volume'],
-                ...(moneyMakers ? [['money', 'Money Makers'] as const] : []),
+                ['map', t('DEAL_BLOCK_MAP_TITLE').split(' ')[0] || 'Block Map'],
+                ['deals', t('DEAL_BTN_DEALS')],
+                ['gainers', t('DEAL_BTN_SURGES')],
+                ['stable', t('DEAL_BTN_STABLE')],
+                ['volume', t('DEAL_BTN_VOLUME')],
+                ...(moneyMakers ? [['money', t('MS_TAB_MONEY')] as const] : []),
               ] as const
             ).map(([key, label]) => (
               <button
@@ -591,38 +610,38 @@ export function MarketAnalyticsPanel({
         {mobileSection === 'money' && moneyMakers ? (
           <div className="ms-an-m-money">{moneyMakers}</div>
         ) : loading && !analytics ? (
-          <div className="ms-m-pager">Loading {windowLabel} market analytics...</div>
+          <div className="ms-m-pager">{fmt('DEAL_LOADING', { window: windowLabel })}</div>
         ) : error ? (
           <div className="ms-m-pager">{error}</div>
         ) : !analytics || !macro ? (
-          <div className="ms-m-pager">No analytics data available.</div>
+          <div className="ms-m-pager">{t('DEAL_NO_SNAPSHOT')}</div>
         ) : mobileSection === 'map' ? (
           <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div className="ms-an-m-kpis">
               <div className="ms-an-m-kpi">
-                <span className="ms-an-kpi-lbl">Market Cap</span>
+                <span className="ms-an-kpi-lbl">{t('DEAL_COL_MARKET_CAP')}</span>
                 <strong className="ms-an-kpi-val">
                   <CopperDisplay copper={macro.totalMarketValue} />
                 </strong>
               </div>
               <div className="ms-an-m-kpi">
-                <span className="ms-an-kpi-lbl">Active Supply</span>
+                <span className="ms-an-kpi-lbl">{t('MS_KPI_SUPPLY')}</span>
                 <strong className="ms-an-kpi-val">
-                  {macro.totalUnits.toLocaleString()} units
+                  {fmt('DEAL_UNITS', { count: formatInt(macro.totalUnits, lang) })}
                 </strong>
               </div>
               <div className="ms-an-m-kpi">
-                <span className="ms-an-kpi-lbl">Breadth ({windowLabel})</span>
+                <span className="ms-an-kpi-lbl">{fmt('DEAL_KPI_BREADTH', { window: windowLabel })}</span>
                 <strong className="ms-an-kpi-val" style={{ fontSize: '12px' }}>
-                  <span style={{ color: '#6ee7b7' }}>▲{macro.risingCount}</span>{' '}
-                  · <span style={{ color: '#94a3b8' }}>●{macro.stableCount}</span>{' '}
-                  · <span style={{ color: '#fca5a5' }}>▼{macro.fallingCount}</span>
+                  <span style={{ color: '#6ee7b7' }}>▲{formatInt(macro.risingCount, lang)}</span>{' '}
+                  · <span style={{ color: '#94a3b8' }}>●{formatInt(macro.stableCount, lang)}</span>{' '}
+                  · <span style={{ color: '#fca5a5' }}>▼{formatInt(macro.fallingCount, lang)}</span>
                 </strong>
               </div>
               <div className="ms-an-m-kpi">
-                <span className="ms-an-kpi-lbl">Captures</span>
+                <span className="ms-an-kpi-lbl">{t('AN_M_SNAPSHOTS')}</span>
                 <strong className="ms-an-kpi-val">
-                  {macro.sampledCaptures} scans
+                  {fmt(macro.sampledCaptures === 1 ? 'DEAL_CAPTURE_ONE' : 'DEAL_CAPTURE_MANY', { count: formatInt(macro.sampledCaptures, lang) })}
                 </strong>
               </div>
             </div>
@@ -630,16 +649,16 @@ export function MarketAnalyticsPanel({
             {renderBlockMap(true)}
 
             <div className="ms-an-legend">
-              <span>Tap any block for full chart</span>
+              <span>{t('DEAL_TIP_INSPECT')}</span>
               <span>
-                <i style={{ background: '#15803d' }} /> Rising
-                <i style={{ background: '#334155', marginLeft: 8 }} /> Stable
-                <i style={{ background: '#991b1b', marginLeft: 8 }} /> Dip Deal
+                <i style={{ background: '#15803d' }} /> {t('DEAL_LEGEND_SURGE')}
+                <i style={{ background: '#334155', marginLeft: 8 }} /> {t('DEAL_LEGEND_STABLE')}
+                <i style={{ background: '#991b1b', marginLeft: 8 }} /> {t('DEAL_LEGEND_DEAL')}
               </span>
             </div>
 
             <div className="ms-an-sector-card">
-              <div className="ms-an-card-title">Sector Money Share</div>
+              <div className="ms-an-card-title">{t('MS_SECTORS')} · {t('MS_SHARE')}</div>
               {analytics.categories.slice(0, 8).map((cat) => {
                 const share = Math.round(
                   (cat.totalMarketValue / totalGlobalGold) * 100,
@@ -653,9 +672,9 @@ export function MarketAnalyticsPanel({
                       onCategoryChange(activeCategory === cat.id ? 'all' : cat.id)
                     }
                   >
-                    <span>{cat.label}</span>
+                    <span>{localizeCategoryId(cat.id, cat.label)}</span>
                     <span style={{ color: '#9fb0c7', fontSize: '11px' }}>
-                      {cat.totalUnits.toLocaleString()} qty · {share}%
+                      {fmt('DEAL_QTY', { count: formatInt(cat.totalUnits, lang) })} · {formatPercent(share, 0, false, lang)}
                     </span>
                   </button>
                 );
@@ -667,28 +686,28 @@ export function MarketAnalyticsPanel({
             analytics.deals,
             'deals',
             macro.sampledCaptures < 2
-              ? 'Need at least 2 historical captures in this window to compare prices with the median.'
-              : 'No items currently trading significantly below their window median.',
+              ? fmt('DEAL_EMPTY_DEALS_NEED', { window: windowLabel })
+              : t('DEAL_EMPTY_DEALS'),
           )
         ) : mobileSection === 'gainers' ? (
           renderMobileRows(
             analytics.gainers,
             'gainers',
             macro.sampledCaptures < 2
-              ? 'Need at least 2 historical captures in this window to rank price surges.'
-              : 'No major upward price spikes detected in this slice.',
+              ? fmt('DEAL_EMPTY_SURGES_NEED', { window: windowLabel })
+              : t('DEAL_EMPTY_SURGES'),
           )
         ) : mobileSection === 'stable' ? (
           renderMobileRows(
             analytics.stableAnchors,
             'stable',
-            'No high-supply structurally stable items matched this filter.',
+            t('DEAL_EMPTY_STABLE'),
           )
         ) : (
           renderMobileRows(
             analytics.volumeMovers,
             'volume',
-            'No high-volume commodities matched this filter.',
+            t('DEAL_EMPTY_VOLUME'),
             VOLUME_MOVERS_RANKING,
           )
         )}
@@ -700,13 +719,13 @@ export function MarketAnalyticsPanel({
           >
             <div className="ms-m-sheet" onClick={(e) => e.stopPropagation()}>
               <div className="ms-m-sheet-header">
-                <strong style={{ color: '#f3d078' }}>Analytics Sector</strong>
+                <strong style={{ color: '#f3d078' }}>{t('MS_SECTORS')}</strong>
                 <button
                   type="button"
                   className="ms-m-pill-btn"
                   onClick={() => setMobileCatSheet(false)}
                 >
-                  Done
+                  {t('AH_CLOSE')}
                 </button>
               </div>
               <div className="ms-m-sheet-body">
@@ -718,7 +737,7 @@ export function MarketAnalyticsPanel({
                     setMobileCatSheet(false);
                   }}
                 >
-                  <span>All Sectors</span>
+                  <span>{t('DEAL_ALL_SECTORS')}</span>
                 </button>
                 {analytics.categories.map((cat) => (
                   <button
@@ -730,9 +749,9 @@ export function MarketAnalyticsPanel({
                       setMobileCatSheet(false);
                     }}
                   >
-                    <span>{cat.label}</span>
+                    <span>{localizeCategoryId(cat.id, cat.label)}</span>
                     <span style={{ color: '#9fb0c7' }}>
-                      {cat.itemCount} items
+                      {fmt(cat.itemCount === 1 ? 'DEAL_ITEM_ONE' : 'DEAL_ITEM_MANY', { count: formatInt(cat.itemCount, lang) })}
                     </span>
                   </button>
                 ))}
@@ -784,32 +803,32 @@ export function MarketAnalyticsPanel({
           <div className="ms-an-empty-inline">
             {macro && macro.sampledCaptures < 2 &&
             (mode === 'deals' || mode === 'gainers')
-              ? 'Waiting for additional hourly captures in this window to calculate multi-snapshot price deltas.'
-              : 'No items matched this filter.'}
+              ? fmt('DEAL_EMPTY_DEALS_NEED', { window: windowLabel })
+              : t('AHJ_NO_MATCH')}
           </div>
         ) : (
           <div className="ms-an-table-wrap">
             <table className={`ms-table ms-an-table${limit ? ' ms-an-table-compact' : ''}`}>
               <thead>
                 <tr>
-                  <th>Item</th>
-                  <th>Unit Price</th>
+                  <th>{t('AH_COL_ITEM')}</th>
+                  <th>{t('DEAL_COL_UNIT_PRICE')}</th>
                   {!limit && <th>
                     {mode === 'stable'
-                      ? `${windowLabel} Avg`
+                      ? fmt('DEAL_COL_WINDOW_AVG', { window: windowLabel })
                       : mode === 'volume'
-                        ? 'Market Cap'
-                        : `${windowLabel} Median`}
+                        ? t('DEAL_COL_MARKET_CAP')
+                        : fmt('DEAL_COL_WINDOW_MEDIAN', { window: windowLabel })}
                   </th>}
-                  {!limit && <th>Supply</th>}
+                  {!limit && <th>{t('DEAL_COL_SUPPLY')}</th>}
                   <th className="ms-an-signal">
                     {mode === 'deals'
-                      ? '% of median'
+                      ? t('DEAL_COL_PCT_MEDIAN')
                       : mode === 'gainers'
-                        ? `${windowLabel} Surge`
+                        ? fmt('DEAL_COL_WINDOW_SURGE', { window: windowLabel })
                         : mode === 'stable'
-                          ? 'Stability'
-                          : 'Unit change'}
+                          ? t('DEAL_COL_STABILITY')
+                          : t('DEAL_COL_UNIT_CHANGE')}
                   </th>
                 </tr>
               </thead>
@@ -845,7 +864,7 @@ export function MarketAnalyticsPanel({
                               {row.name}
                             </span>
                             <span className="ms-an-item-cat">
-                              {row.category}
+                              {localizeCatalogLabel(row.category, lang)}
                             </span>
                           </div>
                         </a>
@@ -865,15 +884,15 @@ export function MarketAnalyticsPanel({
                         />
                       </td>}
                       {!limit && <td className="ms-an-supply">
-                        {row.totalQty.toLocaleString()}
+                        {formatInt(row.totalQty, lang)}
                         <span className="ms-an-muted">
-                          {row.listings.toLocaleString()} listings
+                          {fmt('DEAL_LOTS', { count: formatInt(row.listings, lang) })}
                         </span>
                       </td>}
                       <td className="ms-an-signal">
                         {mode === 'deals' && (
                           <span className="ms-an-value is-deal">
-                            {it.dealPctOfMedian}%
+                            {formatPercent(it.dealPctOfMedian, 0, false, lang)}
                           </span>
                         )}
                         {mode === 'gainers' && (
@@ -886,10 +905,10 @@ export function MarketAnalyticsPanel({
                           return (
                             <>
                               <span className="ms-an-value is-stable">
-                                {it.stabilityScore}%
+                                {formatPercent(it.stabilityScore, 0, false, lang)}
                               </span>
-                              <span className="ms-an-muted" title="Price volatility: (max − min) ÷ mean of observed prices">
-                                Volatility <span style={{ color: volatility.color }}>{volatility.text}</span>
+                              <span className="ms-an-muted" title={t('AN_INTRADAY_NOTE')}>
+                                {t('AN_M_VOLATILITY')} <span style={{ color: volatility.color }}>{volatility.text}</span>
                               </span>
                             </>
                           );
@@ -897,7 +916,7 @@ export function MarketAnalyticsPanel({
                         {mode === 'volume' && (
                           <span className="ms-an-value is-vol">
                             {it.observations >= 2
-                              ? `${it.qtyDelta > 0 ? '+' : ''}${it.qtyDelta.toLocaleString()}`
+                              ? `${it.qtyDelta > 0 ? '+' : ''}${formatInt(it.qtyDelta, lang)}`
                               : '—'}
                           </span>
                         )}
@@ -916,19 +935,19 @@ export function MarketAnalyticsPanel({
   return (
     <section
       className="ms-panel ms-an-desktop"
-      aria-label="Market Analytics Workspace"
+      aria-label={t('MS_TITLE')}
       data-testid="desktop-analytics-panel"
     >
       {/* Top Toolbar */}
       <div className="ms-an-toolbar">
-        <div className="ms-an-tabs" role="tablist" aria-label="Analytics Views">
+        <div className="ms-an-tabs" role="tablist" aria-label={t('MS_TITLE')}>
           {(
             [
-              ['overview', 'Overview & Block Map'],
-              ['movers', 'Major Movers & Below-Median Deals'],
-              ['stable', 'Structurally Stable'],
-              ['volume', 'Large Quantity & Money Flow'],
-              ...(moneyMakers ? [['money', 'Money Makers'] as const] : []),
+              ['overview', t('MS_TAB_OVERVIEW')],
+              ['movers', t('MS_TAB_MOVERS')],
+              ['stable', t('MS_TAB_STABLE')],
+              ['volume', t('DEAL_VOLUME_TITLE')],
+              ...(moneyMakers ? [['money', t('MS_TAB_MONEY')] as const] : []),
             ] as const
           ).map(([key, label]) => (
             <button
@@ -945,24 +964,24 @@ export function MarketAnalyticsPanel({
         </div>
 
         <div className="ms-an-controls">
-          {section === 'overview' && <div className="ms-an-seg" role="group" aria-label="Block Map Sizing">
+          {section === 'overview' && <div className="ms-an-seg" role="group" aria-label={t('DEAL_BLOCK_MAP_TITLE')}>
             <button
               type="button"
               className={`ms-an-seg-btn ${mapMetric === 'gold' ? 'is-active' : ''}`}
               onClick={() => setMapMetric('gold')}
             >
-              Gold Cap
+              {t('DEAL_GOLD_CAP')}
             </button>
             <button
               type="button"
               className={`ms-an-seg-btn ${mapMetric === 'units' ? 'is-active' : ''}`}
               onClick={() => setMapMetric('units')}
             >
-              Unit Traffic
+              {t('DEAL_UNIT_TRAFFIC')}
             </button>
           </div>}
 
-          <div className="ms-an-seg" role="group" aria-label="Historical Window">
+          <div className="ms-an-seg" role="group" aria-label={t('MS_KPI_WINDOW')}>
             {([24, 168, 720] as const).map((hrs) => (
               <button
                 key={hrs}
@@ -970,7 +989,7 @@ export function MarketAnalyticsPanel({
                 className={`ms-an-seg-btn ${windowHours === hrs ? 'is-active' : ''}`}
                 onClick={() => onWindowHoursChange(hrs)}
               >
-                {hrs === 24 ? '24h' : hrs === 168 ? '7d' : '30d'}
+                {hrs === 24 ? t('HISTORY_RANGE_24H') : hrs === 168 ? t('HISTORY_RANGE_7D') : t('HISTORY_RANGE_30D')}
               </button>
             ))}
           </div>
@@ -982,63 +1001,60 @@ export function MarketAnalyticsPanel({
         <div className="ms-an-kpi-grid">
           <div className="ms-an-kpi-card">
             <span className="ms-an-kpi-lbl">
-              {activeCategory === 'all' ? 'Total Market Value' : `${activeCategoryLabel} Value`}
+              {activeCategory === 'all' ? t('DEAL_KPI_TOTAL_VALUE') : fmt('DEAL_KPI_CATEGORY_VALUE', { category: activeCategoryLabel })}
             </span>
             <strong className="ms-an-kpi-val">
               <CopperDisplay copper={macro.totalMarketValue} />
             </strong>
             <span className="ms-an-kpi-sub">
-              {eraLabel} · {marketLabel} · {faction}
+              {eraLabel} · {marketLabel} · {localizeFactionName(faction)}
             </span>
             {(analytics?.excludedOutliers?.length ?? 0) > 0 && (
               <span
                 className="ms-an-kpi-sub ms-an-outliers"
                 data-testid="excluded-outliers"
-                title="Listings with one or two auctions that would dominate the total on their own are left out of every figure and list."
               >
-                Excludes {analytics!.excludedOutliers!.map((o, i) => (
-                  <span key={o.itemKey}>
-                    {i > 0 && ', '}
-                    {o.name} at <CopperDisplay copper={o.minPrice} />
-                  </span>
-                ))}
+                {fmt(analytics!.excludedOutliers!.length === 1 ? 'DEAL_OUTLIER_ONE' : 'DEAL_OUTLIER_MANY', {
+                  items: analytics!.excludedOutliers!.map((o) => o.name).join(', '),
+                })}
               </span>
             )}
           </div>
 
           <div className="ms-an-kpi-card">
-            <span className="ms-an-kpi-lbl">Active Commodity Supply</span>
+            <span className="ms-an-kpi-lbl">{t('MS_KPI_SUPPLY')}</span>
             <strong className="ms-an-kpi-val">
-              {macro.totalUnits.toLocaleString()} units
+              {fmt('DEAL_UNITS', { count: formatInt(macro.totalUnits, lang) })}
             </strong>
             <span className="ms-an-kpi-sub">
-              {macro.totalListings.toLocaleString()} listings across{' '}
-              {macro.uniqueItems.toLocaleString()} items
+              {fmt('DEAL_LISTINGS_ITEMS', {
+                listings: formatInt(macro.totalListings, lang),
+                items: formatInt(macro.uniqueItems, lang),
+              })}
             </span>
           </div>
 
           <div className="ms-an-kpi-card">
-            <span className="ms-an-kpi-lbl">Market Breadth ({windowLabel})</span>
+            <span className="ms-an-kpi-lbl">{fmt('DEAL_KPI_BREADTH', { window: windowLabel })}</span>
             <strong className="ms-an-kpi-val">
-              <span style={{ color: '#4ade80' }}>▲ {macro.risingCount}</span>
+              <span style={{ color: '#4ade80' }}>▲ {formatInt(macro.risingCount, lang)}</span>
               {'  '}
-              <span style={{ color: '#94a3b8' }}>● {macro.stableCount}</span>
+              <span style={{ color: '#94a3b8' }}>● {formatInt(macro.stableCount, lang)}</span>
               {'  '}
-              <span style={{ color: '#f87171' }}>▼ {macro.fallingCount}</span>
+              <span style={{ color: '#f87171' }}>▼ {formatInt(macro.fallingCount, lang)}</span>
             </strong>
             <span className="ms-an-kpi-sub">
-              Rising vs stable vs below-median items
+              {t('MS_KPI_BREADTH_SUB')}
             </span>
           </div>
 
           <div className="ms-an-kpi-card">
-            <span className="ms-an-kpi-lbl">Historical Window</span>
+            <span className="ms-an-kpi-lbl">{t('MS_KPI_WINDOW')}</span>
             <strong className="ms-an-kpi-val">
-              {macro.sampledCaptures}{' '}
-              {macro.sampledCaptures === 1 ? 'capture' : 'captures'}
+              {fmt(macro.sampledCaptures === 1 ? 'DEAL_CAPTURE_ONE' : 'DEAL_CAPTURE_MANY', { count: formatInt(macro.sampledCaptures, lang) })}
             </strong>
             <span className="ms-an-kpi-sub">
-              Sampled over {windowLabel} rolling horizon
+              {fmt('DEAL_KPI_SAMPLED', { window: windowLabel })}
             </span>
           </div>
         </div>
@@ -1046,10 +1062,10 @@ export function MarketAnalyticsPanel({
 
       {/* AH-Style 2-Column Workspace: Sector Sidebar + Main Analytics */}
       <div className="ms-an-workspace">
-        <aside className="ms-an-sidebar" aria-label="Market Sectors">
+        <aside className="ms-an-sidebar" aria-label={t('MS_SECTORS')}>
           <div className="ms-an-sidebar-head">
-            <span>Sectors</span>
-            <span>Gold Share</span>
+            <span>{t('MS_SECTORS')}</span>
+            <span>{t('MS_SHARE')}</span>
           </div>
           <button
             type="button"
@@ -1057,8 +1073,8 @@ export function MarketAnalyticsPanel({
             onClick={() => onCategoryChange('all')}
           >
             <div className="ms-an-cat-top">
-              <span>All Sectors</span>
-              <span>100%</span>
+              <span>{t('DEAL_ALL_SECTORS')}</span>
+              <span>{formatPercent(100, 0, false, lang)}</span>
             </div>
           </button>
 
@@ -1077,11 +1093,11 @@ export function MarketAnalyticsPanel({
                 }
               >
                 <div className="ms-an-cat-top">
-                  <span>{cat.label}</span>
-                  <span>{share}%</span>
+                  <span>{localizeCategoryId(cat.id, cat.label)}</span>
+                  <span>{formatPercent(share, 0, false, lang)}</span>
                 </div>
                 <div className="ms-an-cat-sub">
-                  <span>{cat.totalUnits.toLocaleString()} qty</span>
+                  <span>{fmt('DEAL_QTY', { count: formatInt(cat.totalUnits, lang) })}</span>
                   <span
                     style={{
                       color:
@@ -1092,8 +1108,7 @@ export function MarketAnalyticsPanel({
                             : '#94a3b8',
                     }}
                   >
-                    {cat.avgChangePct > 0 ? '+' : ''}
-                    {cat.avgChangePct.toFixed(1)}%
+                    {formatPercent(cat.avgChangePct, 1, true, lang)}
                   </span>
                 </div>
                 <div className="ms-an-cat-bar">
@@ -1109,40 +1124,36 @@ export function MarketAnalyticsPanel({
             moneyMakers
           ) : loading && !analytics ? (
             <div className="ms-an-empty">
-              Loading {windowLabel} market analytics...
+              {fmt('DEAL_LOADING', { window: windowLabel })}
             </div>
           ) : error ? (
             <div className="ms-an-empty">{error}</div>
           ) : !analytics ? (
-            <div className="ms-an-empty">No market snapshot selected.</div>
+            <div className="ms-an-empty">{t('DEAL_NO_SNAPSHOT')}</div>
           ) : section === 'overview' ? (
             <>
               <section className="ms-an-card">
                 <div className="ms-an-card-head">
                   <div>
                     <h3 className="ms-an-card-title">
-                      Commodity &amp; Traffic Block Map ({activeCategoryLabel})
+                      {t('DEAL_BLOCK_MAP_TITLE')} ({activeCategoryLabel})
                     </h3>
                     <p className="ms-an-card-sub">
-                      Block size reflects{' '}
-                      {mapMetric === 'gold'
-                        ? 'total listed gold value (unit price × supply)'
-                        : 'total listed unit traffic'}
-                      ; color reflects {windowLabel} price movement. Click any block to inspect history.
+                      {fmt('DEAL_BLOCK_MAP_SUB', {
+                        metric: mapMetric === 'gold' ? t('DEAL_SIZE_GOLD') : t('DEAL_SIZE_UNITS'),
+                        window: windowLabel,
+                      })}
                     </p>
                   </div>
                   <div className="ms-an-legend">
                     <span>
-                      <i style={{ background: '#15803d' }} /> Surge (+15%+)
+                      <i style={{ background: '#15803d' }} /> {t('DEAL_LEGEND_SURGE')}
                     </span>
                     <span>
-                      <i style={{ background: '#166534' }} /> Up
+                      <i style={{ background: '#334155' }} /> {t('DEAL_LEGEND_STABLE')}
                     </span>
                     <span>
-                      <i style={{ background: '#334155' }} /> Stable
-                    </span>
-                    <span>
-                      <i style={{ background: '#7f1d1d' }} /> Below Median (Deal)
+                      <i style={{ background: '#7f1d1d' }} /> {t('DEAL_LEGEND_DEAL')}
                     </span>
                   </div>
                 </div>
@@ -1151,15 +1162,15 @@ export function MarketAnalyticsPanel({
 
               <div className="ms-an-two-col">
                 {renderDesktopTable(
-                  'Below-Median Deals (% of median price)',
-                  `Liquid items whose lowest price is below their ${windowLabel} median price, shown as a percentage of that median.`,
+                  t('DEAL_DEALS_TITLE'),
+                  fmt('DEAL_DEALS_SUB', { window: windowLabel }),
                   analytics.deals,
                   'deals',
                   7,
                 )}
                 {renderDesktopTable(
-                  'Major Price Surges',
-                  `Items with the steepest upward price movement vs their ${windowLabel} baseline.`,
+                  t('DEAL_SURGES_TITLE'),
+                  fmt('DEAL_SURGES_SUB', { window: windowLabel }),
                   analytics.gainers,
                   'gainers',
                   7,
@@ -1168,14 +1179,14 @@ export function MarketAnalyticsPanel({
 
               <div className="ms-an-two-col">
                 {renderDesktopTable(
-                  'Structurally Stable Staples',
-                  'Consistently stocked items with steady prices (low spread (CV)) — reliable farming & crafting anchors.',
+                  t('DEAL_STABLE_TITLE'),
+                  t('DEAL_STABLE_SUB'),
                   analytics.stableAnchors,
                   'stable',
                   7,
                 )}
                 {renderDesktopTable(
-                  'High-Volume Money Movers',
+                  t('DEAL_VOLUME_TITLE'),
                   VOLUME_MOVERS_RANKING,
                   analytics.volumeMovers,
                   'volume',
@@ -1185,26 +1196,26 @@ export function MarketAnalyticsPanel({
             </>
           ) : section === 'movers' ? (
             <>
-              <div className="ms-an-movers-switch" role="group" aria-label="Mover rankings">
+              <div className="ms-an-movers-switch" role="group" aria-label={t('MS_TAB_MOVERS')}>
                 <button type="button" className="ms-an-tab-btn" aria-pressed={moversView === 'deals'}
-                  onClick={() => setMoversView('deals')}>Below-median deals</button>
+                  onClick={() => setMoversView('deals')}>{t('DEAL_DEALS_TITLE')}</button>
                 <button type="button" className="ms-an-tab-btn" aria-pressed={moversView === 'gainers'}
-                  onClick={() => setMoversView('gainers')}>Price surges</button>
+                  onClick={() => setMoversView('gainers')}>{t('DEAL_SURGES_TITLE')}</button>
               </div>
               {moversView === 'deals'
-                ? renderDesktopTable('Below-median deals', `Lowest prices as a share of their ${windowLabel} median.`, analytics.deals, 'deals')
-                : renderDesktopTable('Major price surges', `Largest increases over the earlier ${windowLabel} median.`, analytics.gainers, 'gainers')}
+                ? renderDesktopTable(t('DEAL_DEALS_TITLE'), fmt('DEAL_DEALS_SUB', { window: windowLabel }), analytics.deals, 'deals')
+                : renderDesktopTable(t('DEAL_SURGES_TITLE'), fmt('DEAL_SURGES_SUB', { window: windowLabel }), analytics.gainers, 'gainers')}
             </>
           ) : section === 'stable' ? (
             renderDesktopTable(
-              'Structurally Stable Anchors',
-              `High-presence items ranked by stability score: steady ${windowLabel} prices (low spread (CV)) and consistent presence. Volatility is shown the addon's way: (max − min) ÷ mean.`,
+              t('DEAL_STABLE_TITLE'),
+              t('DEAL_STABLE_SUB'),
               analytics.stableAnchors,
               'stable',
             )
           ) : (
             renderDesktopTable(
-              'Large Quantity & Gold Volume Movers',
+              t('DEAL_VOLUME_TITLE'),
               VOLUME_MOVERS_RANKING,
               analytics.volumeMovers,
               'volume',

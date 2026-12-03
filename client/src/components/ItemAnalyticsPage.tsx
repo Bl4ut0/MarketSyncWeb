@@ -32,17 +32,18 @@ import { describeVolatility, type ItemAnalyticsDetails } from '../lib/marketAnal
 import { describeSales, describeShelfTime, type MarketStats } from '../lib/marketStats.js';
 import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
 import { snapshotClient, type EnrichedAuctionRow } from '../lib/snapshotClient.js';
-
-const captureFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
-const signedPercent = new Intl.NumberFormat(undefined, {
-  style: 'percent',
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-  signDisplay: 'exceptZero',
-});
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import {
+  formatCaptureDate,
+  formatInt,
+  formatNumber,
+  formatPercent,
+  localizeFactionName,
+  localizeFlavorShort,
+  localizeMarketLabel,
+  localizePartitionLabel,
+} from '../i18n/format.js';
+import { localizeCatalogLabel } from '../i18n/catalogLabels.js';
 
 function SignedMoney({ value }: { value: number }) {
   const rounded = Math.round(value);
@@ -117,6 +118,7 @@ export function ItemAnalyticsPage({
   snapshotPath,
   marketStats,
 }: ItemAnalyticsPageProps) {
+  const lang = useLanguage();
   const [qty, setQty] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -244,10 +246,8 @@ export function ItemAnalyticsPage({
     netFlow === null
       ? '—'
       : Math.abs(netFlow) < 0.5
-        ? 'Balanced'
-        : netFlow < 0
-          ? `Draining (${Math.round(netFlow).toLocaleString()}/day)`
-          : `Building (+${Math.round(netFlow).toLocaleString()}/day)`;
+        ? t('DEAL_LEGEND_STABLE')
+        : `${netFlow > 0 ? '+' : ''}${formatInt(netFlow, lang)}/${fmt('STATS_SHELF_DAYS', { count: 1 }).replace(/^1\s*/, '').trim()}`;
   const netFlowClass =
     netFlow === null || Math.abs(netFlow) < 0.5 ? '' : netFlow < 0 ? 'is-up' : 'is-down';
 
@@ -275,9 +275,9 @@ export function ItemAnalyticsPage({
             className="ms-btn ms-btn-ghost"
             data-testid="item-page-collapse-btn"
             onClick={onCollapseToModal}
-            title="Switch to compact popup view over the search results"
+            title={t('DETAIL_COLLAPSE_BTN')}
           >
-            Compact Popup
+            {t('DETAIL_COLLAPSE_BTN')}
           </button>
           {onViewParent && (
             <button
@@ -285,7 +285,7 @@ export function ItemAnalyticsPage({
               className="ms-btn ms-btn-ghost"
               onClick={onViewParent}
             >
-              ← All Variants
+              {t('DETAIL_BACK_TO_ITEM')}
             </button>
           )}
           <button
@@ -294,18 +294,18 @@ export function ItemAnalyticsPage({
             data-testid="item-page-copy-link"
             onClick={copyDirectLink}
           >
-            {copiedLink ? 'Link Copied ✓' : 'Copy Link'}
+            {copiedLink ? t('DETAIL_COPIED_LINK') : t('DETAIL_COPY_LINK')}
           </button>
         </div>
 
         <div className="ms-item-page-context">
           <span className="ms-item-context-pill">
-            {FLAVORS[flavor].shortLabel} · {partitionLabel || partitionKey} · {faction}
+            {localizeFlavorShort(flavor)} · {localizePartitionLabel(partitionLabel || partitionKey)} · {localizeFactionName(faction)}
           </span>
           <span className="ms-capture-time">
-            {isArchive ? 'Archive' : 'Latest'}{' '}
+            {isArchive ? t('AN_MODE_DATE') : t('AHJ_LATEST')}{' '}
             <time dateTime={new Date(timestamp * 1000).toISOString()}>
-              {captureFormatter.format(timestamp * 1000)}
+              {formatCaptureDate(timestamp * 1000, lang)}
             </time>
           </span>
         </div>
@@ -338,22 +338,22 @@ export function ItemAnalyticsPage({
               </span>
             </div>
             <div className="ms-detail-meta">
-              <span>Key: {item.itemKey}</span>
+              <span>{fmt('AHJ_TT_KEY', { key: item.itemKey })}</span>
               <span>•</span>
               <span>
-                {item.category}
-                {item.subCategory ? ` (${item.subCategory})` : ''}
+                {localizeCatalogLabel(item.category, lang)}
+                {item.subCategory ? ` (${localizeCatalogLabel(item.subCategory, lang)})` : ''}
               </span>
               {item.itemLevel !== undefined && (
                 <>
                   <span>•</span>
-                  <span>iLvl {item.itemLevel}</span>
+                  <span>{t('AH_COL_ILVL')} {item.itemLevel}</span>
                 </>
               )}
               {item.reqLevel !== undefined && (
                 <>
                   <span>•</span>
-                  <span>Req Lv {item.reqLevel}</span>
+                  <span>{fmt('AHJ_TT_REQ_LEVEL', { level: item.reqLevel })}</span>
                 </>
               )}
               <a
@@ -363,7 +363,7 @@ export function ItemAnalyticsPage({
                 rel="noreferrer"
                 data-disable-wowhead-tooltip="true"
               >
-                View on Wowhead ↗
+                {t('DETAIL_WOWHEAD_LINK')}
               </a>
             </div>
             <p className="ms-muted ms-item-signal-reason">{analytics.signal.reason}</p>
@@ -373,7 +373,7 @@ export function ItemAnalyticsPage({
         {!item.variants && onAddToShoppingList && (
           <div className="ms-item-page-actions">
             <div className="ms-inline-field">
-              <label htmlFor="page-add-qty">Qty</label>
+              <label htmlFor="page-add-qty">{t('DEAL_COL_QTY')}</label>
               <input
                 id="page-add-qty"
                 type="number"
@@ -393,7 +393,7 @@ export function ItemAnalyticsPage({
                 setAddedFeedback(true);
               }}
             >
-              {addedFeedback ? 'Added to Shopping List ✓' : 'Add to Shopping List'}
+              {addedFeedback ? t('DETAIL_ADDED_LIST_OK') : t('DETAIL_ADD_LIST_BTN')}
             </button>
             {canCreateAlert && onQuickAlert && (
               <button
@@ -401,7 +401,7 @@ export function ItemAnalyticsPage({
                 className="ms-btn ms-btn-secondary"
                 onClick={() => onQuickAlert(item, item.minPrice)}
               >
-                Create Price Alert
+                {t('DEAL_BTN_ALERT')}
               </button>
             )}
           </div>
@@ -411,28 +411,28 @@ export function ItemAnalyticsPage({
       {/* Primary KPI Strip */}
       <div className="ms-item-page-kpis">
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Lowest Unit Price</span>
+          <span className="ms-stat-label">{t('HISTORY_LOWEST_UNIT')}</span>
           <strong className="ms-stat-value">
             <CopperDisplay copper={item.minPrice} />
           </strong>
           <span className="ms-stat-sub">
-            {analytics.pricing.pctOfMedian}% of {HISTORY_RANGE_LABELS[historyHours]} median
-            {analytics.pricing.spreadPct > 0 ? ` · +${analytics.pricing.spreadPct}% to high` : ''}
+            {formatPercent(analytics.pricing.pctOfMedian, 0, false, lang)}
+            {analytics.pricing.spreadPct > 0 ? ` · +${formatPercent(analytics.pricing.spreadPct, 0, false, lang)}` : ''}
           </span>
         </div>
 
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Window Median ({HISTORY_RANGE_LABELS[historyHours]})</span>
+          <span className="ms-stat-label">{t('DEAL_COL_WINDOW_MEDIAN')} ({HISTORY_RANGE_LABELS[historyHours]})</span>
           <strong className="ms-stat-value">
             <CopperDisplay copper={analytics.pricing.windowMedian} />
           </strong>
           <span className="ms-stat-sub">
-            Avg <CopperDisplay copper={analytics.pricing.windowAvg} />
+            {t('DETAIL_WINDOW_AVG')} <CopperDisplay copper={analytics.pricing.windowAvg} />
             {analytics.pricing.priceChangePct !== null && (
               <>
                 {' '}·{' '}
                 <span className={analytics.pricing.priceChangePct > 0 ? 'is-up' : analytics.pricing.priceChangePct < 0 ? 'is-down' : undefined}>
-                  {signedPercent.format(analytics.pricing.priceChangePct / 100)}
+                  {formatPercent(analytics.pricing.priceChangePct, 1, true, lang)}
                 </span>
               </>
             )}
@@ -440,50 +440,50 @@ export function ItemAnalyticsPage({
         </div>
 
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Est. Daily Throughput</span>
+          <span className="ms-stat-label">{t('DETAIL_THROUGHPUT_HEAD')}</span>
           <strong className="ms-stat-value">
-            {salesText ?? (marketStats ? 'Not enough scans' : 'Calculating…')}
+            {salesText ?? (marketStats ? t('STATS_NOT_ENOUGH_SCANS') : t('MSG_LOADING'))}
           </strong>
           <span className="ms-stat-sub">
             {shelfText
-              ? `${item.totalQty.toLocaleString()} listed clear in ${shelfText}`
-              : analytics.throughput.presenceLabel ?? 'Requires consecutive hourly scans'}
+              ? `${formatInt(item.totalQty, lang)} · ${shelfText}`
+              : analytics.throughput.presenceLabel ?? t('INSIGHTS_SALES_NOTE')}
           </span>
         </div>
 
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Est. Daily Gold Volume</span>
+          <span className="ms-stat-label">{t('DEAL_VOL')}</span>
           <strong className="ms-stat-value">
             {analytics.throughput.dailyGoldTurnover !== null
               ? <CopperDisplay copper={analytics.throughput.dailyGoldTurnover} />
-              : marketStats ? '—' : 'Calculating…'}
+              : marketStats ? '—' : t('MSG_LOADING')}
           </strong>
           <span className="ms-stat-sub">
             {analytics.throughput.dailyNetGoldTurnover !== null ? (
-              <>Net after {analytics.trading.ahCutPercent}% cut: <CopperDisplay copper={analytics.throughput.dailyNetGoldTurnover} /></>
+              <>−{analytics.trading.ahCutPercent}%: <CopperDisplay copper={analytics.throughput.dailyNetGoldTurnover} /></>
             ) : (
-              <>Listed value <CopperDisplay copper={analytics.throughput.totalListedValue} /></>
+              <>{t('DETAIL_LISTED_VALUE')} <CopperDisplay copper={analytics.throughput.totalListedValue} /></>
             )}
           </span>
         </div>
 
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Volatility &amp; Stability</span>
+          <span className="ms-stat-label">{t('AN_M_VOLATILITY')}</span>
           <strong className="ms-stat-value" style={{ color: volatility.color }}>
             {volatility.text}
           </strong>
           <span className="ms-stat-sub">
-            Stability {analytics.pricing.stabilityScore}% · CV {(analytics.pricing.volatilityCv * 100).toFixed(1)}%
+            {t('DEAL_COL_STABILITY')} {formatPercent(analytics.pricing.stabilityScore, 0, false, lang)} · CV {formatPercent(analytics.pricing.volatilityCv * 100, 1, false, lang)}
           </span>
         </div>
 
         <div className="ms-stat-card">
-          <span className="ms-stat-label">Supply &amp; Density</span>
+          <span className="ms-stat-label">{t('AH_COL_QUANTITY')}</span>
           <strong className="ms-stat-value">
-            {item.totalQty.toLocaleString('en-US')} units · {item.listings.toLocaleString('en-US')} listings
+            {formatInt(item.totalQty, lang)} · {formatInt(item.listings, lang)} {t('AH_COL_LISTINGS').toLowerCase()}
           </strong>
           <span className="ms-stat-sub">
-            Avg {analytics.throughput.avgQtyPerListing} / listing · High <CopperDisplay copper={item.maxPrice} />
+            {analytics.throughput.avgQtyPerListing} / {t('AH_COL_LISTINGS').toLowerCase()} · {t('AH_COL_HIGH_PRICE')} <CopperDisplay copper={item.maxPrice} />
           </span>
         </div>
       </div>
@@ -506,18 +506,18 @@ export function ItemAnalyticsPage({
           {/* Throughput, Liquidity & Trading Calculator */}
           <div className="ms-panel ms-item-section-card">
             <div className="ms-section-head">
-              <h3>Throughput, Liquidity &amp; Trading Breakdown</h3>
+              <h3>{t('DETAIL_THROUGHPUT_HEAD')}</h3>
               <span className="ms-muted ms-item-section-sub">
-                {analytics.trading.ahCutPercent}% {faction === 'Neutral' ? 'Neutral' : 'Faction'} AH fee
+                {analytics.trading.ahCutPercent}% {faction === 'Neutral' ? t('MSG_FACTION_NEUTRAL') : t('NAV_AUCTION_HOUSE')}
               </span>
             </div>
 
             {/* Visual Price Position Bar */}
             <div className="ms-range-bar-card">
               <div className="ms-range-bar-head">
-                <span>Window Low: <CopperDisplay copper={analytics.pricing.windowLow} /></span>
-                <span>Current Position: <strong>{analytics.pricing.rangePositionPct}%</strong> of range</span>
-                <span>Window High: <CopperDisplay copper={analytics.pricing.windowHigh} /></span>
+                <span>{t('AN_M_RANGE')}: <CopperDisplay copper={analytics.pricing.windowLow} /></span>
+                <span><strong>{formatPercent(analytics.pricing.rangePositionPct, 0, false, lang)}</strong></span>
+                <span><CopperDisplay copper={analytics.pricing.windowHigh} /></span>
               </div>
               <div className="ms-range-track" aria-hidden="true">
                 <div
@@ -527,37 +527,37 @@ export function ItemAnalyticsPage({
                 <div
                   className="ms-range-marker"
                   style={{ left: `${analytics.pricing.rangePositionPct}%` }}
-                  title={`Current lowest unit price`}
+                  title={t('HISTORY_LOWEST_UNIT')}
                 />
               </div>
             </div>
 
             <div className="ms-item-split-metrics">
               <div>
-                <h4 className="ms-subhead">Market Throughput &amp; Supply Flow</h4>
+                <h4 className="ms-subhead">{t('DETAIL_THROUGHPUT_HEAD')}</h4>
                 <dl className="ms-metric-list">
                   <div>
-                    <dt>Est. Sales Velocity</dt>
-                    <dd>{salesText ?? (marketStats ? 'Not enough scans yet' : 'Loading 24h scans…')}</dd>
+                    <dt>{t('INSIGHTS_SALES_HEAD')}</dt>
+                    <dd>{salesText ?? (marketStats ? t('STATS_NOT_ENOUGH_SCANS') : t('MSG_LOADING'))}</dd>
                   </div>
                   <div>
-                    <dt>Est. Restock Velocity</dt>
+                    <dt>{t('DEAL_COL_UNIT_CHANGE')}</dt>
                     <dd>
                       {analytics.throughput.restockedPerDay !== null
-                        ? `~${Math.round(analytics.throughput.restockedPerDay).toLocaleString()} added/day`
+                        ? `+${formatInt(Math.round(analytics.throughput.restockedPerDay), lang)}`
                         : '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt>Net Supply Flow</dt>
+                    <dt>{t('DETAIL_SUPPLY_CHANGE')}</dt>
                     <dd className={netFlowClass}>{netFlowText}</dd>
                   </div>
                   <div>
-                    <dt>Estimated Shelf Time</dt>
+                    <dt>{t('DETAIL_RANGE_SPAN')}</dt>
                     <dd>{shelfText ?? '—'}</dd>
                   </div>
                   <div>
-                    <dt>Total Listed Market Value</dt>
+                    <dt>{t('DETAIL_LISTED_VALUE')}</dt>
                     <dd><CopperDisplay copper={analytics.throughput.totalListedValue} /></dd>
                   </div>
                   <div>
@@ -652,9 +652,9 @@ export function ItemAnalyticsPage({
                       <th>Market</th>
                       <th>Lowest</th>
                       <th>vs Current</th>
-                      <th>Listed</th>
-                      <th>Listed Value</th>
-                      {onSwitchMarket && <th>Action</th>}
+                      <th>{t('INSIGHTS_COL_LISTED')}</th>
+                      <th>{t('DETAIL_LISTED_VALUE')}</th>
+                      {onSwitchMarket && <th>{t('AH_COL_ACTIONS')}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -663,30 +663,30 @@ export function ItemAnalyticsPage({
                         key={`${row.partitionKey}:${row.faction}`}
                         className={row.isCurrent ? 'is-current' : ''}
                       >
-                        <td>{row.label}</td>
+                        <td>{localizeMarketLabel(row.label)}</td>
                         <td><Money value={row.minPrice} /></td>
                         <td>
                           {row.isCurrent ? (
-                            <span className="ms-muted">Current</span>
+                            <span className="ms-muted">{t('HISTORY_CURRENT')}</span>
                           ) : row.diffPct !== null ? (
                             <span className={row.diffCopper < 0 ? 'is-up' : row.diffCopper > 0 ? 'is-down' : undefined}>
-                              {row.diffPct > 0 ? '+' : ''}{row.diffPct}%
+                              {formatPercent(row.diffPct, 0, true, lang)}
                             </span>
                           ) : '—'}
                         </td>
-                        <td>{row.totalQty.toLocaleString()}</td>
+                        <td>{formatInt(row.totalQty, lang)}</td>
                         <td><Money value={row.listedValue} /></td>
                         {onSwitchMarket && (
                           <td>
                             {row.isCurrent ? (
-                              <span className="ms-muted">Viewing</span>
+                              <span className="ms-muted">{t('HISTORY_CURRENT')}</span>
                             ) : (
                               <button
                                 type="button"
                                 className="ms-btn ms-btn-ghost ms-btn-xs"
                                 onClick={() => onSwitchMarket(row.partitionKey, row.faction as FactionPartition)}
                               >
-                                Inspect →
+                                {t('AN_SEARCH_AH')} →
                               </button>
                             )}
                           </td>
@@ -700,12 +700,12 @@ export function ItemAnalyticsPage({
 
             {analytics.markets.routes.length > 0 && (
               <div className="ms-item-routes-wrap" data-testid="neutral-route">
-                <h4 className="ms-subhead">Neutral AH Arbitrage Routes ({NEUTRAL_AH_CUT_PERCENT}% Neutral Cut)</h4>
+                <h4 className="ms-subhead">{t('DETAIL_FLIP_HEAD')} (−{NEUTRAL_AH_CUT_PERCENT}%)</h4>
                 <ul className="ms-item-routes-list">
                   {analytics.markets.routes.map((route) => (
                     <li key={`${route.partitionKey}:${route.buyFaction}:${route.sellFaction}`} className="ms-item-insights-route">
                       <span>
-                        Buy on <strong>{marketLabel(route.partitionKey, route.buyFaction)}</strong> at <Money value={route.buyPrice} /> → sell to <strong>{route.sellFaction}</strong> at <Money value={route.sellPrice} />
+                        <strong>{localizeMarketLabel(marketLabel(route.partitionKey, route.buyFaction))}</strong> (<Money value={route.buyPrice} />) → <strong>{localizeMarketLabel(route.sellFaction)}</strong> (<Money value={route.sellPrice} />)
                       </span>
                       <span className="is-up">
                         <strong>+<Money value={route.profitPerUnit} /></strong> / unit ({route.roi}% ROI)
@@ -800,12 +800,12 @@ export function ItemAnalyticsPage({
           {recipes && (recipes.making.length > 0 || recipes.using.length > 0) && (
             <div className="ms-panel ms-item-section-card">
               <div className="ms-section-head">
-                <h3>Professions &amp; Crafting</h3>
+                <h3>{t('NAV_PROFESSIONS')}</h3>
               </div>
 
               {recipes.making.length > 0 && (
                 <div className="ms-item-craft-block">
-                  <h4 className="ms-subhead">Made By</h4>
+                  <h4 className="ms-subhead">{t('DETAIL_CRAFT_HEAD')}</h4>
                   {recipes.making.map((est) => {
                     const roi = est.cost && est.cost > 0 && est.profit !== null
                       ? Math.round((est.profit / est.cost) * 1000) / 10
@@ -822,23 +822,23 @@ export function ItemAnalyticsPage({
                         </div>
                         <dl className="ms-metric-list ms-metric-list-compact">
                           <div>
-                            <dt>Reagent Cost</dt>
-                            <dd>{est.cost !== null ? <Money value={est.cost} /> : <span className="ms-muted">unpriced</span>}</dd>
+                            <dt>{t('PROF_REAGENTS')}</dt>
+                            <dd>{est.cost !== null ? <Money value={est.cost} /> : <span className="ms-muted">{t('CHR_UNPRICED')}</span>}</dd>
                           </div>
                           <div>
-                            <dt>Craft Profit ({CRAFT_SALE_FEE}% cut)</dt>
+                            <dt>{t('DETAIL_CRAFT_HEAD')} (−{CRAFT_SALE_FEE}%)</dt>
                             <dd>
                               {est.profit !== null ? (
                                 <>
                                   <SignedMoney value={est.profit} />
-                                  {roi !== null && <span className="ms-muted"> ({roi > 0 ? '+' : ''}{roi}%)</span>}
+                                  {roi !== null && <span className="ms-muted"> ({formatPercent(roi, 1, true, lang)})</span>}
                                 </>
-                              ) : <span className="ms-muted">unpriced</span>}
+                              ) : <span className="ms-muted">{t('CHR_UNPRICED')}</span>}
                             </dd>
                           </div>
                           {dailyCraftProfit !== null && (
                             <div>
-                              <dt>Est. Daily Craft Profit</dt>
+                              <dt>{t('DETAIL_THROUGHPUT_HEAD')}</dt>
                               <dd><SignedMoney value={dailyCraftProfit} /></dd>
                             </div>
                           )}
@@ -849,8 +849,8 @@ export function ItemAnalyticsPage({
                               <li key={mat.itemId}>
                                 <span>{mat.quantity}× {reagentName(mat.itemId)}</span>
                                 <span>
-                                  {mat.cost !== null ? <Money value={mat.cost} /> : <span className="ms-muted">missing</span>}
-                                  {mat.source === 'vendor' && <small className="ms-muted"> (vendor)</small>}
+                                  {mat.cost !== null ? <Money value={mat.cost} /> : <span className="ms-muted">{t('CHR_UNPRICED')}</span>}
+                                  {mat.source === 'vendor' && <small className="ms-muted"> ({t('CHR_SRC_VENDOR')})</small>}
                                 </span>
                               </li>
                             ))}
@@ -865,7 +865,7 @@ export function ItemAnalyticsPage({
               {recipes.using.length > 0 && (
                 <div className="ms-item-insights-recipes">
                   <h4 className="ms-subhead">
-                    Used In {recipes.using.length} Recipe{recipes.using.length === 1 ? '' : 's'}
+                    {fmt('DETAIL_USED_IN_HEAD', { count: formatInt(recipes.using.length, lang) })}
                   </h4>
                   <ul>
                     {usedInShown.map(({ amount, estimate }) => (
@@ -875,7 +875,7 @@ export function ItemAnalyticsPage({
                           {' '}<small>({professionName(estimate.recipe.profession)})</small>
                         </span>
                         <span className={estimate.profit === null ? 'ms-muted' : estimate.profit >= 0 ? 'is-up' : 'is-down'}>
-                          {estimate.profit === null ? 'unpriced' : <SignedMoney value={estimate.profit} />}
+                          {estimate.profit === null ? t('CHR_UNPRICED') : <SignedMoney value={estimate.profit} />}
                         </span>
                       </li>
                     ))}
@@ -886,11 +886,11 @@ export function ItemAnalyticsPage({
                       className="ms-btn ms-btn-ghost ms-btn-xs ms-item-show-more"
                       onClick={() => setShowAllUsedIn((v) => !v)}
                     >
-                      {showAllUsedIn ? 'Show top 12' : `Show all ${recipes.using.length} recipes`}
+                      {showAllUsedIn ? '12' : fmt('DETAIL_SHOW_ALL_RECIPES', { count: formatInt(recipes.using.length, lang) })}
                     </button>
                   )}
                   <p className="ms-muted ms-item-insights-note">
-                    Margin per craft at the lowest listings, after the {CRAFT_SALE_FEE}% AH cut, buying every reagent.
+                    {t('CHR_AH_SALE_MODE')} (−{CRAFT_SALE_FEE}%)
                   </p>
                 </div>
               )}
@@ -901,7 +901,7 @@ export function ItemAnalyticsPage({
           {item.variants && item.variants.length > 1 && onViewVariant && (
             <div className="ms-panel ms-item-section-card">
               <div className="ms-section-head">
-                <h3>Item Variants ({item.variants.length})</h3>
+                <h3>{fmt('DETAIL_LISTINGS_BY_VARIANT', { count: item.variants.length })}</h3>
               </div>
               <div className="ms-item-variant-list">
                 {item.variants.map((variant) => (
@@ -911,9 +911,9 @@ export function ItemAnalyticsPage({
                     className="ms-btn ms-btn-secondary ms-detail-variant"
                     onClick={() => onViewVariant(variant)}
                   >
-                    <span>{variant.suffixId ? `Variant #${variant.suffixId}` : 'Base item'}</span>
+                    <span>{variant.suffixId ? fmt('DETAIL_VARIANT_NUM', { id: variant.suffixId }) : t('DETAIL_BASE_ITEM')}</span>
                     <span>
-                      <CopperDisplay copper={variant.minPrice} /> · {variant.totalQty.toLocaleString('en-US')} avail
+                      <CopperDisplay copper={variant.minPrice} /> · {fmt('DETAIL_AVAILABLE_COUNT', { count: formatInt(variant.totalQty, lang) })}
                     </span>
                   </button>
                 ))}

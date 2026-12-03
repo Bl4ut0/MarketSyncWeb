@@ -26,6 +26,8 @@ import {
   type TestEmailResult,
 } from '../lib/api.js';
 import { CopperDisplay } from './CopperDisplay.js';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import { formatInt, formatNumber, localizeFlavorShort, localizeFactionName } from '../i18n/format.js';
 
 interface AlertsPanelProps {
   capabilities: Capabilities;
@@ -119,6 +121,22 @@ const CONDITION_META: Record<AlertCondition, ConditionMeta> = {
   },
 };
 
+const COND_SHORT_KEY: Record<AlertCondition, 'DEAL_COND_BELOW_SHORT' | 'DEAL_COND_ABOVE_SHORT' | 'DEAL_COND_QTY_BELOW_SHORT' | 'DEAL_COND_QTY_ABOVE_SHORT' | 'DEAL_COND_SALES_SHORT'> = {
+  below: 'DEAL_COND_BELOW_SHORT',
+  above: 'DEAL_COND_ABOVE_SHORT',
+  qty_below: 'DEAL_COND_QTY_BELOW_SHORT',
+  qty_above: 'DEAL_COND_QTY_ABOVE_SHORT',
+  sales_above: 'DEAL_COND_SALES_SHORT',
+};
+
+const COND_LONG_KEY: Record<AlertCondition, 'DEAL_COND_BELOW' | 'DEAL_COND_ABOVE' | 'DEAL_COND_QTY_BELOW' | 'DEAL_COND_QTY_ABOVE' | 'DEAL_COND_SALES'> = {
+  below: 'DEAL_COND_BELOW',
+  above: 'DEAL_COND_ABOVE',
+  qty_below: 'DEAL_COND_QTY_BELOW',
+  qty_above: 'DEAL_COND_QTY_ABOVE',
+  sales_above: 'DEAL_COND_SALES',
+};
+
 const DEFAULT_THRESHOLD_INPUTS = new Set(
   Object.values(CONDITION_META).map((m) => m.defaultInput),
 );
@@ -169,68 +187,66 @@ function formatCharacterLabel(char: LinkedCharacter): string {
   return char.realmSlug ? `${char.name} — ${char.realmSlug}` : char.name;
 }
 
-function formatMetric(value: number): string {
+function formatMetric(value: number, lang?: Parameters<typeof formatInt>[1]): string {
   if (!Number.isFinite(value)) return '0';
   return Number.isInteger(value)
-    ? value.toLocaleString('en-US')
-    : value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    ? formatInt(value, lang)
+    : formatNumber(value, { maximumFractionDigits: 2 }, lang);
 }
 
 type ThresholdParseResult =
   | { ok: true; maxPriceCopper: number; thresholdValue: number }
   | { ok: false; error: string };
 
-/** Parse gold/silver/copper inputs (including decimal gold like 4.5) or unit counts/rates. */
+/** Parse gold/silver/copper inputs (including decimal gold like 4.5 or 4,5) or unit counts/rates. */
 function parseThresholdInput(
   raw: string,
   condition: AlertCondition,
 ): ThresholdParseResult {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { ok: false, error: 'Please enter a threshold value.' };
+    return { ok: false, error: t('DEAL_ERR_THRESHOLD') };
   }
 
   const meta = CONDITION_META[condition];
   if (meta.kind === 'price') {
     let copper: number;
     try {
-      if (/^\d+\.\d+$/.test(trimmed)) {
-        // Interpret bare decimals like "4.5" as gold (4g 50s) for ergonomic trading entry.
-        copper = parseCopper(`${trimmed}g`);
+      if (/^\d+(?:[.,]\d+)?$/.test(trimmed)) {
+        // Interpret bare decimals like "4.5" or "4,5" as gold (4g 50s) for ergonomic entry.
+        copper = parseCopper(`${trimmed.replace(',', '.')}g`);
       } else {
         copper = parseCopper(trimmed);
       }
     } catch {
       return {
         ok: false,
-        error: 'Invalid price threshold (try 4g 50s, 450s, or 4.5).',
+        error: t('DEAL_ERR_PRICE'),
       };
     }
 
     if (copper <= 0 || copper > MAX_COPPER) {
       return {
         ok: false,
-        error: `Price threshold must be between 1c and ${formatCopper(MAX_COPPER)}.`,
+        error: `${t('DEAL_ERR_PRICE')} (${formatCopper(MAX_COPPER)})`,
       };
     }
     return { ok: true, maxPriceCopper: copper, thresholdValue: copper };
   }
 
-  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) {
+  const normalized = /^\d+(?:,\d+)?$/.test(trimmed) ? trimmed.replace(',', '.') : trimmed;
+  if (!/^\d+(?:\.\d+)?$/.test(normalized)) {
     return {
       ok: false,
-      error:
-        meta.kind === 'velocity'
-          ? 'Enter a positive number for units/day (e.g. 12.5).'
-          : 'Enter a positive unit count (e.g. 25).',
+      error: t('DEAL_ERR_THRESHOLD'),
     };
   }
 
-  const numeric = Number(trimmed);
+  const numeric = Number(normalized);
   if (!Number.isFinite(numeric) || numeric <= 0 || numeric > 1_000_000_000) {
     return {
       ok: false,
-      error: 'Threshold must be greater than 0 and at most 1,000,000,000.',
+      error: t('DEAL_ERR_THRESHOLD'),
     };
   }
   return { ok: true, maxPriceCopper: 0, thresholdValue: numeric };
@@ -240,15 +256,16 @@ function renderThresholdValue(
   condition: AlertCondition,
   copperValue: number,
   numericValue: number,
+  lang?: Parameters<typeof formatInt>[1],
 ) {
   const kind = CONDITION_META[condition].kind;
   if (kind === 'price') {
     return <CopperDisplay copper={copperValue} />;
   }
   if (kind === 'qty') {
-    return <span>{formatMetric(numericValue)} units</span>;
+    return <span>{fmt('DEAL_UNITS', { count: formatMetric(numericValue, lang) })}</span>;
   }
-  return <span>{formatMetric(numericValue)}/day</span>;
+  return <span>{formatMetric(numericValue, lang)} {t('DEAL_PER_DAY')}</span>;
 }
 
 export function AlertsPanel({
@@ -274,6 +291,7 @@ export function AlertsPanel({
   onMarkRead,
   onEvaluateNow,
 }: AlertsPanelProps) {
+  const lang = useLanguage();
   const [emailInput, setEmailInput] = useState(notificationEmail);
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
   const [testEmailNotice, setTestEmailNotice] = useState<{
@@ -771,10 +789,10 @@ export function AlertsPanel({
 
         {/* Notification Email Settings */}
         <div className="ms-subpanel">
-          <h3>Notification Email Settings</h3>
+          <h3>{t('DEAL_EMAIL_SETTINGS')}</h3>
           <form onSubmit={(e) => void handleSaveEmail(e)} className="ms-stack">
             <div className="ms-field-group">
-              <label htmlFor="notification-email-input">Notification Email</label>
+              <label htmlFor="notification-email-input">{t('DEAL_EMAIL_SETTINGS')}</label>
               <input
                 id="notification-email-input"
                 data-testid="notification-email-input"
@@ -793,7 +811,7 @@ export function AlertsPanel({
                 data-testid="save-notification-settings-btn"
                 disabled={!isPersistent || !isLoggedIn}
               >
-                Save Notification Settings
+                {t('DEAL_BTN_SAVE')}
               </button>
               <button
                 type="button"
@@ -802,16 +820,16 @@ export function AlertsPanel({
                 disabled={!isPersistent || !isLoggedIn || sendingTestEmail}
                 onClick={() => void handleSendTestEmail()}
               >
-                {sendingTestEmail ? 'Sending Test…' : 'Send Test Email'}
+                {sendingTestEmail ? t('MSG_LOADING') : t('DEAL_BTN_TEST_EMAIL')}
               </button>
               <a
-                href={previewUrl}
+                href={`${previewUrl}${previewUrl.includes('?') ? '&' : '?'}lang=${encodeURIComponent(lang)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ms-btn ms-btn-ghost"
                 data-testid="alerts-preview-email-link"
               >
-                Preview Email Template ↗
+                {t('DEAL_PREVIEW_EMAIL')} ↗
               </a>
             </div>
           </form>
@@ -833,13 +851,13 @@ export function AlertsPanel({
 
       {/* Create Alert Form */}
       <div className="ms-subpanel">
-        <h3>Create Market Alert Rule</h3>
+        <h3>{t('DEAL_CREATE_ALERT_HEAD')}</h3>
         <form
           onSubmit={(e) => void handleCreateAlert(e)}
           className="ms-add-item-form"
         >
           <div className="ms-field-group">
-            <label htmlFor="alert-flavor">Era</label>
+            <label htmlFor="alert-flavor">{t('GAME_ERA_ARIA')}</label>
             <select
               id="alert-flavor"
               className="ms-select"
@@ -849,14 +867,14 @@ export function AlertsPanel({
             >
               {FLAVOR_IDS.map((f) => (
                 <option key={f} value={f}>
-                  {FLAVORS[f].shortLabel}
+                  {localizeFlavorShort(f)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="ms-field-group">
-            <label htmlFor="alert-partition">Ruleset / Realm</label>
+            <label htmlFor="alert-partition">{t('THEME_PARTITION_RULESET')} / {t('THEME_PARTITION_REALM')}</label>
             <input
               id="alert-partition"
               type="text"
@@ -868,7 +886,7 @@ export function AlertsPanel({
           </div>
 
           <div className="ms-field-group">
-            <label htmlFor="alert-faction">Market</label>
+            <label htmlFor="alert-faction">{t('INSIGHTS_COL_MARKET')}</label>
             <select
               id="alert-faction"
               className="ms-select"
@@ -876,16 +894,16 @@ export function AlertsPanel({
               onChange={(e) => setFaction(e.target.value as FactionPartition)}
               disabled={!isPersistent || !isLoggedIn}
             >
-              <option value="Alliance">Alliance</option>
-              <option value="Horde">Horde</option>
-              <option value="Neutral">Neutral</option>
-              <option value="CrossFaction">CrossFaction</option>
-              <option value="Commodities">Commodities</option>
+              <option value="Alliance">{t('HELP_FACTION_ALLIANCE')}</option>
+              <option value="Horde">{t('HELP_FACTION_HORDE')}</option>
+              <option value="Neutral">{t('MSG_FACTION_NEUTRAL')}</option>
+              <option value="CrossFaction">{t('MARKET_CROSS_FACTION')}</option>
+              <option value="Commodities">{t('MARKET_REGION_COMMODITIES')}</option>
             </select>
           </div>
 
           <div className="ms-field-group">
-            <label htmlFor="alert-condition">Trigger</label>
+            <label htmlFor="alert-condition">{t('DEAL_CONDITION_LABEL')}</label>
             <select
               id="alert-condition"
               data-testid="alerts-condition-select"
@@ -898,14 +916,14 @@ export function AlertsPanel({
             >
               {ALERT_CONDITIONS.map((cond) => (
                 <option key={cond} value={cond}>
-                  {CONDITION_META[cond].label}
+                  {t(COND_LONG_KEY[cond])}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="ms-field-group">
-            <label htmlFor="alert-item-key">Item ID / Key</label>
+            <label htmlFor="alert-item-key">{t('AHJ_ITEM_ID_LABEL')}</label>
             <input
               id="alert-item-key"
               data-testid="alerts-item-input"
@@ -918,13 +936,15 @@ export function AlertsPanel({
           </div>
 
           <div className="ms-field-group">
-            <label htmlFor="alert-max-price">{condMeta.inputLabel}</label>
+            <label htmlFor="alert-max-price">
+              {condMeta.kind === 'price' ? t('DEAL_THRESH_PRICE') : condMeta.kind === 'qty' ? t('DEAL_THRESH_QTY') : t('DEAL_THRESH_SALES')}
+            </label>
             <input
               id="alert-max-price"
               data-testid="alerts-price-input"
               type="text"
               className="ms-input"
-              placeholder={condMeta.placeholder}
+              placeholder={condMeta.kind === 'price' ? t('DEAL_PH_PRICE') : condMeta.kind === 'qty' ? t('DEAL_PH_QTY') : t('DEAL_PH_SALES')}
               value={thresholdInput}
               onChange={(e) => setThresholdInput(e.target.value)}
               disabled={!isPersistent || !isLoggedIn}
@@ -932,13 +952,13 @@ export function AlertsPanel({
           </div>
 
           <div className="ms-field-group">
-            <label htmlFor="alert-note">Note</label>
+            <label htmlFor="alert-note">{t('DEAL_NOTE_PLACEHOLDER')}</label>
             <input
               id="alert-note"
               data-testid="alerts-note-input"
               type="text"
               className="ms-input"
-              placeholder="Optional note"
+              placeholder={t('DEAL_NOTE_PLACEHOLDER')}
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
               maxLength={140}
@@ -954,7 +974,7 @@ export function AlertsPanel({
                 onChange={(e) => setEmailEnabled(e.target.checked)}
                 disabled={!isPersistent || !isLoggedIn}
               />{' '}
-              Email Alert
+              {t('DEAL_CHECK_EMAIL')}
             </label>
           </div>
 
@@ -967,7 +987,7 @@ export function AlertsPanel({
                 onChange={(e) => setUrgent(e.target.checked)}
                 disabled={!isPersistent || !isLoggedIn}
               />{' '}
-              Urgent
+              {t('DEAL_URGENT')}
             </label>
           </div>
 
@@ -978,7 +998,7 @@ export function AlertsPanel({
               data-testid="create-alert-btn"
               disabled={!isPersistent || !isLoggedIn}
             >
-              Create Alert
+              {t('DEAL_BTN_ADD_RULE')}
             </button>
           </div>
         </form>
@@ -993,14 +1013,14 @@ export function AlertsPanel({
       {/* Alert Rules & Notification Inbox */}
       <div className="ms-alerts-grid">
         <div className="ms-subpanel">
-          <h3>Active Alert Rules ({alerts.length})</h3>
+          <h3>{fmt('DEAL_WATCHLIST_TAB', { count: formatInt(alerts.length, lang) })}</h3>
           <div data-testid="alert-rules-list">
             {alerts.length === 0 ? (
-              <p className="ms-muted">No alert rules configured.</p>
+              <p className="ms-muted">{t('DEAL_NO_RULES')}</p>
             ) : (
               <ul className="ms-rule-list">
                 {alerts.map((rule) => {
-                  const meta = resolveItemMetadata(rule.itemKey, rule.flavor);
+                  const meta = resolveItemMetadata(rule.itemKey, rule.flavor, lang);
                   const ruleCond: AlertCondition = isAlertCondition(rule.condition)
                     ? rule.condition
                     : 'below';
@@ -1015,20 +1035,21 @@ export function AlertsPanel({
                         <div className="ms-inline-row" style={{ flexWrap: 'wrap' }}>
                           <strong>{meta.name}</strong>
                           <span className="ms-muted ms-mono">#{rule.itemKey}</span>
-                          <span className="ms-badge">{ruleMeta.badge}</span>
+                          <span className="ms-badge">{t(COND_SHORT_KEY[ruleCond])}</span>
                           {rule.urgent && (
                             <span className="ms-badge" style={URGENT_BADGE_STYLE}>
-                              Urgent
+                              {t('DEAL_URGENT_TAG')}
                             </span>
                           )}
                         </div>
                         <div className="ms-muted">
-                          {rule.flavor} / {rule.partitionKey} / {rule.faction} •{' '}
+                          {localizeFlavorShort(rule.flavor)} / {rule.partitionKey} / {localizeFactionName(rule.faction)} •{' '}
                           {ruleMeta.operator}{' '}
                           {renderThresholdValue(
                             ruleCond,
                             ruleCopper,
                             rule.thresholdValue ?? ruleCopper,
+                            lang,
                           )}
                           {rule.note ? ` • ${rule.note}` : ''}
                         </div>
@@ -1041,14 +1062,14 @@ export function AlertsPanel({
                             void onToggleAlert(rule.id, !rule.enabled)
                           }
                         >
-                          {rule.enabled ? 'Pause' : 'Resume'}
+                          {rule.enabled ? t('DEAL_BTN_PAUSE') : t('DEAL_BTN_RESUME')}
                         </button>
                         <button
                           type="button"
                           className="ms-btn ms-btn-danger ms-btn-xs"
                           onClick={() => void onDeleteAlert(rule.id)}
                         >
-                          Delete
+                          {t('DEAL_DELETE_LIST')}
                         </button>
                       </div>
                     </li>
@@ -1060,10 +1081,10 @@ export function AlertsPanel({
         </div>
 
         <div className="ms-subpanel">
-          <h3>Notification Inbox ({notifications.length})</h3>
+          <h3>{t('DEAL_UNREAD_TITLE')} ({formatInt(notifications.length, lang)})</h3>
           <div data-testid="notification-inbox">
             {notifications.length === 0 ? (
-              <p className="ms-muted">No notifications yet.</p>
+              <p className="ms-muted">{t('DEAL_NO_HISTORY')}</p>
             ) : (
               <ul className="ms-rule-list">
                 {notifications.map((n) => {
@@ -1075,6 +1096,7 @@ export function AlertsPanel({
                     notifCond === 'sales_above'
                       ? (n.observedValue ?? n.soldPerDay ?? 0)
                       : (n.observedValue ?? 0);
+                  const localizedMeta = resolveItemMetadata(n.itemKey, n.flavor, lang);
                   return (
                     <li
                       key={n.id}
@@ -1082,29 +1104,31 @@ export function AlertsPanel({
                     >
                       <div>
                         <div className="ms-inline-row" style={{ flexWrap: 'wrap' }}>
-                          <strong>{n.itemName}</strong>
+                          <strong>{localizedMeta.name || n.itemName}</strong>
                           <span className="ms-badge">
-                            {n.read ? 'Read' : 'New'}
+                            {n.read ? t('DEAL_READ') : t('DEAL_FILTER_UNREAD')}
                           </span>
-                          <span className="ms-badge">{notifMeta.badge}</span>
+                          <span className="ms-badge">{t(COND_SHORT_KEY[notifCond])}</span>
                           {n.urgent && (
                             <span className="ms-badge" style={URGENT_BADGE_STYLE}>
-                              Urgent
+                              {t('DEAL_URGENT_TAG')}
                             </span>
                           )}
                         </div>
                         <div className="ms-muted">
-                          {n.flavor} / {n.partitionKey} / {n.faction} • Observed{' '}
+                          {localizeFlavorShort(n.flavor)} / {n.partitionKey} / {localizeFactionName(n.faction)} •{' '}
                           {renderThresholdValue(
                             notifCond,
                             n.observedPriceCopper,
                             observedNumeric,
+                            lang,
                           )}{' '}
-                          (Target {notifMeta.operator}{' '}
+                          ({notifMeta.operator}{' '}
                           {renderThresholdValue(
                             notifCond,
                             n.thresholdPriceCopper,
                             n.thresholdValue ?? 0,
+                            lang,
                           )}
                           )
                         </div>
@@ -1115,7 +1139,7 @@ export function AlertsPanel({
                           className="ms-btn ms-btn-secondary ms-btn-xs"
                           onClick={() => void onMarkRead(n.id)}
                         >
-                          Mark Read
+                          {t('DEAL_BTN_MARK_READ')}
                         </button>
                       )}
                     </li>

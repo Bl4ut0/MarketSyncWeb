@@ -5,6 +5,7 @@ import {
   setLanguagePreference,
   subscribeLanguage,
 } from "../../src/i18n/core.ts";
+import { isOAuth, saveCloudPreferencesNow } from "./account.js";
 import { applyPageLanguage } from "./i18n.js";
 
 // Both menus share the preference with the React site.
@@ -22,9 +23,16 @@ export function initLanguagePickers() {
       select.append(new Option(option.name, option.code));
     }
     select.value = getLanguagePreference();
-    select.addEventListener("change", () => {
+    select.addEventListener("change", async () => {
       const preference = select.value;
       setLanguagePreference(preference);
+      if (isOAuth()) {
+        try {
+          await saveCloudPreferencesNow();
+        } catch {
+          // Non-fatal: localStorage choice still applies.
+        }
+      }
       // Reload the script-rendered windows once the choice will survive a reload.
       try {
         if (localStorage.getItem(STORAGE_KEY) === preference) window.location.reload();

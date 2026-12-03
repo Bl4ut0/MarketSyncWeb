@@ -8,7 +8,7 @@
  * Responses are server-side only and use the app (client-credentials) token. Client secrets never reach the browser.
  */
 
-import { getBlizzardRenderIconUrl, SEED_ITEM_CATALOG } from '@marketsync/shared';
+import { getBlizzardRenderIconUrl, SEED_ITEM_CATALOG, toBlizzardLocale } from '@marketsync/shared';
 import {
   getApiBaseUrl,
   extractLocalizedString,
@@ -471,12 +471,13 @@ async function addEquipmentIcons(
   region: BnetRegion,
   token: string,
   fetchImpl: typeof fetch,
+  bnetLocale = 'en_US',
 ): Promise<void> {
   const ids = [...new Set(items.map(itemMediaId).filter((id) => id !== null))].slice(0, MAX_ICON_LOOKUPS);
   const icons = new Map<number, string>();
   const signal = AbortSignal.timeout(ICON_LOOKUP_TIMEOUT_MS);
   const namespace = `static-forever-${region}`;
-  const query = `?namespace=${encodeURIComponent(namespace)}&locale=en_US`;
+  const query = `?namespace=${encodeURIComponent(namespace)}&locale=${encodeURIComponent(bnetLocale)}`;
   for (let offset = 0; offset < ids.length && !signal.aborted; offset += ICON_LOOKUP_BATCH_SIZE) {
     const batch = ids.slice(offset, offset + ICON_LOOKUP_BATCH_SIZE);
     await Promise.all(batch.map(async (id) => {
@@ -502,6 +503,7 @@ async function addEquipmentItemLevels(
   region: BnetRegion,
   token: string,
   fetchImpl: typeof fetch,
+  bnetLocale = 'en_US',
 ): Promise<void> {
   const ids = [...new Set(items.map((item) => item.itemId).filter((id): id is number => id !== null))].slice(0, MAX_ICON_LOOKUPS);
   const levels = new Map<number, number>();
@@ -510,7 +512,7 @@ async function addEquipmentItemLevels(
   // Forever's item records are tried first. Items Forever does not publish (it returns 404 for some) fall back to
   // the Classic record, which matched Forever's level on every item both had in testing.
   for (const namespace of [`static-forever-${region}`, `static-classic-${region}`]) {
-    const query = `?namespace=${encodeURIComponent(namespace)}&locale=en_US`;
+    const query = `?namespace=${encodeURIComponent(namespace)}&locale=${encodeURIComponent(bnetLocale)}`;
     const missing = ids.filter((id) => !levels.has(id));
     for (let offset = 0; offset < missing.length && !signal.aborted; offset += ICON_LOOKUP_BATCH_SIZE) {
       const batch = missing.slice(offset, offset + ICON_LOOKUP_BATCH_SIZE);
@@ -540,11 +542,13 @@ export async function fetchForeverArmorySheet(params: {
   region: BnetRegion;
   name: string;
   surname: string;
+  locale?: string | null;
   now?: () => number;
 }): Promise<ForeverArmorySheet> {
   const now = params.now ?? Date.now;
+  const bnetLocale = toBlizzardLocale(params.locale);
   const slug = foreverCharacterSlug(params.name, params.surname);
-  const cacheKey = `${params.region}:${slug}`;
+  const cacheKey = `${params.region}:${bnetLocale}:${slug}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt > now()) return cached.sheet;
 
@@ -557,7 +561,7 @@ export async function fetchForeverArmorySheet(params: {
   const namespace = `${FOREVER_PROFILE_PREFIX}-${params.region}`;
   const apiBase = getApiBaseUrl(params.oauth, params.region);
   const base = `${apiBase}/profile/wow/character/${encodeURIComponent(slug)}`;
-  const query = `?namespace=${encodeURIComponent(namespace)}&locale=en_US`;
+  const query = `?namespace=${encodeURIComponent(namespace)}&locale=${encodeURIComponent(bnetLocale)}`;
 
   const [profile, statistics, equipment, professions, specializations, pvp, media] = await Promise.all([
     fetchSection(`${base}${query}`, token, namespace, fetchImpl),
@@ -582,8 +586,8 @@ export async function fetchForeverArmorySheet(params: {
   const { guild, ...identityFields } = identity;
   const equippedItems = equipment.data ? normalizeEquipment(equipment.data, new URL(apiBase).origin) : [];
   if (equippedItems.length) {
-    await addEquipmentIcons(equippedItems, apiBase, params.region, token, fetchImpl);
-    await addEquipmentItemLevels(equippedItems, apiBase, params.region, token, fetchImpl);
+    await addEquipmentIcons(equippedItems, apiBase, params.region, token, fetchImpl, bnetLocale);
+    await addEquipmentItemLevels(equippedItems, apiBase, params.region, token, fetchImpl, bnetLocale);
   }
 
   const sheet: ForeverArmorySheet = {

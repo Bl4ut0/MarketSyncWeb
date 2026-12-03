@@ -1,17 +1,22 @@
 import {
   FLAVORS,
+  HTML_LANG,
   formatCopper,
   getItemIconUrl,
+  normalizeWebLanguageCode,
   splitCopper,
+  toIntlLocale,
   type AlertCondition,
   type FactionPartition,
   type FlavorId,
+  type LanguageCode,
 } from '@marketsync/shared';
 import { DEFAULT_PUBLIC_BASE_URL, resolvePublicBaseUrl } from './provider.js';
 
 export interface AlertEmailTemplateData {
   condition: AlertCondition;
   urgent?: boolean;
+  language?: string | null;
   flavor: FlavorId;
   flavorLabel?: string;
   partitionKey: string;
@@ -136,97 +141,260 @@ function normalizeCopperValue(copper: number): number {
   return truncated < 0 ? 0 : truncated;
 }
 
+interface EmailLocaleStrings {
+  coins: { gold: string; silver: string; copper: string };
+  urgent: string;
+  alertTag: string;
+  watchingAs: string;
+  note: string;
+  openAe: string;
+  openWeb: string;
+  manageAlerts: string;
+  snapshot: string;
+  item: string;
+  units: string;
+  auctions: string;
+  perDay: string;
+  aboveTarget: string;
+  belowTarget: string;
+  atTarget: string;
+  aboveBadge: string;
+  belowBadge: string;
+  qtyBelowBadge: string;
+  qtyAboveBadge: string;
+  salesBadge: string;
+}
+
+const DEFAULT_EMAIL_STRINGS: EmailLocaleStrings = {
+  coins: { gold: 'g', silver: 's', copper: 'c' },
+  urgent: 'URGENT',
+  alertTag: 'MarketSync Alert',
+  watchingAs: 'Watching as',
+  note: 'Note:',
+  openAe: 'Open in Azeroth Experience',
+  openWeb: 'Open on MarketSync',
+  manageAlerts: 'Manage or Pause Alerts',
+  snapshot: 'Snapshot',
+  item: 'Item',
+  units: 'units',
+  auctions: 'auctions',
+  perDay: '/day',
+  aboveTarget: 'above target',
+  belowTarget: 'below target',
+  atTarget: 'At target',
+  aboveBadge: 'SELL SIGNAL · PRICE SPIKE',
+  belowBadge: 'BUY SIGNAL · PRICE DROP',
+  qtyBelowBadge: 'SUPPLY SQUEEZE',
+  qtyAboveBadge: 'SUPPLY FLOOD',
+  salesBadge: 'THROUGHPUT BREAKOUT',
+};
+
+const EMAIL_LOCALE_OVERRIDES: Partial<Record<LanguageCode, Partial<EmailLocaleStrings>>> = {
+  frFR: {
+    coins: { gold: 'po', silver: 'pa', copper: 'pc' },
+    urgent: 'URGENT',
+    alertTag: 'Alerte MarketSync',
+    watchingAs: 'Suivi avec',
+    note: 'Note :',
+    openAe: 'Ouvrir dans Azeroth Experience',
+    openWeb: 'Ouvrir sur MarketSync',
+    manageAlerts: 'Gérer ou suspendre les alertes',
+    snapshot: 'Capture',
+    item: 'Objet',
+    units: 'unités',
+    auctions: 'enchères',
+    perDay: '/jour',
+    aboveTarget: 'au-dessus du seuil',
+    belowTarget: 'sous le seuil',
+    atTarget: 'Au seuil',
+    aboveBadge: 'SIGNAL DE VENTE · HAUSSE',
+    belowBadge: 'SIGNAL D\'ACHAT · BAISSE',
+    qtyBelowBadge: 'RUPTURE DE STOCK',
+    qtyAboveBadge: 'SURPLUS D\'OFFRE',
+    salesBadge: 'PIC DE VENTES',
+  },
+  deDE: {
+    coins: { gold: 'G', silver: 'S', copper: 'K' },
+    urgent: 'DRINGEND',
+    alertTag: 'MarketSync-Alarm',
+    watchingAs: 'Beobachtet als',
+    note: 'Hinweis:',
+    openAe: 'In Azeroth Experience öffnen',
+    openWeb: 'Auf MarketSync öffnen',
+    manageAlerts: 'Alarme verwalten oder pausieren',
+    snapshot: 'Schnappschuss',
+    item: 'Gegenstand',
+    units: 'Stück',
+    auctions: 'Auktionen',
+    perDay: '/Tag',
+    aboveTarget: 'über Zielwert',
+    belowTarget: 'unter Zielwert',
+    atTarget: 'Am Zielwert',
+    aboveBadge: 'VERKAUFSSIGNAL · PREISANSTIEG',
+    belowBadge: 'KAUFSIGNAL · PREISFALL',
+    qtyBelowBadge: 'ANGEBOTSKNAPPHEIT',
+    qtyAboveBadge: 'ANGEBOTSSCHWEMME',
+    salesBadge: 'UMSATZ-AUSBRUCH',
+  },
+  koKR: {
+    coins: { gold: '골드', silver: '실버', copper: '코퍼' },
+    urgent: '긴급',
+    alertTag: 'MarketSync 알림',
+    watchingAs: '추적 캐릭터:',
+    note: '메모:',
+    openAe: '아제로스 체험에서 열기',
+    openWeb: 'MarketSync에서 열기',
+    manageAlerts: '알림 관리 또는 일시정지',
+    snapshot: '스냅샷',
+    item: '아이템',
+    units: '개',
+    auctions: '경매',
+    perDay: '/일',
+    aboveTarget: '목표가 상회',
+    belowTarget: '목표가 하회',
+    atTarget: '목표가 도달',
+    aboveBadge: '판매 신호 · 가격 급등',
+    belowBadge: '구매 신호 · 가격 하락',
+    qtyBelowBadge: '공급 감소',
+    qtyAboveBadge: '공급 급증',
+    salesBadge: '판매량 급증',
+  },
+  zhTW: {
+    coins: { gold: '金', silver: '銀', copper: '銅' },
+    urgent: '緊急',
+    alertTag: 'MarketSync 提醒',
+    watchingAs: '追蹤角色：',
+    note: '備註：',
+    openAe: '在艾澤拉斯體驗開啟',
+    openWeb: '在 MarketSync 開啟',
+    manageAlerts: '管理或暫停提醒',
+    snapshot: '快照',
+    item: '物品',
+    units: '件',
+    auctions: '筆拍賣',
+    perDay: '/天',
+    aboveTarget: '高於目標',
+    belowTarget: '低於目標',
+    atTarget: '達到目標',
+    aboveBadge: '賣出訊號 · 價格飆升',
+    belowBadge: '買入訊號 · 價格下跌',
+    qtyBelowBadge: '供應緊縮',
+    qtyAboveBadge: '供應過剩',
+    salesBadge: '銷量突破',
+  },
+};
+
+function getEmailStrings(language?: string | null): { code: LanguageCode; intl: string; s: EmailLocaleStrings } {
+  const code = normalizeWebLanguageCode(language);
+  const intl = HTML_LANG[code];
+  const override = EMAIL_LOCALE_OVERRIDES[code];
+  return {
+    code,
+    intl,
+    s: override ? { ...DEFAULT_EMAIL_STRINGS, ...override } : DEFAULT_EMAIL_STRINGS,
+  };
+}
+
 /**
  * Formats a copper value into plain text WoW coin notation (e.g. "12g 34s 56c").
  */
-export function formatCopperText(copper: number): string {
-  return formatCopper(normalizeCopperValue(copper));
+export function formatCopperText(copper: number, language?: string | null): string {
+  const { intl, s } = getEmailStrings(language);
+  return formatCopper(normalizeCopperValue(copper), { locale: intl, coinUnits: s.coins });
 }
 
 /**
  * Formats a copper value into inline colored HTML spans without external coin images.
  */
-export function formatCopperHtml(copper: number): string {
+export function formatCopperHtml(copper: number, language?: string | null): string {
+  const { intl, s } = getEmailStrings(language);
   const { gold, silver, copper: cop } = splitCopper(normalizeCopperValue(copper));
   const parts: string[] = [];
 
   if (gold > 0) {
     parts.push(
-      `<span style="color:#ffd100;font-weight:700;">${gold.toLocaleString('en-US')}g</span>`,
+      `<span style="color:#ffd100;font-weight:700;">${gold.toLocaleString(intl)}${s.coins.gold}</span>`,
     );
     parts.push(
-      `<span style="color:#c0c0c0;font-weight:700;">${String(silver).padStart(2, '0')}s</span>`,
+      `<span style="color:#c0c0c0;font-weight:700;">${String(silver).padStart(2, '0')}${s.coins.silver}</span>`,
     );
     parts.push(
-      `<span style="color:#cd7f32;font-weight:700;">${String(cop).padStart(2, '0')}c</span>`,
+      `<span style="color:#cd7f32;font-weight:700;">${String(cop).padStart(2, '0')}${s.coins.copper}</span>`,
     );
   } else if (silver > 0) {
     parts.push(
-      `<span style="color:#c0c0c0;font-weight:700;">${silver}s</span>`,
+      `<span style="color:#c0c0c0;font-weight:700;">${silver}${s.coins.silver}</span>`,
     );
     parts.push(
-      `<span style="color:#cd7f32;font-weight:700;">${String(cop).padStart(2, '0')}c</span>`,
+      `<span style="color:#cd7f32;font-weight:700;">${String(cop).padStart(2, '0')}${s.coins.copper}</span>`,
     );
   } else {
     parts.push(
-      `<span style="color:#cd7f32;font-weight:700;">${cop}c</span>`,
+      `<span style="color:#cd7f32;font-weight:700;">${cop}${s.coins.copper}</span>`,
     );
   }
 
   return `<span style="white-space:nowrap;font-variant-numeric:tabular-nums;">${parts.join(' ')}</span>`;
 }
 
-function formatCount(value: number | undefined | null): string {
+function formatCount(value: number | undefined | null, intlLocale = 'en-US'): string {
   if (value === undefined || value === null || !Number.isFinite(value)) {
     return '—';
   }
-  return Math.trunc(value).toLocaleString('en-US');
+  return Math.trunc(value).toLocaleString(intlLocale);
 }
 
-function formatRate(value: number | undefined | null): string {
+function formatRate(value: number | undefined | null, intlLocale = 'en-US'): string {
   if (value === undefined || value === null || !Number.isFinite(value)) {
     return '0';
   }
   const nonNegative = Math.max(0, value);
   if (nonNegative >= 100 || Number.isInteger(nonNegative)) {
-    return Math.round(nonNegative).toLocaleString('en-US');
+    return Math.round(nonNegative).toLocaleString(intlLocale);
   }
-  return (Math.round(nonNegative * 10) / 10).toLocaleString('en-US');
+  return (Math.round(nonNegative * 10) / 10).toLocaleString(intlLocale);
 }
 
-function formatShelfDays(days: number | undefined | null): string | null {
+function formatShelfDays(days: number | undefined | null, intlLocale = 'en-US'): string | null {
   if (days === undefined || days === null || !Number.isFinite(days)) {
     return null;
   }
   if (days < 1) return '< 1 day supply';
   const rounded = Math.round(days * 10) / 10;
-  return `${rounded.toLocaleString('en-US')} ${rounded === 1 ? 'day' : 'days'} supply`;
+  return `${rounded.toLocaleString(intlLocale)} ${rounded === 1 ? 'day' : 'days'} supply`;
 }
 
-function formatDeltaQty(deltaQty: number | undefined | null): string {
+function formatDeltaQty(deltaQty: number | undefined | null, intlLocale = 'en-US', unitLabel = 'units'): string {
   if (deltaQty === undefined || deltaQty === null || !Number.isFinite(deltaQty)) {
     return 'First observed scan';
   }
   const intDelta = Math.trunc(deltaQty);
-  if (intDelta === 0) return '0 units vs prior scan';
+  if (intDelta === 0) return `0 ${unitLabel} vs prior scan`;
   const sign = intDelta > 0 ? '+' : '';
-  return `${sign}${intDelta.toLocaleString('en-US')} units vs prior scan`;
+  return `${sign}${intDelta.toLocaleString(intlLocale)} ${unitLabel} vs prior scan`;
 }
 
 function formatPercentDelta(
   observed: number,
   threshold: number,
   direction: 'below' | 'above',
+  intlLocale = 'en-US',
+  s = DEFAULT_EMAIL_STRINGS,
 ): string {
   if (!Number.isFinite(threshold) || threshold <= 0 || !Number.isFinite(observed)) {
-    return direction === 'below' ? 'At target' : 'At target';
+    return s.atTarget;
   }
   const rawPct =
     direction === 'below'
       ? ((threshold - observed) / threshold) * 100
       : ((observed - threshold) / threshold) * 100;
   const clamped = Math.max(0, rawPct);
-  return `${clamped.toFixed(1)}% ${direction} target`;
+  const pctStr = (clamped / 100).toLocaleString(intlLocale, {
+    style: 'percent',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return `${pctStr} ${direction === 'below' ? s.belowTarget : s.aboveTarget}`;
 }
 
 function formatUtcTimestamp(timestamp: number): string {
@@ -244,27 +412,27 @@ function resolveFlavorLabel(flavor: FlavorId, explicit?: string): string {
   return FLAVORS[flavor]?.label ?? flavor;
 }
 
-function buildSupplyText(totalQty?: number, numAuctions?: number): string {
+function buildSupplyText(totalQty?: number, numAuctions?: number, intlLocale = 'en-US', unitLabel = 'units', auctionLabel = 'auctions'): string {
   const qtyText =
     totalQty !== undefined && Number.isFinite(totalQty)
-      ? `${formatCount(totalQty)} units`
+      ? `${formatCount(totalQty, intlLocale)} ${unitLabel}`
       : '—';
   if (numAuctions !== undefined && Number.isFinite(numAuctions)) {
-    return `${qtyText} (${formatCount(numAuctions)} auctions)`;
+    return `${qtyText} (${formatCount(numAuctions, intlLocale)} ${auctionLabel})`;
   }
   return qtyText;
 }
 
-function buildListingDepthText(numAuctions?: number, totalQty?: number): string {
+function buildListingDepthText(numAuctions?: number, totalQty?: number, intlLocale = 'en-US', unitLabel = 'units', auctionLabel = 'auctions'): string {
   if (numAuctions !== undefined && Number.isFinite(numAuctions)) {
     const qtySuffix =
       totalQty !== undefined && Number.isFinite(totalQty)
-        ? ` · ${formatCount(totalQty)} units`
+        ? ` · ${formatCount(totalQty, intlLocale)} ${unitLabel}`
         : '';
-    return `${formatCount(numAuctions)} auctions${qtySuffix}`;
+    return `${formatCount(numAuctions, intlLocale)} ${auctionLabel}${qtySuffix}`;
   }
   return totalQty !== undefined && Number.isFinite(totalQty)
-    ? `${formatCount(totalQty)} units`
+    ? `${formatCount(totalQty, intlLocale)} ${unitLabel}`
     : '—';
 }
 
@@ -274,14 +442,15 @@ function buildSignalPresentation(
   safeFlavorLabel: string,
   safePartitionLabel: string,
 ): SignalPresentation {
-  const observedPriceHtml = formatCopperHtml(data.observedPriceCopper);
-  const observedPriceText = formatCopperText(data.observedPriceCopper);
+  const { intl, s } = getEmailStrings(data.language);
+  const observedPriceHtml = formatCopperHtml(data.observedPriceCopper, data.language);
+  const observedPriceText = formatCopperText(data.observedPriceCopper, data.language);
   const thresholdPriceCopper =
     data.condition === 'below' || data.condition === 'above'
       ? data.thresholdValue || data.thresholdPriceCopper
       : data.thresholdPriceCopper;
-  const thresholdPriceHtml = formatCopperHtml(thresholdPriceCopper);
-  const thresholdPriceText = formatCopperText(thresholdPriceCopper);
+  const thresholdPriceHtml = formatCopperHtml(thresholdPriceCopper, data.language);
+  const thresholdPriceText = formatCopperText(thresholdPriceCopper, data.language);
 
   switch (data.condition) {
     case 'above': {
@@ -289,10 +458,12 @@ function buildSignalPresentation(
         data.observedPriceCopper,
         thresholdPriceCopper,
         'above',
+        intl,
+        s,
       );
-      const depthText = buildListingDepthText(data.numAuctions, data.totalQty);
+      const depthText = buildListingDepthText(data.numAuctions, data.totalQty, intl, s.units, s.auctions);
       return {
-        badgeLabel: 'SELL SIGNAL · PRICE SPIKE',
+        badgeLabel: s.aboveBadge,
         accentColor: '#f59e0b',
         badgeBg: '#2b200d',
         badgeBorder: '#8a6116',
@@ -318,11 +489,11 @@ function buildSignalPresentation(
       const observedQty = Number.isFinite(data.observedValue)
         ? data.observedValue
         : (data.totalQty ?? 0);
-      const observedQtyText = `${formatCount(observedQty)} units`;
-      const targetQtyText = `≤ ${formatCount(data.thresholdValue)} units`;
-      const deltaText = formatDeltaQty(data.deltaQty);
+      const observedQtyText = `${formatCount(observedQty, intl)} ${s.units}`;
+      const targetQtyText = `≤ ${formatCount(data.thresholdValue, intl)} ${s.units}`;
+      const deltaText = formatDeltaQty(data.deltaQty, intl, s.units);
       return {
-        badgeLabel: 'SUPPLY SQUEEZE',
+        badgeLabel: s.qtyBelowBadge,
         accentColor: '#22d3ee',
         badgeBg: '#0b2830',
         badgeBorder: '#16687c',
@@ -339,7 +510,7 @@ function buildSignalPresentation(
         contextLabel: 'Current Min Buyout',
         contextValueHtml: observedPriceHtml,
         contextValueText: observedPriceText,
-        subjectAction: `supply dropped to ${formatCount(observedQty)} units`,
+        subjectAction: `supply dropped to ${formatCount(observedQty, intl)} ${s.units}`,
         preheaderSummary: `${data.itemName} supply dropped to ${observedQtyText} (${deltaText}). Min buyout ${observedPriceText}.`,
       };
     }
@@ -348,11 +519,11 @@ function buildSignalPresentation(
       const observedQty = Number.isFinite(data.observedValue)
         ? data.observedValue
         : (data.totalQty ?? 0);
-      const observedQtyText = `${formatCount(observedQty)} units`;
-      const targetQtyText = `≥ ${formatCount(data.thresholdValue)} units`;
-      const deltaText = formatDeltaQty(data.deltaQty);
+      const observedQtyText = `${formatCount(observedQty, intl)} ${s.units}`;
+      const targetQtyText = `≥ ${formatCount(data.thresholdValue, intl)} ${s.units}`;
+      const deltaText = formatDeltaQty(data.deltaQty, intl, s.units);
       return {
-        badgeLabel: 'SUPPLY FLOOD',
+        badgeLabel: s.qtyAboveBadge,
         accentColor: '#fb7185',
         badgeBg: '#33131b',
         badgeBorder: '#8b2c40',
@@ -369,19 +540,19 @@ function buildSignalPresentation(
         contextLabel: 'Current Min Buyout',
         contextValueHtml: observedPriceHtml,
         contextValueText: observedPriceText,
-        subjectAction: `supply surged to ${formatCount(observedQty)} units`,
+        subjectAction: `supply surged to ${formatCount(observedQty, intl)} ${s.units}`,
         preheaderSummary: `${data.itemName} supply surged to ${observedQtyText} (${deltaText}). Min buyout ${observedPriceText}.`,
       };
     }
 
     case 'sales_above': {
       const rateValue = data.soldPerDay ?? data.observedValue;
-      const rateText = `${formatRate(rateValue)}/day`;
-      const targetRateText = `≥ ${formatRate(data.thresholdValue)}/day`;
-      const shelfText = formatShelfDays(data.shelfDays);
-      const stockText = `${formatCount(data.totalQty)} units${shelfText ? ` · ${shelfText}` : ''}`;
+      const rateText = `${formatRate(rateValue, intl)}${s.perDay}`;
+      const targetRateText = `≥ ${formatRate(data.thresholdValue, intl)}${s.perDay}`;
+      const shelfText = formatShelfDays(data.shelfDays, intl);
+      const stockText = `${formatCount(data.totalQty, intl)} ${s.units}${shelfText ? ` · ${shelfText}` : ''}`;
       return {
-        badgeLabel: 'THROUGHPUT BREAKOUT',
+        badgeLabel: s.salesBadge,
         accentColor: '#a78bfa',
         badgeBg: '#211638',
         badgeBorder: '#6548a8',
@@ -409,10 +580,12 @@ function buildSignalPresentation(
         data.observedPriceCopper,
         thresholdPriceCopper,
         'below',
+        intl,
+        s,
       );
-      const supplyText = buildSupplyText(data.totalQty, data.numAuctions);
+      const supplyText = buildSupplyText(data.totalQty, data.numAuctions, intl, s.units, s.auctions);
       return {
-        badgeLabel: 'BUY SIGNAL · PRICE DROP',
+        badgeLabel: s.belowBadge,
         accentColor: '#34d399',
         badgeBg: '#0d2b22',
         badgeBorder: '#1d6f53',
@@ -500,21 +673,23 @@ export function renderAlertEmail(
     safePartitionLabel,
   );
 
-  const urgentPrefix = data.urgent ? '[URGENT] ' : '';
+  const { intl, s } = getEmailStrings(data.language);
+  const urgentPrefix = data.urgent ? `[${s.urgent}] ` : '';
   const subject = sanitizeHeaderText(
-    `${urgentPrefix}[MarketSync Alert] ${data.itemName} ${signal.subjectAction} (${partitionLabel})`,
+    `${urgentPrefix}[${s.alertTag}] ${data.itemName} ${signal.subjectAction} (${partitionLabel})`,
   );
   const preheader = sanitizeHeaderText(
-    `${data.urgent ? 'URGENT: ' : ''}${signal.preheaderSummary}`,
+    `${data.urgent ? `${s.urgent}: ` : ''}${signal.preheaderSummary}`,
   );
   const utcTimestamp = formatUtcTimestamp(data.snapshotTimestamp);
   const itemColor = QUALITY_COLORS[data.quality ?? 1] ?? '#f5efe6';
   const safeIconUrl = sanitizeIconUrl(data.iconUrl, baseUrl);
 
   const characterBadgeText = data.characterName?.trim()
-    ? `Watching as ${data.characterName.trim()}${data.characterRealm?.trim() ? ` (${data.characterRealm.trim()})` : ''}`
+    ? `${s.watchingAs} ${data.characterName.trim()}${data.characterRealm?.trim() ? ` (${data.characterRealm.trim()})` : ''}`
     : null;
   const cleanNote = data.note?.trim() ? data.note.trim() : null;
+  const htmlLang = intl;
 
   const metrics: [MetricCell, MetricCell, MetricCell, MetricCell] = [
     {
@@ -556,7 +731,7 @@ export function renderAlertEmail(
     `;
 
   const urgentPillHtml = data.urgent
-    ? `<span style="display:inline-block;margin-left:8px;padding:4px 9px;border-radius:999px;background-color:#451313;border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">URGENT</span>`
+    ? `<span style="display:inline-block;margin-left:8px;padding:4px 9px;border-radius:999px;background-color:#451313;border:1px solid #ef4444;color:#fca5a5;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">${escapeHtml(s.urgent)}</span>`
     : '';
 
   const characterBadgeHtml = characterBadgeText
@@ -574,7 +749,7 @@ export function renderAlertEmail(
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 4px 0;background-color:#1b1610;border-left:3px solid #ffd100;border-radius:4px;">
         <tr>
           <td style="padding:10px 14px;font-size:13px;line-height:19px;color:#e5dccf;">
-            <strong style="color:#ffd100;">Note:</strong> ${escapeHtml(cleanNote)}
+            <strong style="color:#ffd100;">${escapeHtml(s.note)}</strong> ${escapeHtml(cleanNote)}
           </td>
         </tr>
       </table>
@@ -582,7 +757,7 @@ export function renderAlertEmail(
     : '';
 
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(htmlLang)}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
@@ -621,7 +796,7 @@ export function renderAlertEmail(
                       ${safeItemName}
                     </div>
                     <div style="margin-top:4px;font-size:13px;line-height:18px;color:#b8ab96;">
-                      ${safeFlavorLabel} &middot; ${safePartitionLabel} &middot; ${safeFaction} &middot; Item ${safeItemKey}
+                      ${safeFlavorLabel} &middot; ${safePartitionLabel} &middot; ${safeFaction} &middot; ${escapeHtml(s.item)} ${safeItemKey}
                     </div>
                     ${characterBadgeHtml}
                   </td>
@@ -639,10 +814,10 @@ export function renderAlertEmail(
                 <tr>
                   <td align="left" style="padding:4px 0;">
                     <a href="${sanitizeHrefAttr(azerothExperienceUrl)}" style="display:inline-block;padding:11px 18px;margin-right:10px;margin-bottom:8px;border-radius:6px;background-color:#ffd100;color:#14110e;font-size:13px;font-weight:800;text-decoration:none;">
-                      Open in Azeroth Experience
+                      ${escapeHtml(s.openAe)}
                     </a>
                     <a href="${sanitizeHrefAttr(marketSyncUrl)}" style="display:inline-block;padding:10px 16px;margin-bottom:8px;border-radius:6px;background-color:#221c15;border:1px solid #ffd100;color:#ffd100;font-size:13px;font-weight:700;text-decoration:none;">
-                      Open on MarketSync
+                      ${escapeHtml(s.openWeb)}
                     </a>
                   </td>
                 </tr>
@@ -651,9 +826,9 @@ export function renderAlertEmail(
           </tr>
           <tr>
             <td style="padding:14px 24px;border-top:1px solid #2b2218;background-color:#100d0a;font-size:12px;line-height:18px;color:#938571;">
-              <div>Snapshot: ${escapeHtml(utcTimestamp)}</div>
+              <div>${escapeHtml(s.snapshot)}: ${escapeHtml(utcTimestamp)}</div>
               <div style="margin-top:6px;">
-                <a href="${sanitizeHrefAttr(manageAlertsUrl)}" style="color:#ffd100;text-decoration:underline;">Manage or Pause Alerts</a>
+                <a href="${sanitizeHrefAttr(manageAlertsUrl)}" style="color:#ffd100;text-decoration:underline;">${escapeHtml(s.manageAlerts)}</a>
               </div>
             </td>
           </tr>
@@ -666,16 +841,16 @@ export function renderAlertEmail(
 
   const textLines: string[] = [
     `${urgentPrefix}[${signal.badgeLabel}] ${data.itemName}`,
-    `Market: ${flavorLabel} | ${partitionLabel} (${data.faction}) | Item ${data.itemKey}`,
+    `Market: ${flavorLabel} | ${partitionLabel} (${data.faction}) | ${s.item} ${data.itemKey}`,
     ...(characterBadgeText ? [characterBadgeText] : []),
     '',
     ...metrics.map((m) => `${m.label}: ${m.valueText}`),
-    ...(cleanNote ? [`Note: ${cleanNote}`] : []),
-    `Snapshot Time: ${utcTimestamp}`,
+    ...(cleanNote ? [`${s.note} ${cleanNote}`] : []),
+    `${s.snapshot}: ${utcTimestamp}`,
     '',
-    `Open in Azeroth Experience: ${azerothExperienceUrl}`,
-    `Open on MarketSync: ${marketSyncUrl}`,
-    `Manage or Pause Alerts: ${manageAlertsUrl}`,
+    `${s.openAe}: ${azerothExperienceUrl}`,
+    `${s.openWeb}: ${marketSyncUrl}`,
+    `${s.manageAlerts}: ${manageAlertsUrl}`,
   ];
 
   return {

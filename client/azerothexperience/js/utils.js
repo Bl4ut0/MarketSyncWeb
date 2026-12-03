@@ -4,6 +4,7 @@
 import { COIN, TEX } from "./data.js";
 import { state } from "./state.js";
 import { t } from "./i18n.js";
+import { formatInt } from "../../src/i18n/format.ts";
 
 let audioCtx = null;
 
@@ -125,7 +126,7 @@ export function formatMoneyHTML(totalCopper, compact = false, signed = false) {
   const prefix = signed ? (neg ? "-" : "+") : (neg ? "-" : "");
   const { g, s, c } = splitCopper(totalCopper);
   const parts = [];
-  if (g > 0) parts.push(`<span>${prefix}${g.toLocaleString()}</span><img class="coin-ico" src="${COIN.g}" alt="${t("MSG_COIN_GOLD")}" />`);
+  if (g > 0) parts.push(`<span>${prefix}${formatInt(g)}</span><img class="coin-ico" src="${COIN.g}" alt="${t("MSG_COIN_GOLD")}" />`);
   if (s > 0 || g > 0) {
     const sStr = g > 0 ? String(s).padStart(2, "0") : `${prefix}${s}`;
     if (!compact || s > 0 || c > 0 || g === 0) parts.push(`<span>${sStr}</span><img class="coin-ico" src="${COIN.s}" alt="${t("MSG_COIN_SILVER")}" />`);
@@ -140,7 +141,7 @@ export function formatMoneyHTML(totalCopper, compact = false, signed = false) {
 export function formatMoneyText(totalCopper) {
   const { g, s, c } = splitCopper(totalCopper);
   const out = [];
-  if (g > 0) out.push(`${g}${t("MSG_COIN_GOLD")}`);
+  if (g > 0) out.push(`${formatInt(g)}${t("MSG_COIN_GOLD")}`);
   if (s > 0 || g > 0) out.push(`${String(s).padStart(g > 0 ? 2 : 1, "0")}${t("MSG_COIN_SILVER")}`);
   out.push(`${String(c).padStart(g > 0 || s > 0 ? 2 : 1, "0")}${t("MSG_COIN_COPPER")}`);
   return out.join(" ");

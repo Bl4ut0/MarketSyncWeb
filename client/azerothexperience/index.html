@@ -42,7 +42,7 @@
   <div class="world-vignette" id="worldVignette"></div>
   <section class="chair-notice" id="chairNotice" aria-labelledby="chairTitle" hidden>
     <h1 id="chairTitle" data-i18n="CHAIR_TITLE">The Chair</h1>
-    <p id="chairStatus" role="status">You can read chat and announcements. Posting, travel, and tools are disabled.</p>
+    <p id="chairStatus" role="status" data-i18n="CHAIR_STATUS">You can read chat and announcements. Posting, travel, and tools are disabled.</p>
     <button type="button" class="gm-menu-btn" id="chairLogoutBtn" data-i18n="HUD_LOG_OUT">Log Out</button>
   </section>
 
@@ -50,7 +50,7 @@
   <button type="button" class="npc-nameplate" id="npcNameplate" title="Click to speak with the Auctioneer">
     <span class="npc-name" id="npcNameText">Auctioneer Jaxon</span>
     <span class="npc-guild" id="npcGuildText">&lt;Stormwind Auction House&gt;</span>
-    <span class="npc-hint" id="npcHintText">Tap or press [1] to open Auction House</span>
+    <span class="npc-hint" id="npcHintText" data-i18n="ACC_TAP_AUCTION_HOUSE_HINT">Tap or press [1] to open Auction House</span>
   </button>
 
   <!-- ====================================================================
@@ -102,7 +102,7 @@
     </div>
 
     <div class="hud-account-bar" id="hudAccountBar">
-      <span class="hud-acct-badge" id="hudAccountBadge">Guest</span>
+      <span class="hud-acct-badge" id="hudAccountBadge" data-i18n="MSG_GUEST">Guest</span>
       <button type="button" class="hud-acct-btn primary" id="hudLoginBtn" title="Log in with Battle.net to unlock Characters, Extra Bags &amp; Alerts">Log In</button>
       <button type="button" class="hud-acct-btn" id="hudCharsBtn" hidden title="Switch Character">Characters</button>
       <button type="button" class="hud-acct-btn subtle" id="hudLogoutBtn" hidden title="Log Out">Log Out</button>
@@ -231,7 +231,7 @@
         <div class="ah-tab-view active" id="viewBrowse" data-view="browse">
           <label class="ah-field-label" style="left:80px; top:38px;" for="browseNameInput" data-i18n="AH_NAME">Name</label>
           <div class="wow-input-wrap" style="left:79px; top:51px; width:144px;">
-            <input id="browseNameInput" type="text" class="wow-input" placeholder="Search items..." autocomplete="off" />
+            <input id="browseNameInput" type="text" class="wow-input" data-i18n-placeholder="BROWSE_SEARCH_PLACEHOLDER" placeholder="Search items..." autocomplete="off" />
           </div>
 
           <label class="ah-field-label" style="left:230px; top:38px;" for="browseMinLvl" data-i18n="AH_LEVEL_RANGE">Level Range</label>
@@ -246,7 +246,7 @@
           <span class="ah-field-label" style="left:311px; top:38px;" data-i18n="RARITY">Rarity</span>
           <div class="wow-dropdown" id="rarityDropdown" style="left:309px; top:50px; width:128px;">
             <button type="button" class="wow-dropdown-trigger" id="rarityDropdownBtn">
-              <span class="wow-dropdown-text" id="rarityDropdownLabel">All</span>
+              <span class="wow-dropdown-text" id="rarityDropdownLabel" data-i18n="AH_ALL">All</span>
               <span class="wow-dropdown-arrow"></span>
             </button>
             <div class="wow-dropdown-menu" id="rarityDropdownMenu" role="listbox">
@@ -362,6 +362,7 @@
                   id="anSearchInput"
                   type="text"
                   class="an-search-input"
+                  data-i18n-placeholder="AN_SEARCH_PLACEHOLDER"
                   placeholder="Search item / ID or drop from bag..."
                   autocomplete="off"
                 />
@@ -430,9 +431,9 @@
                       <div class="an-filter-group" id="anFilterGroupDate" hidden>
                         <button type="button" class="an-flt-btn" id="anDate7dBtn">7d</button>
                         <button type="button" class="an-flt-btn" id="anDate30dBtn">30d</button>
-                        <input id="anDateFromInput" type="text" class="an-flt-input" placeholder="YYYY-MM-DD" title="From UTC date (YYYY-MM-DD)" />
+                        <input id="anDateFromInput" type="text" class="an-flt-input" data-i18n-placeholder="AN_DATE_PLACEHOLDER" placeholder="YYYY-MM-DD" data-i18n-title="AN_DATE_FROM_TITLE" title="From UTC date (YYYY-MM-DD)" />
                         <span class="an-flt-sep">-</span>
-                        <input id="anDateToInput" type="text" class="an-flt-input" placeholder="YYYY-MM-DD" title="To UTC date (YYYY-MM-DD)" />
+                        <input id="anDateToInput" type="text" class="an-flt-input" data-i18n-placeholder="AN_DATE_PLACEHOLDER" placeholder="YYYY-MM-DD" data-i18n-title="AN_DATE_TO_TITLE" title="To UTC date (YYYY-MM-DD)" />
                         <button type="button" class="an-flt-btn" id="anDateAllBtn" data-i18n="AH_ALL">All</button>
                       </div>
                       <div class="an-filter-group" id="anFilterGroupWeek" hidden>
@@ -593,7 +594,7 @@
         <!-- Macro KPI Strip -->
         <div class="ms-kpi-strip" id="msKpiStrip">
           <div class="ms-kpi-card">
-            <span class="ms-kpi-lbl" id="msKpiCapLbl">Total Market Value</span>
+            <span class="ms-kpi-lbl" id="msKpiCapLbl" data-i18n="DEAL_KPI_TOTAL_VALUE">Total Market Value</span>
             <strong class="ms-kpi-val" id="msKpiCapVal">—</strong>
             <span class="ms-kpi-sub" id="msKpiOutliers"></span>
           </div>
@@ -631,7 +632,7 @@
       <div class="native-window-frame">
         <header class="native-window-header" id="adminDragHandle">
           <span class="native-window-portrait admin-window-portrait"><img class="admin-window-crest" src="/azerothexperience/assets/classic/CHATFRAME/UI-CHATICON-BLIZZ.PNG" alt="" draggable="false" /></span>
-          <h2 id="adminTitle">Admin Panel</h2>
+          <h2 id="adminTitle" data-i18n="ACC_ADMIN_PANEL">Admin Panel</h2>
         </header>
         <button type="button" class="ah-close-btn native-window-close" id="adminCloseBtn" aria-label="Close admin window"></button>
         <div class="gm-status" id="adminStatusBanner" role="status" hidden></div>
@@ -906,7 +907,7 @@
       </div>
       <div class="barrens-mod-notice" id="barrensModNotice" hidden></div>
       <div class="barrens-input-row" id="barrensInputRow">
-        <input id="barrensMsgInput" type="text" class="barrens-msg-input" maxlength="240" autocomplete="off" placeholder="[1. Barrens]: Where is Mankrik's wife?" />
+        <input id="barrensMsgInput" type="text" class="barrens-msg-input" maxlength="240" autocomplete="off" data-i18n-placeholder="CHAT_BARRENS_PLACEHOLDER" placeholder="[1. Barrens]: Where is Mankrik's wife?" />
         <button type="submit" class="barrens-send-btn" id="barrensSendBtn">Send</button>
       </div>
     </form>
@@ -1014,7 +1015,7 @@
   <!-- Confirmation Modal for Bid / Buyout -->
   <div class="modal-backdrop" id="confirmModalBackdrop" hidden>
     <div class="wow-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-      <div class="wow-dialog-title" id="confirmTitle">Confirm Buyout</div>
+      <div class="wow-dialog-title" id="confirmTitle" data-i18n="CONFIRM_BUYOUT_TITLE">Confirm Buyout</div>
       <div class="wow-dialog-item" id="confirmItemPreview"></div>
       <div class="wow-dialog-body" id="confirmBody">Are you sure you want to buy out this auction?</div>
       <div class="wow-dialog-price" id="confirmPrice"></div>
@@ -1193,7 +1194,7 @@
 
         <div class="glue-field" id="glueCcRealmCustomWrap" hidden>
           <label for="glueCcRealmCustomInput">Custom Realm Slug</label>
-          <input id="glueCcRealmCustomInput" type="text" class="glue-input" maxlength="48" placeholder="e.g. whitemane-us" />
+          <input id="glueCcRealmCustomInput" type="text" class="glue-input" maxlength="48" data-i18n-placeholder="GLUE_CUSTOM_REALM_PLACEHOLDER" placeholder="e.g. whitemane-us" />
         </div>
 
         <div class="glue-field">
@@ -1228,8 +1229,8 @@
         <div class="glue-cs-char-meta" id="glueCcPreviewMeta">Level 60 Human Warrior · Alliance · PvP</div>
 
         <div class="glue-cc-name-box">
-          <input id="glueCcNameInput" type="text" class="glue-input" maxlength="16" placeholder="Enter character name..." autocomplete="off" />
-          <input id="glueCcSurnameInput" type="text" class="glue-input" maxlength="16" placeholder="Optional surname (2-part name)..." autocomplete="off" />
+          <input id="glueCcNameInput" type="text" class="glue-input" maxlength="16" data-i18n-placeholder="GLUE_CHAR_NAME_PLACEHOLDER" placeholder="Enter character name..." autocomplete="off" />
+          <input id="glueCcSurnameInput" type="text" class="glue-input" maxlength="16" data-i18n-placeholder="GLUE_CHAR_SURNAME_PLACEHOLDER" placeholder="Optional surname (2-part name)..." autocomplete="off" />
           <div class="glue-cc-error" id="glueCcError" hidden></div>
         </div>
 
@@ -1325,7 +1326,7 @@
       </div>
       <div class="gm-field">
         <label for="chatReportDetails">Additional Details (optional)</label>
-        <textarea id="chatReportDetails" class="gm-textarea" rows="3" maxlength="300" placeholder="Optional context for MarketSync admins..."></textarea>
+        <textarea id="chatReportDetails" class="gm-textarea" rows="3" maxlength="300" data-i18n-placeholder="CHAT_REPORT_DETAILS_PLACEHOLDER" placeholder="Optional context for MarketSync admins..."></textarea>
       </div>
       <div class="gm-status" id="chatReportStatus" hidden></div>
       <div class="wow-dialog-actions">
@@ -1362,7 +1363,7 @@
         <button type="button" class="gm-menu-btn highlight" id="gmLoginBtn">Log in with Battle.net</button>
         <button type="button" class="gm-menu-btn" id="gmClassicWebBtn">Switch to Classic Web View</button>
         <button type="button" class="gm-menu-btn admin" id="gmAdminBtn" hidden>Admin Panel</button>
-        <button type="button" class="gm-menu-btn admin" id="gmClaimPassBtn" data-wow-tooltip-detail="Visit GM Island from the map or use the pass in your bag." hidden>Claim GM Island Pass</button>
+        <button type="button" class="gm-menu-btn admin" id="gmClaimPassBtn" data-i18n="GM_CLAIM_ISLAND_PASS" data-wow-tooltip-detail="Visit GM Island from the map or use the pass in your bag." hidden>Claim GM Island Pass</button>
         <div class="gm-menu-divider" aria-hidden="true"></div>
         <button type="button" class="gm-menu-btn" id="gmLogoutBtn">Return to Login Gate</button>
         <button type="button" class="gm-menu-btn return" id="gmReturnBtn">Return to World</button>
@@ -1454,14 +1455,14 @@
         <button type="button" class="glue-modal-close" id="itemCatalogCloseBtn" aria-label="Close">×</button>
       </div>
       <form class="gm-catalog-search" id="itemCatalogSearchForm">
-        <input id="itemCatalogSearchInput" type="text" class="gm-input" placeholder="Search by item name or numeric Item ID (e.g. Black Lotus, 19019)..." autocomplete="off" />
+        <input id="itemCatalogSearchInput" type="text" class="gm-input" data-i18n-placeholder="GM_ITEM_CATALOG_PLACEHOLDER" placeholder="Search by item name or numeric Item ID (e.g. Black Lotus, 19019)..." autocomplete="off" />
         <select id="itemCatalogTargetBag" class="gm-select" aria-label="Target Bag"></select>
-        <button type="submit" class="gm-btn-primary" id="itemCatalogSearchBtn">Search</button>
+        <button type="submit" class="gm-btn-primary" id="itemCatalogSearchBtn" data-i18n="AH_SEARCH">Search</button>
       </form>
       <div class="gm-catalog-status" id="itemCatalogStatus">Search any item across WoW and add it directly to your bags.</div>
       <div class="gm-catalog-results" id="itemCatalogResults"></div>
       <div class="wow-dialog-actions">
-        <button type="button" class="glue-secondary-btn sm" id="itemCatalogDoneBtn">Close</button>
+        <button type="button" class="glue-secondary-btn sm" id="itemCatalogDoneBtn" data-i18n="AH_CLOSE">Close</button>
       </div>
     </div>
   </div>

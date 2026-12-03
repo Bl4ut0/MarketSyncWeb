@@ -1,9 +1,10 @@
 import { createElement, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   getCachedWowheadTooltipMeta, getWowheadEnvForFlavor, getWowheadTooltipApiUrl,
-  WOWHEAD_TOOLTIP_API, type FlavorId,
+  toWowheadLocale, WOWHEAD_TOOLTIP_API, type FlavorId,
 } from '@marketsync/shared';
 import { snapshotClient, type EnrichedAuctionRow } from '../lib/snapshotClient.js';
+import { useLanguage, MESSAGES } from '../i18n/index.js';
 
 const allowedTags = new Set([
   'table', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'span', 'div', 'br',
@@ -27,6 +28,8 @@ function renderNodes(nodes: NodeListOf<ChildNode>): ReactNode[] {
 }
 
 export function ItemTooltip({ html, loading }: { html?: string; loading: boolean }) {
+  const lang = useLanguage();
+  const msg = MESSAGES[lang];
   const content = useMemo(() => {
     if (!html) return;
     const template = document.createElement('template');
@@ -36,7 +39,7 @@ export function ItemTooltip({ html, loading }: { html?: string; loading: boolean
 
   return (
     <div className="ms-inline-item-tooltip" aria-busy={loading}>
-      {content ?? <p>{loading ? 'Loading item tooltip…' : 'Tooltip unavailable. View the item on Wowhead.'}</p>}
+      {content ?? <p>{loading ? msg.LOADING_TOOLTIP : msg.TOOLTIP_UNAVAILABLE}</p>}
     </div>
   );
 }
@@ -44,12 +47,13 @@ export function ItemTooltip({ html, loading }: { html?: string; loading: boolean
 interface TooltipData { html?: string; icon?: string }
 
 export function useItemTooltip(item: EnrichedAuctionRow | null, flavor: FlavorId) {
+  const lang = useLanguage();
   const itemId = item?.itemId;
   const suffix = item?.suffixId ?? 0;
   const pet = item?.petSpeciesId;
-  const key = item ? `${flavor}:${item.itemKey}` : null;
-  const cached = itemId && !pet && !suffix ? getCachedWowheadTooltipMeta(itemId, flavor) : undefined;
-  const existingHtml = cached?.tooltipHtml ?? (!pet && !suffix ? item?.tooltipHtml : undefined);
+  const key = item ? `${flavor}:${lang}:${item.itemKey}` : null;
+  const cached = itemId && !pet && !suffix ? getCachedWowheadTooltipMeta(itemId, flavor, lang) : undefined;
+  const existingHtml = cached?.tooltipHtml ?? (lang === 'enUS' && !pet && !suffix ? item?.tooltipHtml : undefined);
   const [result, setResult] = useState<{ key: string; data: TooltipData }>();
 
   useEffect(() => {
@@ -57,12 +61,13 @@ export function useItemTooltip(item: EnrichedAuctionRow | null, flavor: FlavorId
     const controller = new AbortController();
     async function load(): Promise<TooltipData> {
       if (!pet && !suffix) {
-        const meta = (await snapshotClient.hydrateWowheadItems([itemId!], flavor))[itemId!];
+        const meta = (await snapshotClient.hydrateWowheadItems([itemId!], flavor, lang))[itemId!];
         return { html: meta?.tooltipHtml, icon: meta?.icon };
       }
+      const whLocale = toWowheadLocale(lang);
       const url = pet
-        ? `${WOWHEAD_TOOLTIP_API}/${getWowheadEnvForFlavor(flavor).domainPath}tooltip/battle-pet/${pet}`
-        : getWowheadTooltipApiUrl(itemId!, flavor, suffix);
+        ? `${WOWHEAD_TOOLTIP_API}/${getWowheadEnvForFlavor(flavor).domainPath}tooltip/battle-pet/${pet}${whLocale ? `?locale=${encodeURIComponent(whLocale)}` : ''}`
+        : getWowheadTooltipApiUrl(itemId!, flavor, suffix, lang);
       const response = await fetch(url, {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6500)]),
       });
@@ -78,7 +83,7 @@ export function useItemTooltip(item: EnrichedAuctionRow | null, flavor: FlavorId
       if (!controller.signal.aborted) setResult({ key, data });
     });
     return () => controller.abort();
-  }, [key, itemId, pet, suffix, flavor, existingHtml]);
+  }, [key, itemId, pet, suffix, flavor, lang, existingHtml]);
 
   const settled = result?.key === key;
   return {

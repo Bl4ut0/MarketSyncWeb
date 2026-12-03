@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { CopperDisplay } from './CopperDisplay.js';
+import { fmt, t, useLanguage } from '../i18n/index.js';
+import { formatInt, localizeFactionName } from '../i18n/format.js';
 
 export interface MobileRowItem {
   itemKey: string;
@@ -166,6 +168,7 @@ export function MobileApp({
   alertsCount,
   renderSecondaryTab,
 }: MobileAppProps) {
+  const lang = useLanguage();
   const [filterOpen, setFilterOpen] = useState(false);
   const [realmPickerOpen, setRealmPickerOpen] = useState(false);
   const [flavorMenuOpen, setFlavorMenuOpen] = useState(false);
@@ -179,7 +182,7 @@ export function MobileApp({
     ? markets[(markets.findIndex((m) => m.market === market) + 1) % markets.length]
     : undefined;
   const marketShortLabel = (option: MobileMarketOption | undefined) =>
-    !option ? market : option.kind === 'faction' ? 'Faction AH' : option.label;
+    !option ? market : option.kind === 'faction' ? localizeFactionName(homeFaction) : option.label;
 
   return (
     <div className="ms-mobile-shell" data-testid="mobile-app-shell">
@@ -235,7 +238,7 @@ export function MobileApp({
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M18.326 9.2045C19.6608 8.4418 21.3999 7.8256 23.5 7.625H16.25L15.1562 5.375H2.5L4.0312 8.1875C5.9062 8.5312 7.2188 9.6875 7.5938 11.4062C5.9062 11.75 4.6562 12.6875 3.9688 14.125H9.1875L10.375 18.625H14.6875L15.8438 14.125H20.0625C19.5312 12.875 18.5938 11.9688 17.25 11.5312C17.4688 10.6562 17.826 9.8608 18.326 9.2045Z" />
                 </svg>
-                <span>Get Addon on CurseForge ↗</span>
+                <span>{t('DOWNLOAD_LABEL')} ↗</span>
               </a>
             </div>
           )}
@@ -282,9 +285,9 @@ export function MobileApp({
         <div className="ms-m-search-strip">
           <input
             type="search"
-            aria-label="Search items or ID"
+            aria-label={t('SEARCH_LABEL')}
             className="ms-m-search-input"
-            placeholder="Search items or ID..."
+            placeholder={t('SEARCH_PLACEHOLDER')}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
@@ -294,28 +297,28 @@ export function MobileApp({
               className={`ms-m-chip ${sortBy === 'price_asc' ? 'is-active' : ''}`}
               onClick={() => onSortChange('price_asc')}
             >
-              Lowest Price
+              {t('MOB_SORT_LOW_HIGH')}
             </button>
             <button
               type="button"
               className={`ms-m-chip ${sortBy === 'qty_desc' ? 'is-active' : ''}`}
               onClick={() => onSortChange('qty_desc')}
             >
-              Most Qty
+              {t('MOB_SORT_QTY')}
             </button>
             <button
               type="button"
               className={`ms-m-chip ${sortBy === 'high_desc' ? 'is-active' : ''}`}
               onClick={() => onSortChange('high_desc')}
             >
-              High Price
+              {t('MOB_SORT_HIGH_LOW')}
             </button>
             <button
               type="button"
               className={`ms-m-chip ${sortBy === 'name_asc' ? 'is-active' : ''}`}
               onClick={() => onSortChange('name_asc')}
             >
-              Name A–Z
+              {t('MOB_SORT_NAME')}
             </button>
           </div>
         </div>
@@ -326,10 +329,8 @@ export function MobileApp({
         {activeTab === 'market' &&
           (activeFlavor === 'anniversary' || activeFlavor === 'classicEra') && (
             <div className="ms-sticky-note" role="note">
-              <strong>{eraLabel} — Data Collection In Progress</strong>
-              Blizzard does not provide a public Auction House API for {eraLabel}.
-              We&apos;re working on a community addon method to gather and sync
-              auction data from players.
+              <strong>{fmt('AH_LIVE_DATASET_SOON', { flavor: eraLabel })}</strong>
+              {t('GLS_CS_AWAITING_SCAN', ).replace('{flavor}', eraLabel)}
             </div>
           )}
         {activeTab !== 'market' && renderSecondaryTab ? (
@@ -337,9 +338,9 @@ export function MobileApp({
         ) : marketError ? (
           <div className="ms-m-pager" role="alert">{marketError}</div>
         ) : loading ? (
-          <div className="ms-m-pager">Loading auction snapshot...</div>
+          <div className="ms-m-pager">{t('AH_LOADING_LISTINGS')}</div>
         ) : rows.length === 0 ? (
-          <div className="ms-m-pager">No matching items found.</div>
+          <div className="ms-m-pager">{t('AH_NO_MATCHING_AUCTIONS')}</div>
         ) : (
           <>
             {rows.map((row) => {
@@ -364,14 +365,14 @@ export function MobileApp({
                     </span>
                     <span className="ms-m-item-meta">
                       {row.categoryLabel}
-                      {row.itemLevel ? ` · iLvl ${row.itemLevel}` : ''}
+                      {row.itemLevel ? ` · ${t('AH_COL_ILVL')} ${row.itemLevel}` : ''}
                     </span>
                   </span>
                   <span className="ms-m-row-right">
                     <span className="ms-m-price">
                       <CopperDisplay copper={row.unitPrice} />
                     </span>
-                    <span className="ms-m-qty">x{row.quantity}</span>
+                    <span className="ms-m-qty">×{formatInt(row.quantity, lang)}</span>
                   </span>
                 </button>
               );
@@ -385,10 +386,10 @@ export function MobileApp({
                   disabled={page <= 1}
                   onClick={() => onPageChange(page - 1)}
                 >
-                  Prev
+                  {t('AH_PREV')}
                 </button>
                 <span>
-                  Page {page} of {totalPages}
+                  {formatInt(page, lang)} / {formatInt(totalPages, lang)}
                 </span>
                 <button
                   type="button"
@@ -396,7 +397,7 @@ export function MobileApp({
                   disabled={page >= totalPages}
                   onClick={() => onPageChange(page + 1)}
                 >
-                  Next
+                  {t('AH_NEXT')}
                 </button>
               </div>
             )}
@@ -410,8 +411,8 @@ export function MobileApp({
           type="button"
           className="ms-m-fab"
           onClick={() => setFilterOpen(true)}
-          aria-label="Open filters"
-          title="Filters"
+          aria-label={t('CATEGORIES_LABEL')}
+          title={t('CATEGORIES_LABEL')}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M3 4h18v2l-7 8v6l-4-2v-4L3 6V4z" />
@@ -420,41 +421,41 @@ export function MobileApp({
       )}
 
       {/* Bottom Native-Style Navigation Bar */}
-      <nav className="ms-m-bottomnav" aria-label="Mobile Navigation">
+      <nav className="ms-m-bottomnav" aria-label={t('NAV_WORKSPACE')}>
         <button
           type="button"
           className={`ms-m-nav-btn ${activeTab === 'market' ? 'is-active' : ''}`}
           onClick={() => onTabChange('market')}
         >
-          <span>Market</span>
+          <span>{t('INSIGHTS_COL_MARKET')}</span>
         </button>
         <button
           type="button"
           className={`ms-m-nav-btn ${activeTab === 'analytics' ? 'is-active' : ''}`}
           onClick={() => onTabChange('analytics')}
         >
-          <span>Analytics</span>
+          <span>{t('NAV_ANALYTICS')}</span>
         </button>
         <button
           type="button"
           className={`ms-m-nav-btn ${activeTab === 'craft' ? 'is-active' : ''}`}
           onClick={() => onTabChange('craft')}
         >
-          <span>Craft</span>
+          <span>{t('NAV_PROFESSIONS')}</span>
         </button>
         <button
           type="button"
           className={`ms-m-nav-btn ${activeTab === 'shopping' ? 'is-active' : ''}`}
           onClick={() => onTabChange('shopping')}
         >
-          <span>Shopping{shoppingCount > 0 ? ` (${shoppingCount})` : ''}</span>
+          <span>{t('NAV_SHOPPING_LISTS')}{shoppingCount > 0 ? ` (${shoppingCount})` : ''}</span>
         </button>
         <button
           type="button"
           className={`ms-m-nav-btn ${activeTab === 'alerts' ? 'is-active' : ''}`}
           onClick={() => onTabChange('alerts')}
         >
-          <span>Alerts{alertsCount > 0 ? ` (${alertsCount})` : ''}</span>
+          <span>{t('NAV_ALERTS')}{alertsCount > 0 ? ` (${alertsCount})` : ''}</span>
         </button>
       </nav>
 
@@ -466,27 +467,27 @@ export function MobileApp({
         >
           <div className="ms-m-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="ms-m-sheet-header">
-              <strong style={{ color: '#f3d078' }}>Filters</strong>
+              <strong style={{ color: '#f3d078' }}>{t('CATEGORIES_LABEL')}</strong>
               <button
                 type="button"
                 className="ms-m-pill-btn"
                 onClick={() => setFilterOpen(false)}
               >
-                Done
+                {t('AH_CLOSE')}
               </button>
             </div>
             <div className="ms-m-sheet-body">
               <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600 }}>
-                Rarity
+                {t('RARITY')}
               </div>
               <div className="ms-m-chips" style={{ flexWrap: 'wrap' }}>
                 {[
-                  { id: 'all', label: 'All' },
-                  { id: '1', label: 'Common' },
-                  { id: '2', label: 'Uncommon' },
-                  { id: '3', label: 'Rare' },
-                  { id: '4', label: 'Epic' },
-                  { id: '5', label: 'Legendary' },
+                  { id: 'all', label: t('MOB_FILTER_ALL') },
+                  { id: '1', label: t('RARITY_COMMON') },
+                  { id: '2', label: t('RARITY_UNCOMMON') },
+                  { id: '3', label: t('RARITY_RARE') },
+                  { id: '4', label: t('RARITY_EPIC') },
+                  { id: '5', label: t('RARITY_LEGENDARY') },
                 ].map((q) => (
                   <button
                     key={q.id}
@@ -500,7 +501,7 @@ export function MobileApp({
               </div>
 
               <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600, marginTop: '4px' }}>
-                Categories
+                {t('CATEGORIES_LABEL')}
               </div>
               <button
                 type="button"
@@ -510,7 +511,7 @@ export function MobileApp({
                   setFilterOpen(false);
                 }}
               >
-                <span>All Categories</span>
+                <span>{t('AHJ_ALL_CATEGORIES')}</span>
               </button>
               {categories.map((cat) => (
                 <button
@@ -523,7 +524,7 @@ export function MobileApp({
                   }}
                 >
                   <span>{cat.label}</span>
-                  <span style={{ color: '#9fb0c7' }}>{cat.count}</span>
+                  <span style={{ color: '#9fb0c7' }}>{formatInt(cat.count, lang)}</span>
                 </button>
               ))}
             </div>

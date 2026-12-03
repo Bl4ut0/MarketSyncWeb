@@ -50,12 +50,12 @@ describe('market stats', () => {
 
   it('describes sales and shelf time in plain words', () => {
     expect(describeSales(null)).toBeNull();
-    expect(describeSales(0)).toBe('none sold');
-    expect(describeSales(0.4)).toBe('<1 sold/day');
+    expect(describeSales(0)).toBe('0');
+    expect(describeSales(0.4)).toBe('<1');
     expect(describeSales(199.6)).toBe('~200 sold/day');
-    expect(describeShelfTime(0.3)).toBe('under a day');
-    expect(describeShelfTime(2.4)).toBe('about 2 days');
-    expect(describeShelfTime(30)).toBe('about 4 weeks');
+    expect(describeShelfTime(0.3)).toBe('<1 day');
+    expect(describeShelfTime(2.4)).toBe('2d');
+    expect(describeShelfTime(30)).toBe('4w');
   });
 
   it('takes every hour of the last day, newest first', () => {

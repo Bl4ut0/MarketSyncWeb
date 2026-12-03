@@ -344,6 +344,10 @@ export function mergeUserPreferences(
       input.defaultFaction !== undefined
         ? input.defaultFaction
         : (existing?.defaultFaction ?? null),
+    language:
+      input.language !== undefined
+        ? input.language
+        : (existing?.language ?? null),
     sceneId:
       input.sceneId !== undefined
         ? input.sceneId
@@ -490,6 +494,7 @@ export function mapPreferencesRow(row: SqlRow): UserPreferences {
     defaultFaction: defaultFaction
       ? (defaultFaction as FactionPartition)
       : null,
+    language: asNullableString(row.language),
     sceneId: asNullableString(row.scene_id),
     bagIcons,
     chatBadge: isChatBadgeId(row.chat_badge) ? row.chat_badge : null,
@@ -1012,13 +1017,14 @@ export class D1StorageAdapter implements StorageAdapter {
       .prepare(
         `INSERT INTO user_preferences (
           user_id, active_character_id, default_flavor, default_partition,
-          default_faction, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          default_faction, language, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
           active_character_id = excluded.active_character_id,
           default_flavor = excluded.default_flavor,
           default_partition = excluded.default_partition,
           default_faction = excluded.default_faction,
+          language = excluded.language,
           scene_id = excluded.scene_id,
           bag_icons_json = excluded.bag_icons_json,
           chat_badge = excluded.chat_badge,
@@ -1032,6 +1038,7 @@ export class D1StorageAdapter implements StorageAdapter {
         merged.defaultFlavor,
         merged.defaultPartition,
         merged.defaultFaction,
+        merged.language ?? null,
         merged.sceneId ?? null,
         merged.bagIcons ? JSON.stringify(merged.bagIcons) : null,
         merged.chatBadge ?? null,

@@ -398,6 +398,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
     ]);
 
     this.ensureColumns('user_preferences', [
+      { name: 'language', definition: 'TEXT' },
       { name: 'scene_id', definition: 'TEXT' },
       { name: 'bag_icons_json', definition: 'TEXT' },
       { name: 'chat_badge', definition: 'TEXT' },
@@ -662,13 +663,14 @@ export class SqliteStorageAdapter implements StorageAdapter {
       .prepare(
         `INSERT INTO user_preferences (
           user_id, active_character_id, default_flavor, default_partition,
-          default_faction, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          default_faction, language, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
           active_character_id = excluded.active_character_id,
           default_flavor = excluded.default_flavor,
           default_partition = excluded.default_partition,
           default_faction = excluded.default_faction,
+          language = excluded.language,
           scene_id = excluded.scene_id,
           bag_icons_json = excluded.bag_icons_json,
           chat_badge = excluded.chat_badge,
@@ -682,6 +684,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         merged.defaultFlavor,
         merged.defaultPartition,
         merged.defaultFaction,
+        merged.language ?? null,
         merged.sceneId ?? null,
         merged.bagIcons ? JSON.stringify(merged.bagIcons) : null,
         merged.chatBadge ?? null,

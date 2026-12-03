@@ -7,6 +7,7 @@ import {
   getEraAuctionCategories,
   getItemIconUrl,
   getWowheadItemUrl,
+  hasCachedWowheadTooltipMeta,
   isFlavorId,
   normalizeFaction,
   normalizeFlavorId,
@@ -14,6 +15,7 @@ import {
   normalizePartitionKey,
   parseDatasetIndex,
   resolveItemMetadata,
+  toWowheadLocale,
   type AlertCondition,
   type AlertRule,
   type Capabilities,
@@ -33,7 +35,25 @@ import { AlertsPanel } from './components/AlertsPanel.js';
 import { CopperDisplay } from './components/CopperDisplay.js';
 import { CraftProfitPanel } from './components/CraftProfitPanel.js';
 import { LanguageSelect } from './components/LanguageSelect.js';
-import { t, useLanguage } from './i18n/index.js';
+import {
+  fmt,
+  isLanguagePreference,
+  setLanguagePreference,
+  t,
+  useLanguage,
+  type LanguagePreference,
+} from './i18n/index.js';
+import {
+  formatCaptureDate,
+  formatCheckedDate,
+  formatInt,
+  localizeFactionName,
+  localizeFactionTab,
+  localizeFlavorShort,
+  localizePartitionLabel,
+  localizeThemeMeta,
+} from './i18n/format.js';
+import { localizeCatalogLabel, localizeCategoryNode } from './i18n/catalogLabels.js';
 import { MoneyMakersPanel } from './components/MoneyMakersPanel.js';
 import { ItemBadge } from './components/ItemBadge.js';
 import { ItemAnalyticsPage } from './components/ItemAnalyticsPage.js';
@@ -100,10 +120,6 @@ type MainViewTab = 'ah' | 'analytics' | 'craft' | 'lists' | 'alerts' | 'explore'
 
 const PAGE_SIZE = 50;
 const NO_ITEM_MATCHES: WowheadItemMatch[] = [];
-const captureDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const checkedDate = new Intl.DateTimeFormat(undefined, {
-  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-});
 const harborAuction = document.body.hasAttribute('data-harbor-auction');
 const exploreOrigin = 'https://explore.bl4ut0.dev';
 const CURSEFORGE_ADDON_URL = 'https://www.curseforge.com/wow/addons/marketsync';
@@ -224,7 +240,7 @@ const hasExplicitUrlPartition = Boolean(initialRoute?.ruleset || initialQuery.pa
 const hasExplicitUrlFaction = Boolean(initialRoute?.faction || initialQuery.faction);
 
 export function App() {
-  useLanguage();
+  const lang = useLanguage();
   const [activeTab, setActiveTab] = useState<MainViewTab>(initialTab);
   const [mapOpened, setMapOpened] = useState(false);
   const [mobileLayout, setMobileLayout] = useState(() => window.matchMedia(mobileLayoutQuery).matches);
@@ -277,6 +293,7 @@ export function App() {
   const [hydrateVersion, setHydrateVersion] = useState<number>(0);
   const [nameLookup, setNameLookup] = useState<{
     flavor: FlavorId;
+    lang: string;
     name: string;
     results: WowheadItemMatch[];
     failed?: boolean;
@@ -338,10 +355,10 @@ export function App() {
   const [alertsStatus, setAlertsStatus] = useState<string | null>(null);
 
   const flavorConfig = FLAVORS[flavor];
-  const themeMeta = ERA_THEMES[flavor];
+  const themeMeta = localizeThemeMeta(flavor);
   const eraCategories = useMemo(
-    () => getEraAuctionCategories(flavor),
-    [flavor],
+    () => getEraAuctionCategories(flavor).map((node) => localizeCategoryNode(node)),
+    [flavor, lang],
   );
 
   const loadIndex = useCallback(async () => {
@@ -402,8 +419,22 @@ export function App() {
         }
         setFaction(normalizedFaction);
       }
+
+      if (prefs.language && isLanguagePreference(prefs.language)) {
+        setLanguagePreference(prefs.language);
+      }
     },
     [],
+  );
+
+  const handleSelectLanguagePreference = useCallback(
+    (next: LanguagePreference) => {
+      setPreferences((prev) => (prev ? { ...prev, language: next } : prev));
+      if (auth.authenticated && capabilities.persistence) {
+        void savePreferences({ language: next }).catch(() => undefined);
+      }
+    },
+    [auth.authenticated, capabilities.persistence],
   );
 
   const refreshAccountData = useCallback(async (caps: Capabilities) => {
@@ -587,11 +618,9 @@ export function App() {
   }, [partitionOptions, partitionKey, selectedPartitions]);
 
   const activePartitionLabel = useMemo(() => {
-
-  return (
-      partitionOptions.find((p) => p.key === partitionKey)?.label ?? partitionKey
-    );
-  }, [partitionOptions, partitionKey]);
+    const rawLabel = partitionOptions.find((p) => p.key === partitionKey)?.label ?? partitionKey;
+    return localizePartitionLabel(rawLabel);
+  }, [partitionOptions, partitionKey, lang]);
 
   // Available markets/factions (merge defaultFactions + partition factions)
   const marketOptions: FactionPartition[] = useMemo(() => {
@@ -606,11 +635,15 @@ export function App() {
   }, [flavorConfig, selectedPartitions, partitionKey]);
 
   const marketChoiceList = useMemo(
-    () => marketChoices(marketOptions, homeFaction),
-    [marketOptions, homeFaction],
+    () =>
+      marketChoices(marketOptions, homeFaction).map((choice) => ({
+        ...choice,
+        label: localizeFactionTab(choice.market),
+      })),
+    [marketOptions, homeFaction, lang],
   );
   const factionMarketsAvailable = hasFactionMarkets(marketOptions);
-  const partitionLabel = partitionSelectorLabel(flavorConfig.partitionType);
+  const partitionLabel = themeMeta.partitionLabel;
 
   // Keep the market valid for the active faction, flavor and partition
   useEffect(() => {
@@ -625,7 +658,7 @@ export function App() {
   const lookupName = search.trim().replace(/^["“]|["”]$/g, '').trim().toLowerCase();
   const shouldLookupName = lookupName.length >= 2 && lookupName.length <= 100 &&
     !/^#?\d+(?::|-)?\d*$/.test(lookupName);
-  const currentLookup = nameLookup?.name === lookupName && nameLookup.flavor === flavor ? nameLookup : null;
+  const currentLookup = nameLookup?.name === lookupName && nameLookup.flavor === flavor && nameLookup.lang === lang ? nameLookup : null;
   const matchingItems = currentLookup?.results ?? NO_ITEM_MATCHES;
   const nameLookupPending = shouldLookupName && !currentLookup;
 
@@ -635,7 +668,7 @@ export function App() {
     const timer = window.setTimeout(() => {
       void fetchItemMatches(lookupName, flavor, controller.signal).then((results) => {
         if (controller.signal.aborted) return;
-        setNameLookup({ flavor, name: lookupName, results });
+        setNameLookup({ flavor, lang, name: lookupName, results });
         if (results.length > 0) {
           void snapshotClient.hydrateWowheadItems(results.slice(0, 12).map((item) => item.id), flavor)
             .then((hydrated) => {
@@ -646,7 +679,7 @@ export function App() {
         }
       }).catch(() => {
         if (!controller.signal.aborted) {
-          setNameLookup({ flavor, name: lookupName, results: NO_ITEM_MATCHES, failed: true });
+          setNameLookup({ flavor, lang, name: lookupName, results: NO_ITEM_MATCHES, failed: true });
         }
       });
     }, 250);
@@ -655,7 +688,7 @@ export function App() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [flavor, lookupName, shouldLookupName]);
+  }, [flavor, lang, lookupName, shouldLookupName]);
 
   // Query paginated entries from Web Worker
   useEffect(() => {
@@ -727,16 +760,20 @@ export function App() {
     sortDir,
     page,
     hydrateVersion,
+    lang,
   ]);
 
-  // Progressive Wowhead Tooltip & Icon Hydration for visible uncached items
+  // Progressive Wowhead Tooltip & Icon Hydration for visible uncached items (including localized item names)
   useEffect(() => {
     if (rows.length === 0 || rowsReadyPath !== selectedBlockPath || ahCategory === 'unclassified') return;
+    const needsLocalizedName = Boolean(toWowheadLocale(lang));
     const fallbackIds = Array.from(
       new Set(
         rows
-          .filter((r) => r.icon === DEFAULT_ITEM_ICON && !r.isPetCage && r.itemId > 0 &&
-            !r.tooltipHtml && !getCachedWowheadTooltipMeta(r.itemId, flavor))
+          .filter((r) => !r.isPetCage && r.itemId > 0 && (
+            (r.icon === DEFAULT_ITEM_ICON && !r.tooltipHtml && !getCachedWowheadTooltipMeta(r.itemId, flavor, lang))
+            || (needsLocalizedName && !hasCachedWowheadTooltipMeta(r.itemId, flavor, lang))
+          ))
           .map((r) => r.itemId),
       ),
     );
@@ -759,7 +796,7 @@ export function App() {
   return () => {
       cancelled = true;
     };
-  }, [rows, flavor, rowsReadyPath, selectedBlockPath, ahCategory]);
+  }, [rows, flavor, lang, rowsReadyPath, selectedBlockPath, ahCategory]);
 
   useEffect(() => {
     if (!inspected) return;
@@ -1529,9 +1566,22 @@ export function App() {
     ? buildItemLink(selectedItem.itemKey, true)
     : '';
 
+  const resolvedSelectedItem = useMemo(() => {
+    if (!selectedItem) return null;
+    const meta = resolveItemMetadata(selectedItem.itemKey, flavor, lang);
+    const localizedName = toWowheadLocale(lang) && hasCachedWowheadTooltipMeta(selectedItem.itemId, flavor, lang)
+      ? meta.name
+      : selectedItem.name;
+    return {
+      ...selectedItem,
+      name: localizedName || selectedItem.name,
+      category: localizeCatalogLabel(selectedItem.category, lang),
+    };
+  }, [selectedItem, flavor, lang, hydrateVersion]);
+
   const itemDetails = (
     <ItemDetailModal
-      item={selectedItem}
+      item={resolvedSelectedItem}
       flavor={flavor}
       partitionKey={partitionKey}
       partitionLabel={activePartitionLabel}
@@ -1560,9 +1610,9 @@ export function App() {
     />
   );
 
-  const itemAnalyticsPage = isFullItemPage && selectedItem ? (
+  const itemAnalyticsPage = isFullItemPage && resolvedSelectedItem ? (
     <ItemAnalyticsPage
-      item={selectedItem}
+      item={resolvedSelectedItem}
       flavor={flavor}
       partitionKey={partitionKey}
       partitionLabel={activePartitionLabel}
@@ -1646,30 +1696,33 @@ export function App() {
     <div
       className="ms-faction-switch"
       role="group"
-      aria-label="Your faction"
-      title={factionMarketsAvailable ? undefined : 'This market is shared by both factions'}
+      aria-label={t('INSIGHTS_COL_MARKET')}
+      title={factionMarketsAvailable ? undefined : t('MARKET_CROSS_FACTION')}
     >
-      {HOME_FACTIONS.map((f) => (
-        <button
-          key={f}
-          type="button"
-          aria-pressed={homeFaction === f}
-          aria-label={f}
-          title={factionMarketsAvailable ? f : `${f} (this market is shared by both factions)`}
-          disabled={!factionMarketsAvailable}
-          data-testid={idPrefix ? `${idPrefix}faction-${f}` : `market-tab-${f}`}
-          className={`ms-faction-btn is-${f.toLowerCase()} ${homeFaction === f ? 'is-active' : ''}`}
-          onClick={() => chooseHomeFaction(f)}
-        >
-          <img
-            className="ms-faction-crest"
-            src={getItemIconUrl(FACTION_CREST_ICONS[f], 'large')}
-            alt=""
-            width={40}
-            height={40}
-          />
-        </button>
-      ))}
+      {HOME_FACTIONS.map((f) => {
+        const label = localizeFactionName(f);
+        return (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={homeFaction === f}
+            aria-label={label}
+            title={factionMarketsAvailable ? label : `${label} (${t('MARKET_CROSS_FACTION')})`}
+            disabled={!factionMarketsAvailable}
+            data-testid={idPrefix ? `${idPrefix}faction-${f}` : `market-tab-${f}`}
+            className={`ms-faction-btn is-${f.toLowerCase()} ${homeFaction === f ? 'is-active' : ''}`}
+            onClick={() => chooseHomeFaction(f)}
+          >
+            <img
+              className="ms-faction-crest"
+              src={getItemIconUrl(FACTION_CREST_ICONS[f], 'large')}
+              alt=""
+              width={40}
+              height={40}
+            />
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -1707,17 +1760,17 @@ export function App() {
     return (
       <div className="ms-mobile-root" data-flavor={flavor}>
         <MobileApp
-          eraLabel={flavorConfig.shortLabel}
+          eraLabel={localizeFlavorShort(flavor)}
           activeFlavor={flavor}
-          eras={FLAVOR_IDS.map((id) => ({ id, label: FLAVORS[id].shortLabel }))}
+          eras={FLAVOR_IDS.map((id) => ({ id, label: localizeFlavorShort(id) }))}
           onSelectFlavor={(id) => {
             if (isFlavorId(id)) selectFlavor(id);
           }}
           realmLabel={activePartitionLabel}
           partitionLabel={partitionLabel}
-          realms={partitionOptions.map((p) => ({ label: p.label, count: p.entryCount }))}
+          realms={partitionOptions.map((p) => ({ label: localizePartitionLabel(p.label), count: p.entryCount }))}
           onSelectRealm={(label) => {
-            const found = partitionOptions.find((p) => p.label === label);
+            const found = partitionOptions.find((p) => localizePartitionLabel(p.label) === label || p.label === label);
             if (found) choosePartition(found.key);
           }}
           homeFaction={homeFaction}
@@ -1740,7 +1793,9 @@ export function App() {
             name: row.name,
             quality: row.quality,
             iconUrl: row.iconUrl || getItemIconUrl(row.icon ?? DEFAULT_ITEM_ICON),
-            categoryLabel: row.variants ? `${row.category} · ${row.variants.length} variants` : row.category,
+            categoryLabel: row.variants
+              ? `${localizeCatalogLabel(row.category, lang)} · ${fmt('AH_VARIANTS_COUNT', { count: row.variants.length }).replace(/^\+/, '')}`
+              : localizeCatalogLabel(row.category, lang),
             itemLevel: flavor === 'retail' ? row.itemLevel : row.reqLevel ?? row.itemLevel,
             unitPrice: row.minPrice,
             quantity: row.totalQty,
@@ -1771,7 +1826,7 @@ export function App() {
               <MarketAnalyticsPanel
                 variant="mobile"
                 flavor={flavor}
-                eraLabel={flavorConfig.shortLabel}
+                eraLabel={localizeFlavorShort(flavor)}
                 marketLabel={activePartitionLabel}
                 faction={faction}
                 analytics={marketAnalytics}
@@ -1788,18 +1843,18 @@ export function App() {
           }}
         />
         <dialog ref={mobileRealmPicker} className="ms-modal ms-m-realm-picker" aria-labelledby="mobile-realm-title">
-          <h2 id="mobile-realm-title">Edition and market</h2>
-          <label htmlFor="mobile-edition">Edition</label>
+          <h2 id="mobile-realm-title">{partitionLabel}</h2>
+          <label htmlFor="mobile-edition">{t('GAME_ERA_ARIA')}</label>
           <select id="mobile-edition" className="ms-select" value={flavor} onChange={(event) => {
             if (isFlavorId(event.target.value)) selectFlavor(event.target.value);
           }}>
-            {FLAVOR_IDS.map((id) => <option key={id} value={id}>{FLAVORS[id].shortLabel}</option>)}
+            {FLAVOR_IDS.map((id) => <option key={id} value={id}>{localizeFlavorShort(id)}</option>)}
           </select>
           <label htmlFor="mobile-market">{partitionLabel}</label>
           <select id="mobile-market" className="ms-select" value={partitionKey} onChange={(event) => choosePartition(event.target.value)}>
-            {partitionOptions.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            {partitionOptions.map(({ key, label }) => <option key={key} value={key}>{localizePartitionLabel(label)}</option>)}
           </select>
-          <button type="button" className="ms-btn ms-btn-primary" onClick={() => mobileRealmPicker.current?.close()}>Done</button>
+          <button type="button" className="ms-btn ms-btn-primary" onClick={() => mobileRealmPicker.current?.close()}>{t('AH_CLOSE')}</button>
         </dialog>
         {itemDetails}
       </div>
@@ -1860,10 +1915,10 @@ export function App() {
                   </svg>
                   <span>{t('DOWNLOAD_LABEL')}</span>
                 </a>
-                <LanguageSelect />
+                <LanguageSelect onSelectPreference={handleSelectLanguagePreference} />
                 {harborUrl && (
                   <button type="button" className="ms-btn ms-btn-primary ms-enter-azeroth" onClick={toggleExplore}>
-                    {activeTab === 'explore' ? 'Exit Azeroth' : 'Enter Azeroth'}
+                    {activeTab === 'explore' ? t('PROF_EXIT') : t('HARBOR_MAP_ARIA')}
                   </button>
                 )}
               </div>
@@ -1872,9 +1927,9 @@ export function App() {
                   href="/azerothexperience/"
                   className="ms-btn ms-btn-ghost ms-btn-xs"
                   data-testid="azeroth-experience-link"
-                  title="Switch to the interactive Azeroth Experience HUD"
+                  title={t('SWITCH_TO_AZEROTH')}
                 >
-                  Switch to Azeroth Experience
+                  {t('SWITCH_TO_AZEROTH')}
                 </a>
                 {auth.authenticated && auth.user ? (
                 <>
@@ -1887,7 +1942,7 @@ export function App() {
                     data-testid="logout-btn"
                     onClick={() => void handleLogout()}
                   >
-                    Logout
+                    {t('HUD_LOG_OUT')}
                   </button>
                 </>
               ) : capabilities.oauth ? (
@@ -1896,7 +1951,7 @@ export function App() {
                   className="ms-btn ms-btn-bnet"
                   data-testid="bnet-login-btn"
                 >
-                  Login with Battle.net
+                  {t('DEAL_LOGIN_BNET')}
                 </a>
               ) : null}
               </div>
@@ -1907,10 +1962,9 @@ export function App() {
             <div
               className="ms-flavor-tabs"
               role="tablist"
-              aria-label="World of Warcraft Release Candidates"
+              aria-label={t('GAME_ERA_ARIA')}
             >
               {FLAVOR_IDS.map((fId) => {
-                const cfg = FLAVORS[fId];
                 const isActive = fId === flavor;
 
   const isWip = fId === 'anniversary' || fId === 'classicEra';
@@ -1924,7 +1978,7 @@ export function App() {
                     className={`ms-flavor-tab ${isActive ? 'is-active' : ''} ${isWip ? 'is-wip' : ''}`}
                     onClick={() => selectFlavor(fId)}
                   >
-                    {cfg.shortLabel}
+                    {localizeFlavorShort(fId)}
                   </button>
                 );
               })}
@@ -1998,13 +2052,13 @@ export function App() {
         )}
         {indexError && activeTab !== 'explore' && (
           <div className="ms-alert-error" role="alert">
-            Dataset index unavailable: {indexError}{' '}
+            {fmt('AH_UNABLE_LOAD_INDEX', { error: indexError })}{' '}
             <button
               type="button"
               className="ms-btn ms-btn-ghost ms-btn-xs"
               onClick={() => void loadIndex()}
             >
-              Retry
+              {t('AH_RETRY_BTN')}
             </button>
           </div>
         )}
@@ -2028,8 +2082,8 @@ export function App() {
                   {partitionOptions.map((p) => (
                     <option key={p.key} value={p.key}>
                       {flavor === 'forever' || p.label === p.key
-                        ? `${p.label} (${p.entryCount.toLocaleString()})`
-                        : `${p.label} (${p.key}) (${p.entryCount.toLocaleString()})`}
+                        ? `${localizePartitionLabel(p.label)} (${formatInt(p.entryCount, lang)})`
+                        : `${localizePartitionLabel(p.label)} (${p.key}) (${formatInt(p.entryCount, lang)})`}
                     </option>
                   ))}
                 </select>
@@ -2043,7 +2097,7 @@ export function App() {
                     data-testid="auction-search-input"
                     type="search"
                     className="ms-input"
-                    placeholder='Item name or ID'
+                    placeholder={t('SEARCH_PLACEHOLDER')}
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
@@ -2068,7 +2122,7 @@ export function App() {
               </div>
 
               <div className="ms-field-group ms-field-levels">
-                <label htmlFor="min-level-input">{flavor === 'retail' ? 'Item level' : 'Level range'}</label>
+                <label htmlFor="min-level-input">{flavor === 'retail' ? t('LEVEL_ITEM') : t('AH_LEVEL_RANGE')}</label>
                 <div className="ms-inline-row">
                   <input
                     id="min-level-input"
@@ -2077,6 +2131,7 @@ export function App() {
                     min={1}
                     max={999}
                     placeholder={t('LEVEL_MIN')}
+                    aria-label={t('LEVEL_MIN_ARIA')}
                     className="ms-input ms-input-lvl"
                     value={minLevel}
                     onChange={(e) => {
@@ -2141,7 +2196,7 @@ export function App() {
                     <option value="minPrice">{t('SORT_UNIT_PRICE')}</option>
                     <option value="maxPrice">{t('SORT_MAX_PRICE')}</option>
                     <option value="quality">{t('RARITY')}</option>
-                    <option value="level">{flavor === 'retail' ? 'Item level' : 'Level'}</option>
+                    <option value="level">{flavor === 'retail' ? t('SORT_ITEM_LEVEL') : t('SORT_LEVEL')}</option>
                     <option value="totalQty">{t('SORT_AVAILABLE')}</option>
                     <option value="listings">{t('SORT_LISTINGS')}</option>
                     <option value="name">{t('SORT_NAME')}</option>
@@ -2150,7 +2205,7 @@ export function App() {
                   <button
                     type="button"
                     className="ms-btn ms-btn-secondary"
-                    aria-label={`Sort direction ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
+                    aria-label={sortDir === 'asc' ? t('SORT_DIR_ASC') : t('SORT_DIR_DESC')}
                     onClick={() =>
                       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
                     }
@@ -2164,33 +2219,33 @@ export function App() {
                     onClick={resetAhFilters}
                     disabled={!hasActiveFilters}
                   >
-                    Reset
+                    {t('AH_RESET')}
                   </button>
                 </div>
               </div>
             </div>
 
             <div className="ms-market-bar">
-              {marketTabs('', 'Market')}
+              {marketTabs('', t('INSIGHTS_COL_MARKET'))}
 
               <div className="ms-stats-strip">
                 {activeBlockMeta && (
                   <span className="ms-capture-time">
-                    {archivedBlock ? 'Archive' : 'Updated'}{' '}
                     <time dateTime={new Date(activeBlockMeta.timestamp * 1000).toISOString()}>
-                      {captureDate.format(activeBlockMeta.timestamp * 1000)}
+                      {fmt('TIMESTAMP_UPDATED', { date: formatCaptureDate(activeBlockMeta.timestamp * 1000, lang) })}
                     </time>
                   </span>
                 )}
                 {isSimulated && <span className="ms-badge ms-badge-simulated">{t('SIMULATED')}</span>}
                 <button type="button" className="ms-btn ms-btn-ghost ms-btn-xs"
+                  title={t('REFRESH_MARKET_TITLE')}
                   disabled={refreshingIndex} onClick={() => void loadIndex()}>
-                  {refreshingIndex ? 'Refreshing…' : 'Refresh'}
+                  {refreshingIndex ? t('GLS_REFRESHING') : t('GLS_REFRESH')}
                 </button>
                 {indexCheckedAt && (
                   <span className="ms-capture-time">
-                    Checked <time data-testid="dataset-checked-at" dateTime={new Date(indexCheckedAt).toISOString()}>
-                      {checkedDate.format(indexCheckedAt)}
+                    <time data-testid="dataset-checked-at" dateTime={new Date(indexCheckedAt).toISOString()}>
+                      {fmt('TIMESTAMP_CHECKED', { date: formatCheckedDate(indexCheckedAt, lang) })}
                     </time>
                   </span>
                 )}
@@ -2208,7 +2263,7 @@ export function App() {
                       <option value="">{t('LATEST_MARKET')}</option>
                       {flavorBlocks.map((block) => (
                         <option key={block.path} value={block.path}>
-                          {checkedDate.format(block.timestamp * 1000)}{block.simulated ? ' · Simulated' : ''}
+                          {formatCheckedDate(block.timestamp * 1000, lang)}{block.simulated ? ` · ${t('SIMULATED')}` : ''}
                           {block.isLegacyPath ? ' · Legacy' : ''}
                         </option>
                       ))}
@@ -2230,7 +2285,7 @@ export function App() {
                   <span className="ms-category-label">{t('CATEGORIES_LABEL')}</span>
                   <button type="button" className="ms-category-toggle" aria-controls="auction-categories"
                     aria-expanded={mobileCategoriesOpen} onClick={() => setMobileCategoriesOpen((open) => !open)}>
-                    {ahCategory === 'all' ? 'Categories' : eraCategories.find((category) => category.id === ahCategory)?.label ?? 'Unclassified'}
+                    {ahCategory === 'all' ? t('CATEGORIES_LABEL') : eraCategories.find((category) => category.id === ahCategory)?.label ?? t('UNCLASSIFIED')}
                   </button>
                   {ahCategory !== 'all' && (
                     <button
@@ -2242,7 +2297,7 @@ export function App() {
                         setPage(1);
                       }}
                     >
-                      All
+                      {t('AH_ALL')}
                     </button>
                   )}
                 </div>
@@ -2258,7 +2313,7 @@ export function App() {
                         setPage(1);
                       }}
                     >
-                      <span>All Categories</span>
+                      <span>{t('AHJ_ALL_CATEGORIES')}</span>
                     </button>
                   </li>
                   {[...eraCategories, { id: 'unclassified', label: t('UNCLASSIFIED'), subCategories: [] }].map((cat) => {
@@ -2286,7 +2341,7 @@ export function App() {
                         >
                           <span>{cat.label}</span>
                           {count > 0 && (
-                            <span className="ms-ah-cat-count">{count}</span>
+                            <span className="ms-ah-cat-count">{formatInt(count, lang)}</span>
                           )}
                         </button>
                         {isCatActive &&
@@ -2316,7 +2371,7 @@ export function App() {
                                       <span>{sub.label}</span>
                                       {subCount > 0 && (
                                         <span className="ms-ah-cat-count">
-                                          {subCount}
+                                          {formatInt(subCount, lang)}
                                         </span>
                                       )}
                                     </button>
@@ -2335,12 +2390,16 @@ export function App() {
               <div className="ms-ah-results">
                 {(flavor === 'anniversary' || flavor === 'classicEra') && (
                   <div className="ms-sticky-note" role="note">
-                    <strong>{flavorConfig.shortLabel} — Data Collection In Progress</strong>
-                    Blizzard does not provide a public Auction House API for {flavorConfig.shortLabel}.
-                    We&apos;re working on a community addon method to gather and sync auction data from players.
+                    <strong>{fmt('AH_LIVE_DATASET_SOON', { flavor: localizeFlavorShort(flavor) })}</strong>
+                    {fmt('AH_WORK_IN_PROGRESS_WIP', {
+                      era: themeMeta.eraBadge,
+                      forever: localizeFlavorShort('forever'),
+                      classic: localizeFlavorShort('classic'),
+                      retail: localizeFlavorShort('retail'),
+                    })}
                   </div>
                 )}
-                  <div className="ms-table-wrap ms-auction-table-wrap" tabIndex={0} aria-label="Auction listings">
+                  <div className="ms-table-wrap ms-auction-table-wrap" tabIndex={0} aria-label={t('AH_TABLE_ARIA')}>
                     <table className="ms-table" data-testid="auction-table">
                       <thead>
                         <tr>
@@ -2351,7 +2410,7 @@ export function App() {
                               onClick={() => toggleColumnSort('name', 'asc')}
                             >
                               <span>
-                                {flavor === 'retail' ? 'Name' : 'Rarity / Item'}
+                                {flavor === 'retail' ? t('AH_NAME') : t('AH_COL_ITEM')}
                               </span>
                               {sortBy === 'name' && (
                                 <span className="ms-sort-arrow">
@@ -2367,7 +2426,7 @@ export function App() {
                               onClick={() => toggleColumnSort('level', 'desc')}
                             >
                               <span>
-                                {flavor === 'retail' ? 'iLvl' : 'Lvl'}
+                                {flavor === 'retail' ? t('AH_COL_ILVL') : t('AH_LVL')}
                               </span>
                               {sortBy === 'level' && (
                                 <span className="ms-sort-arrow">
@@ -2378,7 +2437,7 @@ export function App() {
                           </th>
                           <th className="ms-col-cat">
                             <button type="button" className="ms-th-sort" onClick={() => toggleColumnSort('category')}>
-                              Category {sortBy === 'category' && (sortDir === 'asc' ? '▲' : '▼')}
+                              {t('SORT_CATEGORY')} {sortBy === 'category' && (sortDir === 'asc' ? '▲' : '▼')}
                             </button>
                           </th>
                           <th className="ms-col-price">
@@ -2388,7 +2447,7 @@ export function App() {
                               onClick={() => toggleColumnSort('minPrice', 'asc')}
                             >
                               <span>
-                                Unit Price
+                                {t('SORT_UNIT_PRICE')}
                               </span>
                               {sortBy === 'minPrice' && (
                                 <span className="ms-sort-arrow">
@@ -2403,7 +2462,7 @@ export function App() {
                               className="ms-th-sort"
                               onClick={() => toggleColumnSort('maxPrice', 'asc')}
                             >
-                              <span>High Price</span>
+                              <span>{t('AH_COL_HIGH_PRICE')}</span>
                               {sortBy === 'maxPrice' && (
                                 <span className="ms-sort-arrow">
                                   {sortDir === 'asc' ? '▲' : '▼'}
@@ -2417,7 +2476,7 @@ export function App() {
                               className="ms-th-sort"
                               onClick={() => toggleColumnSort('totalQty', 'desc')}
                             >
-                              <span>Quantity</span>
+                              <span>{t('AH_COL_QUANTITY')}</span>
                               {sortBy === 'totalQty' && (
                                 <span className="ms-sort-arrow">
                                   {sortDir === 'asc' ? '▲' : '▼'}
@@ -2431,7 +2490,7 @@ export function App() {
                               className="ms-th-sort"
                               onClick={() => toggleColumnSort('listings', 'desc')}
                             >
-                              <span>Listings</span>
+                              <span>{t('AH_COL_LISTINGS')}</span>
                               {sortBy === 'listings' && (
                                 <span className="ms-sort-arrow">
                                   {sortDir === 'asc' ? '▲' : '▼'}
@@ -2468,8 +2527,8 @@ export function App() {
                                     </a>
                                     <span className="ms-muted ms-mono">
                                       {row.isPetCage
-                                        ? `Pet Cage • Species #${row.petSpeciesId}`
-                                        : `#${row.itemKey}${row.variants ? ` · ${row.variants.length} variants` : ''}`}
+                                        ? fmt('AH_PET_CAGE_SUB', { id: row.petSpeciesId ?? 0 })
+                                        : `#${row.itemKey}${row.variants ? ` · ${fmt('AH_VARIANTS_COUNT', { count: row.variants.length }).replace(/^\+/, '')}` : ''}`}
                                     </span>
                                   </div>
                                 </div>
@@ -2478,7 +2537,7 @@ export function App() {
                                 {displayLvl ?? '—'}
                               </td>
                               <td className="ms-col-cat">
-                                {row.subCategory || row.category}
+                                {localizeCatalogLabel(row.subCategory || row.category, lang)}
                               </td>
                               <td className="ms-col-price">
                                 <CopperDisplay copper={row.minPrice} />
@@ -2487,17 +2546,17 @@ export function App() {
                                 <CopperDisplay copper={row.maxPrice} />
                               </td>
                               <td className="ms-col-qty">
-                                {row.totalQty.toLocaleString('en-US')}
+                                {formatInt(row.totalQty, lang)}
                               </td>
                               <td className="ms-col-listings">
-                                {row.listings.toLocaleString('en-US')}
+                                {formatInt(row.listings, lang)}
                               </td>
                             </tr>
                           );
                         })}
                       </tbody>
                       {(marketLoading || (snapshotSummary && rowsReadyPath !== selectedBlockPath)) && (
-                        <tfoot><tr><td colSpan={7} role="status">Loading auction listings…</td></tr></tfoot>
+                        <tfoot><tr><td colSpan={7} role="status">{t('AH_LOADING_LISTINGS')}</td></tr></tfoot>
                       )}
                       {snapshotError && (
                         <tfoot><tr><td colSpan={7}><div className="ms-alert-error" role="alert">{snapshotError}</div></td></tr></tfoot>
@@ -2506,15 +2565,15 @@ export function App() {
                         <tfoot><tr><td colSpan={7}>
                           <div className="ms-empty-box" data-testid="empty-market-state" role="status">
                             <p>
-                              <strong>{nameLookupPending ? 'Looking up item names…' : 'No matching auctions'}</strong>{' '}
-                              for {flavorConfig.shortLabel} / {activePartitionLabel} / {faction}.
+                              <strong>{nameLookupPending ? t('AH_LOOKING_UP_NAMES') : t('AH_NO_MATCHING_AUCTIONS')}</strong>{' '}
+                              {fmt('AH_FOR_MARKET', { market: `${localizeFlavorShort(flavor)} / ${activePartitionLabel} / ${localizeFactionName(faction)}` })}.
                             </p>
                             <p className="ms-muted">
                               {hasActiveFilters
-                                ? 'Try clearing your search, level range, category, or rarity filter.'
+                                ? t('AH_CLEAR_FILTERS_HINT')
                                 : marketEmptyMessage}
                             </p>
-                            {currentLookup?.failed && <p className="ms-muted">Wowhead name lookup is unavailable. You can still search by item ID.</p>}
+                            {currentLookup?.failed && <p className="ms-muted">{t('TOOLTIP_UNAVAILABLE')}</p>}
                           </div>
                         </td></tr></tfoot>
                       )}
@@ -2525,9 +2584,12 @@ export function App() {
 
             <div className="ms-pagination">
               <span className="ms-muted">
-                Page {page} of {totalPages} ({totalCount.toLocaleString('en-US')}{' '}
-                matching items)
-                {marketCapture?.status === 'partial' && ' · Partial capture'}
+                {fmt('AH_PAGINATION_SUMMARY', {
+                  page: formatInt(page, lang),
+                  totalPages: formatInt(totalPages, lang),
+                  totalItems: formatInt(totalCount, lang),
+                })}
+                {marketCapture?.status === 'partial' && ` · ${t('AH_PARTIAL_CAPTURE')}`}
               </span>
               <div className="ms-inline-row">
                 <button
@@ -2537,7 +2599,7 @@ export function App() {
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  Previous
+                  {t('AH_PREV')}
                 </button>
                 <button
                   type="button"
@@ -2546,7 +2608,7 @@ export function App() {
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 >
-                  Next
+                  {t('AH_NEXT')}
                 </button>
               </div>
             </div>
@@ -2571,21 +2633,21 @@ export function App() {
                       {partitionOptions.map((p) => (
                         <option key={p.key} value={p.key}>
                           {flavor === 'forever' || p.label === p.key
-                            ? `${p.label} (${p.entryCount.toLocaleString()})`
-                            : `${p.label} (${p.key}) (${p.entryCount.toLocaleString()})`}
+                            ? `${localizePartitionLabel(p.label)} (${formatInt(p.entryCount, lang)})`
+                            : `${localizePartitionLabel(p.label)} (${p.key}) (${formatInt(p.entryCount, lang)})`}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  {marketTabs('analytics-', 'Market')}
+                  {marketTabs('analytics-', t('INSIGHTS_COL_MARKET'))}
                 </div>
 
                 {activeBlockMeta && (
                   <span className="ms-capture-time">
-                    {archivedBlock ? 'Archive' : 'Latest'}{' '}
+                    {archivedBlock ? t('AN_MODE_DATE') : t('AHJ_LATEST')}{' '}
                     <time dateTime={new Date(activeBlockMeta.timestamp * 1000).toISOString()}>
-                      {captureDate.format(activeBlockMeta.timestamp * 1000)}
+                      {formatCaptureDate(activeBlockMeta.timestamp * 1000, lang)}
                     </time>
                   </span>
                 )}
@@ -2594,16 +2656,20 @@ export function App() {
 
             {(flavor === 'anniversary' || flavor === 'classicEra') && (
               <div className="ms-sticky-note" role="note">
-                <strong>{flavorConfig.shortLabel} — Data Collection In Progress</strong>
-                Blizzard does not provide a public Auction House API for {flavorConfig.shortLabel}.
-                We&apos;re working on a community addon method to gather and sync auction data from players.
+                <strong>{fmt('AH_LIVE_DATASET_SOON', { flavor: localizeFlavorShort(flavor) })}</strong>
+                {fmt('AH_WORK_IN_PROGRESS_WIP', {
+                  era: themeMeta.eraBadge,
+                  forever: localizeFlavorShort('forever'),
+                  classic: localizeFlavorShort('classic'),
+                  retail: localizeFlavorShort('retail'),
+                })}
               </div>
             )}
 
             {isCraftVisible ? craftPanel : <MarketAnalyticsPanel
               variant="desktop"
               flavor={flavor}
-              eraLabel={flavorConfig.shortLabel}
+              eraLabel={localizeFlavorShort(flavor)}
               marketLabel={activePartitionLabel}
               faction={faction}
               analytics={marketAnalytics}

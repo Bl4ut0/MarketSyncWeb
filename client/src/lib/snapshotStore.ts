@@ -1,7 +1,12 @@
-import type { FlavorId, NormalizedSnapshot, WowheadTooltipMeta } from '@marketsync/shared';
+import {
+  normalizeTooltipCacheLocale,
+  type FlavorId,
+  type NormalizedSnapshot,
+  type WowheadTooltipMeta,
+} from '@marketsync/shared';
 
 const DB_NAME = 'marketsync_web_cache_v1';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_NAME = 'snapshots';
 const TOOLTIP_STORE_NAME = 'wowhead_tooltips';
 const MAX_MEMORY_ENTRIES = 6;
@@ -15,6 +20,7 @@ interface StoredRecord {
 
 interface StoredTooltipRecord {
   flavor: FlavorId;
+  locale: string;
   itemId: number;
   cachedAt: number;
   meta: WowheadTooltipMeta;
@@ -49,11 +55,11 @@ function openSnapshotDb(): Promise<IDBDatabase | null> {
           const store = db.createObjectStore(STORE_NAME, { keyPath: 'path' });
           store.createIndex('cachedAt', 'cachedAt', { unique: false });
         }
-        if (event.oldVersion < 3) {
+        if (event.oldVersion < 4) {
           if (db.objectStoreNames.contains(TOOLTIP_STORE_NAME)) {
             db.deleteObjectStore(TOOLTIP_STORE_NAME);
           }
-          db.createObjectStore(TOOLTIP_STORE_NAME, { keyPath: ['flavor', 'itemId'] });
+          db.createObjectStore(TOOLTIP_STORE_NAME, { keyPath: ['flavor', 'locale', 'itemId'] });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -214,10 +220,12 @@ export async function loadAllCachedTooltips(): Promise<
 export async function putCachedTooltips(
   flavor: FlavorId,
   entries: Array<{ itemId: number; meta: WowheadTooltipMeta }>,
+  locale?: string | null,
 ): Promise<void> {
   if (entries.length === 0) return;
   const db = await openSnapshotDb();
   if (!db) return;
+  const cacheLocale = normalizeTooltipCacheLocale(locale);
 
   await new Promise<void>((resolve) => {
     try {
@@ -227,6 +235,7 @@ export async function putCachedTooltips(
       for (const entry of entries) {
         store.put({
           flavor,
+          locale: cacheLocale,
           itemId: entry.itemId,
           cachedAt: now,
           meta: entry.meta,

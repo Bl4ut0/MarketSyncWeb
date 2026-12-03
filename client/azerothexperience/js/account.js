@@ -39,6 +39,7 @@ import {
   state,
 } from "./state.js";
 import { t } from "./i18n.js";
+import { getLanguagePreference, isLanguagePreference, setLanguagePreference } from "../../src/i18n/core.ts";
 import { playSfx } from "./utils.js";
 
 const PREFS_DEBOUNCE_MS = 2500;
@@ -240,11 +241,12 @@ export function parseUrlDeepLink() {
   }
 }
 
-/** Smart flexible WoW money parser matching addon parity ("4g 50s", "4g50", "450s", "4.5", "45000c"). */
+/** Smart flexible WoW money parser matching addon parity ("4g 50s", "4g50", "450s", "4.5", "4,5g", "45000c"). */
 export function parseFlexibleMoney(raw) {
   const clean = String(raw || "")
     .trim()
     .toLowerCase()
+    .replace(/(\d),(\d{1,2})(?![0-9,])/g, "$1.$2")
     .replace(/,/g, "");
   if (!clean) return 0;
 
@@ -365,6 +367,7 @@ function buildCloudPreferencesPayload() {
     defaultPartition: state.realm || null,
     defaultFaction: state.market || null,
     sceneId,
+    language: getLanguagePreference(),
     bagIcons: sanitizeBagIcons(state.bagIcons),
     favorites,
     bags,
@@ -385,6 +388,9 @@ export function hydrateCloudPreferences(prefs) {
   }
 
   state.account.preferences = prefs;
+  if (prefs.language && isLanguagePreference(prefs.language)) {
+    setLanguagePreference(prefs.language);
+  }
   if (Object.values(MARKET_PARAM_MAP).includes(prefs.defaultFaction)) {
     state.market = prefs.defaultFaction;
   }
