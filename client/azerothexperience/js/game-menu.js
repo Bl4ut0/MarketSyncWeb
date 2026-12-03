@@ -30,6 +30,7 @@ import {
   resolveBagIconSrc,
 } from "./data.js";
 import { openGlueScreen } from "./glue-screens.js";
+import { t } from "./i18n.js";
 import { initInterfaceTheme } from "./interface-theme.js";
 import { bringToFront, layoutHUD, makeDraggable, syncWindowVisibility } from "./layout.js";
 import { resolveItemIconSrc, snapshotClient } from "./live-engine.js";
@@ -68,12 +69,12 @@ let superConnectedSeq = 0;
 
 function formatDurationSince(tsMs) {
   const diffSec = Math.max(0, Math.floor((Date.now() - Number(tsMs || Date.now())) / 1000));
-  if (diffSec < 60) return "just now";
+  if (diffSec < 60) return t("GM_TIME_JUST_NOW");
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return t("GM_TIME_MINS_AGO", { mins });
   const hrs = Math.floor(mins / 60);
   const remMins = mins % 60;
-  return remMins > 0 ? `${hrs}h ${remMins}m ago` : `${hrs}h ago`;
+  return remMins > 0 ? t("GM_TIME_HRS_MINS_AGO", { hrs, mins: remMins }) : t("GM_TIME_HRS_AGO", { hrs });
 }
 
 function stopSuperConnectedPolling() {
@@ -119,7 +120,7 @@ function claimGmItem() {
   const existing = order.find((key) => state.bags[key].items.some((item) => item.itemKey === GM_ITEM.itemKey));
   const target = existing || order.find((key) => state.bags[key].items.length < state.bags[key].slots);
   if (!target) {
-    logGeneral("Your bags are full. Free a slot to claim the GM Island Pass.");
+    logGeneral(t("GM_BAGS_FULL_CLAIM"));
     return;
   }
   if (existing) {
@@ -128,7 +129,7 @@ function claimGmItem() {
     syncWindowVisibility();
   } else if (!addToActiveBag(GM_ITEM, target)) return;
 
-  logGeneral("Visit GM Island from the world map or use your GM Island Pass to travel there.");
+  logGeneral(t("GM_VISIT_ISLAND"));
 }
 
 // ==========================================================================
@@ -150,7 +151,7 @@ export function syncGameMenuState() {
       const charText = activeChar ? ` · ${formatCharacterDisplayName(activeChar)}` : "";
       subEl.textContent = `${tag}${charText}`;
     } else {
-      subEl.textContent = "Guest Mode · Starter Backpack";
+      subEl.textContent = t("GM_SUB_GUEST");
     }
   }
   if (changeCharBtn) changeCharBtn.hidden = !oauth;
@@ -158,12 +159,12 @@ export function syncGameMenuState() {
   if (adminBtn) {
     const owner = isSuperAdmin();
     adminBtn.hidden = !isAdminUser();
-    adminBtn.textContent = owner ? "Super Admin" : "Admin Panel";
-    if (owner) adminBtn.dataset.wowTooltipDetail = "Claim the GM Island Pass. Travel from the map or use the pass in your bag.";
+    adminBtn.textContent = owner ? t("GM_SUPER_ADMIN") : t("GM_ADMIN_PANEL");
+    if (owner) adminBtn.dataset.wowTooltipDetail = t("GM_TIP_CLAIM_PASS");
     else delete adminBtn.dataset.wowTooltipDetail;
   }
   if (gmPassBtn) gmPassBtn.hidden = !isAdminUser() || isSuperAdmin();
-  if (logoutBtn) logoutBtn.textContent = oauth ? "Log Out" : "Return to Login Gate";
+  if (logoutBtn) logoutBtn.textContent = oauth ? t("HUD_LOG_OUT") : t("GM_BTN_RETURN_LOGIN");
 }
 
 export function openGameMenuModal() {
@@ -203,7 +204,7 @@ export function renderBagCustomModal() {
   const sfxBtn = document.getElementById("bagCustomSfxToggle");
   if (sfxBtn) {
     sfxBtn.classList.toggle("active", Boolean(state.soundOn));
-    sfxBtn.textContent = state.soundOn ? "Sound Effects: ON" : "Sound Effects: Muted";
+    sfxBtn.textContent = state.soundOn ? t("GM_SFX_ON") : t("GM_SFX_MUTED");
   }
 
   const tabsWrap = document.getElementById("bagCustomSlotTabs");
@@ -217,17 +218,17 @@ export function renderBagCustomModal() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `gm-bag-tab${active ? " active" : ""}${locked ? " locked" : ""}`;
-      btn.title = locked ? "Log in with Battle.net to customize Bags 1–4" : `${bag.label} (${bag.slots} Slots)`;
+      btn.title = locked ? t("GM_TITLE_LOGIN_BAGS") : t("GM_TITLE_BAG_SLOTS", { label: bag.label, slots: bag.slots });
       btn.innerHTML = `
         <img src="${esc(resolveBagIconSrc(key, state.bagIcons?.[key], bag.defaultIcon))}" alt="" draggable="false" />
-        <span>${key === "backpack" ? "Backpack" : `${key.toUpperCase()} (${bag.slots})`}</span>
+        <span>${key === "backpack" ? t("GM_BAG_BACKPACK") : `${key.toUpperCase()} (${bag.slots})`}</span>
         ${locked ? `<span class="gm-lock-tag">🔒</span>` : ""}
       `;
       btn.addEventListener("click", () => {
         playSfx("click");
         bagCustomErrorMsg = "";
         if (locked) {
-          promptLoginModal("Customize Extra Bags & Icons");
+          promptLoginModal(t("GM_LOGIN_FEATURE_BAGS"));
           return;
         }
         selectedBagCustomKey = key;
@@ -241,8 +242,8 @@ export function renderBagCustomModal() {
   const hintEl = document.getElementById("bagCustomHint");
   if (hintEl) {
     hintEl.textContent = guest
-      ? `Customizing ${activeBagObj.label} (local session). Log in with Battle.net to equip 14 / 16 / 20 slot bags in Bags 1–4 & sync to cloud.`
-      : `Selected: ${activeBagObj.label} (${activeBagObj.items.length}/${activeBagObj.slots} slots used) — synced to your Battle.net preferences.`;
+      ? t("GM_HINT_GUEST", { label: activeBagObj.label })
+      : t("GM_HINT_SELECTED", { label: activeBagObj.label, used: activeBagObj.items.length, slots: activeBagObj.slots });
   }
 
   const errEl = document.getElementById("bagCustomError");
@@ -257,7 +258,7 @@ export function renderBagCustomModal() {
     typeSection.hidden = false;
     typeGrid.innerHTML = "";
     if (selectedBagCustomKey === "backpack") {
-      typeGrid.innerHTML = `<div class="gm-bag-fixed-note">Starter Backpack is fixed at 16 slots. ${guest ? "Log in with Battle.net to customize Bags 1–4 sizes." : "Select BAG1–BAG4 above to swap between 14, 16, and 20 slot bags."}</div>`;
+      typeGrid.innerHTML = `<div class="gm-bag-fixed-note">${guest ? t("GM_BAG_FIXED_GUEST") : t("GM_BAG_FIXED_SELECT")}</div>`;
     } else {
       BAG_TYPE_PRESETS.forEach((preset) => {
         const isCurrent = activeBagObj.presetId === preset.id;
@@ -267,27 +268,27 @@ export function renderBagCustomModal() {
         card.className = `gm-bag-type-card${isCurrent ? " active" : ""}`;
         card.disabled = tooSmall;
         card.title = tooSmall
-          ? `Cannot equip ${preset.slots}-slot bag while ${activeBagObj.items.length} items are inside`
-          : `${preset.label} (${preset.slots} Slots)`;
+          ? t("GM_TITLE_CANNOT_EQUIP", { slots: preset.slots, count: activeBagObj.items.length })
+          : t("GM_TITLE_BAG_SLOTS", { label: preset.label, slots: preset.slots });
         card.innerHTML = `
           <img src="${esc(preset.iconSrc)}" alt="" draggable="false" />
           <div class="gm-bag-type-meta">
             <div class="gm-bag-type-name">${esc(preset.label)}</div>
-            <div class="gm-bag-type-slots">${tooSmall ? `Need ≤${preset.slots} items` : `${preset.slots} Slots`}</div>
+            <div class="gm-bag-type-slots">${tooSmall ? t("GM_BAG_NEED_ITEMS", { slots: preset.slots }) : t("GM_BAG_SLOT_COUNT", { slots: preset.slots })}</div>
           </div>
         `;
         card.addEventListener("click", () => {
           playSfx("click");
           const result = applyBagPresetToState(selectedBagCustomKey, preset.id);
           if (!result.ok) {
-            bagCustomErrorMsg = result.error || "Unable to equip bag.";
+            bagCustomErrorMsg = result.error || t("GM_ERR_EQUIP_BAG");
             renderBagCustomModal();
             return;
           }
           bagCustomErrorMsg = "";
           bus.emit("bag:changed");
           bus.emit("bagIcons:changed");
-          logGeneral(`Equipped ${preset.label} (${preset.slots} slots) in ${selectedBagCustomKey.toUpperCase()}.`);
+          logGeneral(t("GM_LOG_EQUIPPED", { label: preset.label, slots: preset.slots, bag: selectedBagCustomKey.toUpperCase() }));
           if (isOAuth()) void saveCloudPreferencesNow();
           renderBagCustomModal();
         });
@@ -322,7 +323,7 @@ export function renderBagCustomModal() {
         state.bagIcons = { ...(state.bagIcons || {}), [selectedBagCustomKey]: preset.id };
         applyBagIconsToState();
         bus.emit("bagIcons:changed");
-        logGeneral(`Updated ${activeBagObj.label} icon to ${preset.label}.`);
+        logGeneral(t("GM_LOG_ICON_SET", { label: activeBagObj.label, icon: preset.label }));
         if (isOAuth()) void saveCloudPreferencesNow();
         renderBagCustomModal();
       });
@@ -416,7 +417,7 @@ function renderCatalogResults(results, statusText = "") {
   const targetBag = state.bags[targetBagKey];
 
   if (!results || results.length === 0) {
-    listEl.innerHTML = `<div class="gm-empty">No matching World of Warcraft items found. Try another item name or numeric Item ID.</div>`;
+    listEl.innerHTML = `<div class="gm-empty">${t("GM_CATALOG_NO_MATCH")}</div>`;
     return;
   }
 
@@ -427,8 +428,8 @@ function renderCatalogResults(results, statusText = "") {
     const icoSrc = ahMatch ? resolveItemIconSrc(ahMatch) : (entry.iconUrl || resolveItemIconSrc(entry));
     const alreadyInBag = Boolean(targetBag?.items?.some((i) => i.name === entry.name));
     const ahBadgeHtml = ahMatch && ahMatch.minPrice > 0
-      ? `<span class="gm-ah-price" title="Current AH Min Price">${formatMoneyHTML(ahMatch.minPrice, true)}</span>`
-      : `<span class="gm-ah-unlisted">Not on AH</span>`;
+      ? `<span class="gm-ah-price" title="${esc(t("GM_TITLE_AH_MIN"))}">${formatMoneyHTML(ahMatch.minPrice, true)}</span>`
+      : `<span class="gm-ah-unlisted">${t("GM_NOT_ON_AH")}</span>`;
 
     const row = document.createElement("div");
     row.className = "gm-item-row";
@@ -436,11 +437,11 @@ function renderCatalogResults(results, statusText = "") {
       <img class="gm-item-ico" src="${esc(icoSrc)}" alt="" style="border-color:${qColor}" draggable="false" />
       <div class="gm-item-meta">
         <div class="gm-item-name" style="color:${qColor}">${esc(entry.name)}</div>
-        <div class="gm-item-sub">ID #${entry.itemId} · ${esc(entry.category || "Item")}</div>
+        <div class="gm-item-sub">${t("GM_ITEM_ID_LINE", { id: entry.itemId, category: esc(entry.category || t("GM_ITEM_FALLBACK")) })}</div>
       </div>
       <div class="gm-item-right">
         ${ahBadgeHtml}
-        <button type="button" class="gm-add-bag-btn"${alreadyInBag ? " disabled" : ""}>${alreadyInBag ? "In Bag" : "Add to Bag"}</button>
+        <button type="button" class="gm-add-bag-btn"${alreadyInBag ? " disabled" : ""}>${alreadyInBag ? t("GM_BTN_IN_BAG") : t("GM_BTN_ADD_TO_BAG")}</button>
       </div>
     `;
 
@@ -464,7 +465,7 @@ function renderCatalogResults(results, statusText = "") {
       const added = addToActiveBag(payload, selectedKey);
       if (added) {
         syncCatalogTargetBagOptions(selectedKey);
-        renderCatalogResults(currentSearchResults, `Added "${entry.name}" to ${state.bags[selectedKey]?.label || "Backpack"}.`);
+        renderCatalogResults(currentSearchResults, t("GM_LOG_ADDED", { name: entry.name, bag: state.bags[selectedKey]?.label || t("GM_BAG_BACKPACK") }));
       }
     });
 
@@ -483,7 +484,7 @@ async function runItemCatalogSearch(rawQuery) {
       if (seed) merged.set(id, entryFromSeed(id, seed));
     }
     currentSearchResults = Array.from(merged.values());
-    renderCatalogResults(currentSearchResults, `Popular Azeroth items (${currentSearchResults.length}) — search any WoW item name or ID above.`);
+    renderCatalogResults(currentSearchResults, t("GM_STATUS_POPULAR", { count: currentSearchResults.length }));
     return;
   }
 
@@ -525,7 +526,7 @@ async function runItemCatalogSearch(rawQuery) {
   }
 
   currentSearchResults = Array.from(merged.values()).slice(0, 50);
-  renderCatalogResults(currentSearchResults, "Searching full World of Warcraft item catalog...");
+  renderCatalogResults(currentSearchResults, t("GM_STATUS_SEARCHING"));
 
   // 3. Exact numeric Item ID hydration via Wowhead/Worker
   if (exactNumericId && exactNumericId > 0) {
@@ -541,8 +542,8 @@ async function runItemCatalogSearch(rawQuery) {
     renderCatalogResults(
       currentSearchResults,
       currentSearchResults.length > 0
-        ? `Showing ${currentSearchResults.length} match${currentSearchResults.length === 1 ? "" : "es"} for Item #${exactNumericId}`
-        : `No item metadata found for ID #${exactNumericId}.`,
+        ? t("GM_STATUS_ID_RESULTS", { id: exactNumericId, count: currentSearchResults.length })
+        : t("GM_STATUS_NO_METADATA", { id: exactNumericId }),
     );
     return;
   }
@@ -575,7 +576,7 @@ async function runItemCatalogSearch(rawQuery) {
     currentSearchResults = Array.from(merged.values()).slice(0, 50);
     renderCatalogResults(
       currentSearchResults,
-      `Found ${currentSearchResults.length} item${currentSearchResults.length === 1 ? "" : "s"} across ${state.flavor} catalog.`,
+      t("GM_STATUS_CATALOG", { count: currentSearchResults.length, flavor: state.flavor }),
     );
 
     if (idsToHydrate.length > 0) {
@@ -591,14 +592,14 @@ async function runItemCatalogSearch(rawQuery) {
         currentSearchResults = Array.from(merged.values()).slice(0, 50);
         renderCatalogResults(
           currentSearchResults,
-          `Found ${currentSearchResults.length} item${currentSearchResults.length === 1 ? "" : "s"} across ${state.flavor} catalog.`,
+          t("GM_STATUS_CATALOG", { count: currentSearchResults.length, flavor: state.flavor }),
         );
       } catch (_) {}
     }
   } else {
     renderCatalogResults(
       currentSearchResults,
-      `Showing ${currentSearchResults.length} local matches (enter 2+ characters to search full WoW catalog).`,
+      t("GM_STATUS_LOCAL", { count: currentSearchResults.length }),
     );
   }
 }
@@ -633,16 +634,16 @@ function setAdminStatus(text = "", kind = "") {
 }
 
 async function renderAdminReportsTab(bodyEl) {
-  bodyEl.innerHTML = `<div class="gm-empty">Loading reports...</div>`;
+  bodyEl.innerHTML = `<div class="gm-empty">${t("GM_LOADING_REPORTS")}</div>`;
   const res = await apiRequest(isSuperAdmin() ? "/api/admin/reports" : "/api/admin/reports?status=open");
   if (!bodyEl.isConnected) return;
   if (!res.ok) {
-    bodyEl.innerHTML = `<div class="gm-empty">${esc(res.error || "Unable to load reports.")}</div>`;
+    bodyEl.innerHTML = `<div class="gm-empty">${esc(res.error || t("GM_ERR_LOAD_REPORTS"))}</div>`;
     return;
   }
   const reports = Array.isArray(res.data) ? res.data : (res.data?.reports || []);
   if (reports.length === 0) {
-    bodyEl.innerHTML = `<div class="gm-empty">No chat reports in queue.</div>`;
+    bodyEl.innerHTML = `<div class="gm-empty">${t("GM_EMPTY_REPORTS")}</div>`;
     return;
   }
 
@@ -657,19 +658,19 @@ async function renderAdminReportsTab(bodyEl) {
       <div class="gm-admin-card-head">
         <span class="gm-pill reason">${esc(rep.reason)}</span>
         <span class="gm-pill status-${esc(rep.status || "open")}">${esc(rep.status || "open")}</span>
-        <span class="gm-admin-meta">Reported by <b>${esc(rep.reporterBattletag)}</b> · ${esc(formatIsoDate(rep.createdAt))}</span>
+        <span class="gm-admin-meta">${t("GM_REPORTED_BY", { reporter: `<b>${esc(rep.reporterBattletag)}</b>`, date: esc(formatIsoDate(rep.createdAt)) })}</span>
       </div>
       <div class="gm-admin-quote">
         <div><b>[${esc(rep.messageAuthor)}]</b>${rep.messageBattletag ? ` <span class="gm-muted">(${esc(rep.messageBattletag)})</span>` : ""} · <span class="gm-muted">${esc(rep.messageFlavor)} / ${esc(rep.messageFaction)}</span></div>
         <div class="gm-quote-text">${esc(rep.messageText)}</div>
-        ${rep.details ? `<div class="gm-quote-details">Reporter note: ${esc(rep.details)}</div>` : ""}
+        ${rep.details ? `<div class="gm-quote-details">${t("GM_REPORTER_NOTE", { details: esc(rep.details) })}</div>` : ""}
       </div>
       ${isResolved ? "" : `<div class="gm-admin-actions">
-        <button type="button" class="gm-xs-btn" data-rep-act="dismiss">Dismiss</button>
-        <button type="button" class="gm-xs-btn warn" data-rep-act="delete_message">Delete Msg</button>
-        <button type="button" class="gm-xs-btn" data-rep-act="mute_1h"${!hasTargetUser ? " disabled title=\"No linked user ID\"" : ""}>Mute 1h</button>
-        <button type="button" class="gm-xs-btn" data-rep-act="mute_24h"${!hasTargetUser ? " disabled title=\"No linked user ID\"" : ""}>Mute 24h</button>
-        <button type="button" class="gm-xs-btn danger" data-rep-act="ban"${!hasTargetUser ? " disabled title=\"No linked user ID\"" : ""}>Ban Account</button>
+        <button type="button" class="gm-xs-btn" data-rep-act="dismiss">${t("GM_BTN_DISMISS")}</button>
+        <button type="button" class="gm-xs-btn warn" data-rep-act="delete_message">${t("GM_BTN_DELETE_MSG")}</button>
+        <button type="button" class="gm-xs-btn" data-rep-act="mute_1h"${!hasTargetUser ? ` disabled title="${esc(t("GM_TITLE_NO_LINKED_USER"))}"` : ""}>${t("GM_BTN_MUTE_1H")}</button>
+        <button type="button" class="gm-xs-btn" data-rep-act="mute_24h"${!hasTargetUser ? ` disabled title="${esc(t("GM_TITLE_NO_LINKED_USER"))}"` : ""}>${t("GM_BTN_MUTE_24H")}</button>
+        <button type="button" class="gm-xs-btn danger" data-rep-act="ban"${!hasTargetUser ? ` disabled title="${esc(t("GM_TITLE_NO_LINKED_USER"))}"` : ""}>${t("GM_BTN_BAN")}</button>
       </div>`}
     `;
 
@@ -686,19 +687,19 @@ async function renderAdminReportsTab(bodyEl) {
       if (!bodyEl.isConnected) return;
       if (!result.ok) {
         buttons.forEach((control) => { control.disabled = false; });
-        setAdminStatus(result.error || "Could not update report.", "error");
+        setAdminStatus(result.error || t("GM_ERR_UPDATE_REPORT"), "error");
         return;
       }
       const target = rep.messageBattletag || rep.messageAuthor;
       const status = {
-        dismiss: "Report dismissed.",
-        delete_message: result.data?.messageDeleted ? `Deleted message #${rep.messageId}.` : "Report resolved.",
-        mute_1h: `Muted ${target} for 1 hour.`,
-        mute_24h: `Muted ${target} for 24 hours.`,
-        ban: `Banned ${target} and sent them to The Chair.`,
+        dismiss: t("GM_REPORT_DISMISSED"),
+        delete_message: result.data?.messageDeleted ? t("GM_DELETED_MSG", { id: rep.messageId }) : t("GM_REPORT_RESOLVED"),
+        mute_1h: t("GM_MUTED_1H", { target }),
+        mute_24h: t("GM_MUTED_24H", { target }),
+        ban: t("GM_BANNED_CHAIR", { target }),
       };
       if (action === "delete_message" && result.data?.messageDeleted) {
-        logGeneral(`Admin deleted Barrens Chat message #${rep.messageId}.`);
+        logGeneral(t("GM_LOG_ADMIN_DELETED", { id: rep.messageId }));
       }
       setAdminStatus(status[action], "ok");
       void renderAdminReportsTab(bodyEl);
@@ -712,16 +713,16 @@ async function renderAdminReportsTab(bodyEl) {
 }
 
 async function renderAdminModerationsTab(bodyEl, history = false) {
-  bodyEl.innerHTML = `<div class="gm-empty">Loading ${history ? "moderation history" : "active moderation"}…</div>`;
+  bodyEl.innerHTML = `<div class="gm-empty">${t(history ? "GM_LOADING_MOD_HISTORY" : "GM_LOADING_MOD_ACTIVE")}</div>`;
   const res = await apiRequest(history ? "/api/admin/moderations" : "/api/admin/moderations?activeOnly=1");
   if (!bodyEl.isConnected) return;
   if (!res.ok) {
-    bodyEl.innerHTML = `<div class="gm-empty">${esc(res.error || "Unable to load moderations.")}</div>`;
+    bodyEl.innerHTML = `<div class="gm-empty">${esc(res.error || t("GM_ERR_LOAD_MOD"))}</div>`;
     return;
   }
   const mods = Array.isArray(res.data) ? res.data : (res.data?.moderations || []);
   if (mods.length === 0) {
-    bodyEl.innerHTML = `<div class="gm-empty">${history ? "No moderation records." : "No active mutes or bans."}</div>`;
+    bodyEl.innerHTML = `<div class="gm-empty">${t(history ? "GM_EMPTY_MOD_HISTORY" : "GM_EMPTY_MOD_ACTIVE")}</div>`;
     return;
   }
 
@@ -733,20 +734,20 @@ async function renderAdminModerationsTab(bodyEl, history = false) {
     card.className = "gm-admin-card";
     const expired = mod.expiresAt != null && Number(mod.expiresAt) <= now;
     const active = !mod.revokedAt && !expired;
-    const status = mod.revokedAt ? "Revoked" : expired ? "Expired" : "Active";
-    const endText = mod.revokedAt ? `Revoked ${formatIsoDate(mod.revokedAt)}`
-      : mod.expiresAt ? `${expired ? "Expired" : "Expires"} ${formatIsoDate(mod.expiresAt)}`
-        : "Permanent";
+    const status = mod.revokedAt ? t("GM_STATUS_REVOKED") : expired ? t("GM_STATUS_EXPIRED") : t("GM_STATUS_ACTIVE");
+    const endText = mod.revokedAt ? t("GM_REVOKED_ON", { date: formatIsoDate(mod.revokedAt) })
+      : mod.expiresAt ? t(expired ? "GM_EXPIRED_ON" : "GM_EXPIRES_ON", { date: formatIsoDate(mod.expiresAt) })
+        : t("GM_PERMANENT");
     card.innerHTML = `
       <div class="gm-admin-card-head">
         <span class="gm-pill ${mod.action === "ban" ? "danger" : "warn"}">${esc(mod.action.toUpperCase())}</span>
         <strong>${esc(mod.targetBattletag || mod.targetUserId)}</strong>
         ${history ? `<span class="gm-pill ${active ? "status-actioned" : "status-dismissed"}">${status}</span>` : ""}
-        <span class="gm-admin-meta">${esc(endText)} · Issued by ${esc(mod.issuedBy)}${history ? ` · ${esc(formatIsoDate(mod.createdAt))}` : ""}</span>
+        <span class="gm-admin-meta">${esc(endText)} · ${t("GM_ISSUED_BY", { name: esc(mod.issuedBy) })}${history ? ` · ${esc(formatIsoDate(mod.createdAt))}` : ""}</span>
       </div>
       ${mod.reason ? `<div class="gm-quote-details">${esc(mod.reason)}</div>` : ""}
       ${active ? `<div class="gm-admin-actions">
-        <button type="button" class="gm-xs-btn" data-mod-revoke>Revoke</button>
+        <button type="button" class="gm-xs-btn" data-mod-revoke>${t("GM_BTN_REVOKE")}</button>
       </div>` : ""}
     `;
     card.querySelector("[data-mod-revoke]")?.addEventListener("click", async (event) => {
@@ -757,10 +758,10 @@ async function renderAdminModerationsTab(bodyEl, history = false) {
       if (!bodyEl.isConnected) return;
       if (!r.ok) {
         button.disabled = false;
-        setAdminStatus(r.error || "Could not revoke moderation.", "error");
+        setAdminStatus(r.error || t("GM_ERR_REVOKE_MOD"), "error");
         return;
       }
-      setAdminStatus(`Revoked ${mod.action} for ${mod.targetBattletag || mod.targetUserId}.`, "ok");
+      setAdminStatus(t("GM_REVOKED_FOR", { action: mod.action, target: mod.targetBattletag || mod.targetUserId }), "ok");
       void renderAdminModerationsTab(bodyEl, history);
     });
     list.appendChild(card);
@@ -774,18 +775,18 @@ async function renderAdminAnnouncementsTab(bodyEl) {
   bodyEl.innerHTML = `
     <form class="gm-admin-form" data-ann-form>
       <div class="gm-admin-form-row">
-        <input type="text" class="gm-input" data-ann-title maxlength="140" placeholder="Announcement title..." required />
-        <select class="gm-select" data-ann-cat aria-label="Category">
+        <input type="text" class="gm-input" data-ann-title maxlength="140" placeholder="${esc(t("GM_PH_ANN_TITLE"))}" required />
+        <select class="gm-select" data-ann-cat aria-label="${esc(t("GM_ARIA_CATEGORY"))}">
           ${ANNOUNCEMENT_CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c.charAt(0).toUpperCase() + c.slice(1))}</option>`).join("")}
         </select>
-        <label class="gm-check-inline"><input type="checkbox" data-ann-pin /> Pin</label>
+        <label class="gm-check-inline"><input type="checkbox" data-ann-pin /> ${t("GM_LABEL_PIN")}</label>
       </div>
-      <textarea class="gm-textarea" data-ann-body maxlength="2000" rows="3" placeholder="Write announcement details..." required></textarea>
+      <textarea class="gm-textarea" data-ann-body maxlength="2000" rows="3" placeholder="${esc(t("GM_PH_ANN_BODY"))}" required></textarea>
       <div class="gm-admin-form-actions">
-        <button type="submit" class="gm-btn-primary">Post Announcement</button>
+        <button type="submit" class="gm-btn-primary">${t("GM_BTN_POST_ANN")}</button>
       </div>
     </form>
-    <div class="gm-admin-list" data-ann-list><div class="gm-empty">Loading announcements...</div></div>
+    <div class="gm-admin-list" data-ann-list><div class="gm-empty">${t("GM_LOADING_ANN")}</div></div>
   `;
 
   const form = bodyEl.querySelector("[data-ann-form]");
@@ -794,12 +795,12 @@ async function renderAdminAnnouncementsTab(bodyEl) {
   const loadList = async () => {
     const res = await apiRequest("/api/announcements");
     if (!res.ok) {
-      listEl.innerHTML = `<div class="gm-empty">${esc(res.error || "Could not load announcements.")}</div>`;
+      listEl.innerHTML = `<div class="gm-empty">${esc(res.error || t("GM_ERR_LOAD_ANN"))}</div>`;
       return;
     }
     const items = Array.isArray(res.data) ? res.data : (res.data?.announcements || []);
     if (items.length === 0) {
-      listEl.innerHTML = `<div class="gm-empty">No announcements posted yet.</div>`;
+      listEl.innerHTML = `<div class="gm-empty">${t("GM_EMPTY_ANN")}</div>`;
       return;
     }
     listEl.innerHTML = "";
@@ -808,14 +809,14 @@ async function renderAdminAnnouncementsTab(bodyEl) {
       card.className = "gm-admin-card";
       card.innerHTML = `
         <div class="gm-admin-card-head">
-          ${ann.pinned ? `<span class="gm-pill">Pinned</span>` : ""}
+          ${ann.pinned ? `<span class="gm-pill">${t("GM_PILL_PINNED")}</span>` : ""}
           <span class="gm-pill">${esc(ann.category)}</span>
           <strong>${esc(ann.title)}</strong>
           <span class="gm-admin-meta">${esc(ann.authorBattletag)} · ${esc(formatIsoDate(ann.createdAt))}</span>
         </div>
         <div class="gm-quote-details">${esc(ann.body).replace(/\r?\n/g, "<br/>")}</div>
         <div class="gm-admin-actions">
-          <button type="button" class="gm-xs-btn danger" data-ann-del>Delete</button>
+          <button type="button" class="gm-xs-btn danger" data-ann-del>${t("GM_BTN_DELETE")}</button>
         </div>
       `;
       card.querySelector("[data-ann-del]")?.addEventListener("click", async () => {
@@ -824,10 +825,10 @@ async function renderAdminAnnouncementsTab(bodyEl) {
           method: "DELETE",
         });
         if (!delRes.ok) {
-          setAdminStatus(delRes.error || "Could not delete announcement.", "error");
+          setAdminStatus(delRes.error || t("GM_ERR_DELETE_ANN"), "error");
           return;
         }
-        setAdminStatus(`Deleted announcement "${ann.title}".`, "ok");
+        setAdminStatus(t("GM_ANN_DELETED", { title: ann.title }), "ok");
         bus.emit("announcements:changed");
         void loadList();
       });
@@ -848,12 +849,12 @@ async function renderAdminAnnouncementsTab(bodyEl) {
       body: JSON.stringify({ title, body, category, pinned }),
     });
     if (!res.ok) {
-      setAdminStatus(res.error || "Could not publish announcement.", "error");
+      setAdminStatus(res.error || t("GM_ERR_PUBLISH_ANN"), "error");
       return;
     }
     form.reset();
-    setAdminStatus(`Published "${title}".`, "ok");
-    logGeneral(`Posted announcement "${title}".`);
+    setAdminStatus(t("GM_ANN_PUBLISHED", { title }), "ok");
+    logGeneral(t("GM_LOG_ANN_POSTED", { title }));
     bus.emit("announcements:changed");
     void loadList();
   });
@@ -865,16 +866,16 @@ async function renderAdminUsersTab(bodyEl) {
   bodyEl.innerHTML = `
     <div class="gm-admin-split">
       <div class="gm-admin-section">
-        <div class="gm-admin-sec-title">Grant Admin Access</div>
+        <div class="gm-admin-sec-title">${t("GM_SEC_GRANT_ADMIN")}</div>
         <form class="gm-admin-search-row" data-user-search-form>
-          <input type="text" class="gm-input" data-user-q value="${esc(adminUsersQuery)}" placeholder="Search users by BattleTag or Bnet ID..." />
-          <button type="submit" class="gm-xs-btn">Search</button>
+          <input type="text" class="gm-input" data-user-q value="${esc(adminUsersQuery)}" placeholder="${esc(t("GM_PH_SEARCH_USERS"))}" />
+          <button type="submit" class="gm-xs-btn">${t("AH_SEARCH")}</button>
         </form>
         <div class="gm-admin-list" data-user-results></div>
       </div>
       <div class="gm-admin-section">
-        <div class="gm-admin-sec-title">Current Admins</div>
-        <div class="gm-admin-list" data-admin-list><div class="gm-empty">Loading admins...</div></div>
+        <div class="gm-admin-sec-title">${t("GM_SEC_CURRENT_ADMINS")}</div>
+        <div class="gm-admin-list" data-admin-list><div class="gm-empty">${t("GM_LOADING_ADMINS")}</div></div>
       </div>
     </div>
   `;
@@ -886,11 +887,11 @@ async function renderAdminUsersTab(bodyEl) {
 
   const renderUserResults = () => {
     if (!adminUsersQuery.trim()) {
-      resultsEl.innerHTML = `<div class="gm-empty">Enter a BattleTag or Battle.net ID to find users.</div>`;
+      resultsEl.innerHTML = `<div class="gm-empty">${t("GM_EMPTY_ENTER_QUERY")}</div>`;
       return;
     }
     if (adminUsersResults.length === 0) {
-      resultsEl.innerHTML = `<div class="gm-empty">No matching users found.</div>`;
+      resultsEl.innerHTML = `<div class="gm-empty">${t("GM_EMPTY_NO_USERS")}</div>`;
       return;
     }
     resultsEl.innerHTML = "";
@@ -900,10 +901,10 @@ async function renderAdminUsersTab(bodyEl) {
       row.innerHTML = `
         <div class="gm-admin-card-head">
           <strong>${esc(u.battletag)}</strong>
-          <span class="gm-admin-meta">Bnet ID: ${esc(u.bnetId)} · ${esc(String(u.region || "us").toUpperCase())}</span>
+          <span class="gm-admin-meta">${t("GM_BNET_ID_REGION", { id: esc(u.bnetId), region: esc(String(u.region || "us").toUpperCase()) })}</span>
         </div>
         <div class="gm-admin-actions">
-          <button type="button" class="gm-xs-btn" data-grant-btn>Grant Admin</button>
+          <button type="button" class="gm-xs-btn" data-grant-btn>${t("GM_BTN_GRANT_ADMIN")}</button>
         </div>
       `;
       row.querySelector("[data-grant-btn]")?.addEventListener("click", async () => {
@@ -913,10 +914,10 @@ async function renderAdminUsersTab(bodyEl) {
           body: JSON.stringify({ bnetId: u.bnetId, battletag: u.battletag }),
         });
         if (!grantRes.ok) {
-          setAdminStatus(grantRes.error || "Could not grant admin access.", "error");
+          setAdminStatus(grantRes.error || t("GM_ERR_GRANT_ADMIN"), "error");
           return;
         }
-        setAdminStatus(`Granted admin access to ${u.battletag}.`, "ok");
+        setAdminStatus(t("GM_GRANTED_ADMIN", { name: u.battletag }), "ok");
         void loadAdmins();
       });
       resultsEl.appendChild(row);
@@ -926,12 +927,12 @@ async function renderAdminUsersTab(bodyEl) {
   const loadAdmins = async () => {
     const res = await apiRequest("/api/admin/admins");
     if (!res.ok) {
-      adminsEl.innerHTML = `<div class="gm-empty">${esc(res.error || "Could not load admin list.")}</div>`;
+      adminsEl.innerHTML = `<div class="gm-empty">${esc(res.error || t("GM_ERR_LOAD_ADMINS"))}</div>`;
       return;
     }
     const admins = Array.isArray(res.data) ? res.data : (res.data?.admins || []);
     if (admins.length === 0) {
-      adminsEl.innerHTML = `<div class="gm-empty">No admin records returned.</div>`;
+      adminsEl.innerHTML = `<div class="gm-empty">${t("GM_EMPTY_ADMINS")}</div>`;
       return;
     }
     adminsEl.innerHTML = "";
@@ -943,10 +944,10 @@ async function renderAdminUsersTab(bodyEl) {
         <div class="gm-admin-card-head">
           <span class="gm-pill ${isOwner ? "owner" : ""}">${esc(adm.role || "admin")}</span>
           <strong>${esc(adm.battletag)}</strong>
-          <span class="gm-admin-meta">ID ${esc(adm.bnetId)} · Granted by ${esc(adm.grantedBy || "system")}</span>
+          <span class="gm-admin-meta">${t("GM_ADMIN_META", { id: esc(adm.bnetId), by: esc(adm.grantedBy || t("GM_SYSTEM")) })}</span>
         </div>
         <div class="gm-admin-actions">
-          ${isOwner ? `<span class="gm-muted">Protected Owner</span>` : `<button type="button" class="gm-xs-btn danger" data-revoke-admin>Revoke</button>`}
+          ${isOwner ? `<span class="gm-muted">${t("GM_PROTECTED_OWNER")}</span>` : `<button type="button" class="gm-xs-btn danger" data-revoke-admin>${t("GM_BTN_REVOKE")}</button>`}
         </div>
       `;
       card.querySelector("[data-revoke-admin]")?.addEventListener("click", async () => {
@@ -955,10 +956,10 @@ async function renderAdminUsersTab(bodyEl) {
           method: "DELETE",
         });
         if (!delRes.ok) {
-          setAdminStatus(delRes.error || "Could not revoke admin.", "error");
+          setAdminStatus(delRes.error || t("GM_ERR_REVOKE_ADMIN"), "error");
           return;
         }
-        setAdminStatus(`Revoked admin access for ${adm.battletag}.`, "ok");
+        setAdminStatus(t("GM_REVOKED_ADMIN", { name: adm.battletag }), "ok");
         void loadAdmins();
       });
       adminsEl.appendChild(card);
@@ -973,10 +974,10 @@ async function renderAdminUsersTab(bodyEl) {
       renderUserResults();
       return;
     }
-    resultsEl.innerHTML = `<div class="gm-empty">Searching users...</div>`;
+    resultsEl.innerHTML = `<div class="gm-empty">${t("GM_SEARCHING_USERS")}</div>`;
     const res = await apiRequest(`/api/admin/users?q=${encodeURIComponent(adminUsersQuery)}`);
     if (!res.ok) {
-      resultsEl.innerHTML = `<div class="gm-empty">${esc(res.error || "Search failed.")}</div>`;
+      resultsEl.innerHTML = `<div class="gm-empty">${esc(res.error || t("GM_ERR_SEARCH_USERS"))}</div>`;
       return;
     }
     adminUsersResults = Array.isArray(res.data) ? res.data : (res.data?.users || []);
@@ -990,7 +991,7 @@ async function renderAdminUsersTab(bodyEl) {
 function syncAdminSuperTabVisibility() {
   document.querySelectorAll(".ownerAdminTab").forEach((tab) => { tab.hidden = !isSuperAdmin(); });
   document.querySelectorAll(".islandAdminTab").forEach((tab) => { tab.hidden = !hasIslandConsole(); });
-  document.getElementById("adminTitle").textContent = hasIslandConsole() ? "Super Admin" : "Admin Panel";
+  document.getElementById("adminTitle").textContent = hasIslandConsole() ? t("GM_SUPER_ADMIN") : t("GM_ADMIN_PANEL");
 }
 
 function renderAdminBadgeTab(bodyEl) {
@@ -998,32 +999,32 @@ function renderAdminBadgeTab(bodyEl) {
   const activeChar = getActiveCharacter();
   const displayName = activeChar
     ? formatCharacterDisplayName(activeChar)
-    : state.account.user?.battletag || "Owner";
-  const tagText = state.account.user?.battletag || "Owner";
+    : state.account.user?.battletag || t("GM_ROLE_OWNER");
+  const tagText = state.account.user?.battletag || t("GM_ROLE_OWNER");
 
   bodyEl.innerHTML = `
     <div class="gm-super-stack">
       <div class="gm-super-card">
         <div class="gm-admin-card-head">
-          <span class="gm-pill owner">Owner · Super Admin</span>
+          <span class="gm-pill owner">${t("GM_ROLE_OWNER_SUPER")}</span>
           <strong>${esc(tagText)}</strong>
-          <span class="gm-status-pill ${enabled ? "active" : ""}">${enabled ? "BlizzGM Tag: ACTIVE" : "BlizzGM Tag: OFF"}</span>
+          <span class="gm-status-pill ${enabled ? "active" : ""}">${enabled ? t("GM_BLIZZ_TAG_ON") : t("GM_BLIZZ_TAG_OFF")}</span>
         </div>
         <p class="gm-modal-note">
-          Show the GM icon and cyan text on your Barrens Chat messages.
+          ${t("GM_BADGE_DESC")}
         </p>
         <div class="gm-super-preview ${enabled ? "is-gm" : ""}">
-          <span class="gm-super-preview-label">Live Barrens Chat Preview</span>
+          <span class="gm-super-preview-label">${t("GM_BADGE_PREVIEW_LABEL")}</span>
           <div class="gm-super-preview-row">
             <span class="barrens-ch">[1. Barrens]</span>
             ${enabled ? `<img class="gm-blizz-badge-img" src="${GM_ICON}" alt="GM" draggable="false" />` : ""}
             <span class="${enabled ? "gm-author-preview" : "gm-author-normal"}">[${esc(displayName)}]:</span>
-            <span class="${enabled ? "gm-text-preview" : ""}">Auction data synced for all realms.</span>
+            <span class="${enabled ? "gm-text-preview" : ""}">${t("GM_BADGE_SAMPLE_MSG")}</span>
           </div>
         </div>
         <div class="gm-admin-actions">
           <button type="button" class="gm-menu-btn ${enabled ? "return" : "highlight"}" id="gmSuperBlizzToggleBtn" style="width:auto; min-width:210px;">
-            ${enabled ? "Disable BlizzGM Tag" : "Enable BlizzGM Tag"}
+            ${enabled ? t("GM_BTN_DISABLE_BLIZZ") : t("GM_BTN_ENABLE_BLIZZ")}
           </button>
         </div>
       </div>
@@ -1043,7 +1044,7 @@ function renderAdminBadgeTab(bodyEl) {
     toggleBtn.disabled = false;
     if (state.account.user?.id !== userId) return;
     if (!res.ok) {
-      if (bodyEl.isConnected) setAdminStatus(res.error || "Could not update the GM chat badge.", "error");
+      if (bodyEl.isConnected) setAdminStatus(res.error || t("GM_ERR_UPDATE_BADGE"), "error");
       return;
     }
     state.account.chatBadge = res.data?.chatBadge === "blizz_gm" ? "blizz_gm" : null;
@@ -1051,7 +1052,7 @@ function renderAdminBadgeTab(bodyEl) {
     bus.emit("account:changed");
     if (bodyEl.isConnected && hasIslandConsole()) {
       renderAdminBadgeTab(bodyEl);
-      setAdminStatus(state.account.chatBadge ? "GM chat badge enabled." : "GM chat badge disabled.", "ok");
+      setAdminStatus(state.account.chatBadge ? t("GM_BADGE_ENABLED") : t("GM_BADGE_DISABLED"), "ok");
     }
   });
 }
@@ -1062,20 +1063,20 @@ function renderAdminPresenceTab(bodyEl) {
       <div class="gm-super-card" data-super-connected-card>
         <div class="gm-super-conn-head">
           <div class="gm-admin-card-head">
-            <strong>Live Connected Users</strong>
-            <span class="gm-admin-meta" data-conn-updated>Loading...</span>
+            <strong>${t("GM_PRES_TITLE")}</strong>
+            <span class="gm-admin-meta" data-conn-updated>${t("GM_LOADING")}</span>
           </div>
           <div class="gm-admin-actions">
             <label class="gm-check-inline">
               <input type="checkbox" data-conn-auto${superConnectedAuto ? " checked" : ""} />
-              Auto (15s)
+              ${t("GM_PRES_AUTO")}
             </label>
-            <button type="button" class="gm-xs-btn" data-conn-refresh>Refresh</button>
+            <button type="button" class="gm-xs-btn" data-conn-refresh>${t("GM_BTN_REFRESH")}</button>
           </div>
         </div>
         <div class="gm-presence-stats" data-conn-stats></div>
         <div class="gm-presence-list" data-conn-list>
-          <div class="gm-empty">Scanning active WebSocket sessions...</div>
+          <div class="gm-empty">${t("GM_SCANNING_SESSIONS")}</div>
         </div>
         <div class="gm-presence-guests" data-conn-guests></div>
       </div>
@@ -1096,19 +1097,19 @@ function renderAdminPresenceTab(bodyEl) {
     statsEl.innerHTML = `
       <div class="gm-presence-stat">
         <span class="gm-presence-stat-val">${Number(snap?.totalConnections || 0)}</span>
-        <span class="gm-presence-stat-lbl">Total Connections</span>
+        <span class="gm-presence-stat-lbl">${t("GM_STAT_TOTAL_CONN")}</span>
       </div>
       <div class="gm-presence-stat">
         <span class="gm-presence-stat-val">${Number(snap?.uniqueSignedIn || 0)}</span>
-        <span class="gm-presence-stat-lbl">Signed-In Users</span>
+        <span class="gm-presence-stat-lbl">${t("GM_STAT_SIGNED_IN")}</span>
       </div>
       <div class="gm-presence-stat">
         <span class="gm-presence-stat-val">${Number(guests.total || 0)}</span>
-        <span class="gm-presence-stat-lbl">Guests (${Number(guests.azeroth || 0)} AE / ${Number(guests.classic || 0)} Classic)</span>
+        <span class="gm-presence-stat-lbl">${t("GM_STAT_GUESTS", { ae: Number(guests.azeroth || 0), classic: Number(guests.classic || 0) })}</span>
       </div>
       <div class="gm-presence-stat">
         <span class="gm-presence-stat-val">${Number(bySurface.azeroth || 0)} / ${Number(bySurface.classic || 0)}</span>
-        <span class="gm-presence-stat-lbl">Surfaces (AE / Classic)</span>
+        <span class="gm-presence-stat-lbl">${t("GM_STAT_SURFACES")}</span>
       </div>
     `;
   };
@@ -1121,9 +1122,9 @@ function renderAdminPresenceTab(bodyEl) {
     if (seq !== superConnectedSeq || !bodyEl.isConnected || document.getElementById("adminWindowShell").hidden) return;
 
     if (!res.ok) {
-      if (updatedEl) updatedEl.textContent = "Unavailable";
+      if (updatedEl) updatedEl.textContent = t("GM_UNAVAILABLE");
       if (listEl) {
-        listEl.innerHTML = `<div class="gm-empty">${esc(res.error || "Could not load connected users.")}</div>`;
+        listEl.innerHTML = `<div class="gm-empty">${esc(res.error || t("GM_ERR_LOAD_CONNECTED"))}</div>`;
       }
       if (guestsEl) guestsEl.textContent = "";
       return;
@@ -1132,14 +1133,14 @@ function renderAdminPresenceTab(bodyEl) {
     const snap = res.data || {};
     if (updatedEl) {
       const timeLabel = formatIsoDate(snap.generatedAt || Date.now());
-      updatedEl.textContent = `Updated ${timeLabel}`;
+      updatedEl.textContent = t("GM_UPDATED_AT", { time: timeLabel });
     }
 
     renderPresenceStats(snap);
 
     if (snap.available === false) {
       if (listEl) {
-        listEl.innerHTML = `<div class="gm-empty">Live presence tracking requires the Durable Object binding.</div>`;
+        listEl.innerHTML = `<div class="gm-empty">${t("GM_PRES_NEEDS_DO")}</div>`;
       }
       if (guestsEl) guestsEl.textContent = "";
       return;
@@ -1148,7 +1149,7 @@ function renderAdminPresenceTab(bodyEl) {
     const users = Array.isArray(snap.users) ? snap.users : [];
     if (listEl) {
       if (users.length === 0) {
-        listEl.innerHTML = `<div class="gm-empty">No signed-in Battle.net users currently connected.</div>`;
+        listEl.innerHTML = `<div class="gm-empty">${t("GM_EMPTY_NO_SIGNED_IN")}</div>`;
       } else {
         listEl.innerHTML = "";
         users.forEach((u) => {
@@ -1156,9 +1157,9 @@ function renderAdminPresenceTab(bodyEl) {
           card.className = "gm-admin-card";
           const rolePill =
             u.adminRole === "owner"
-              ? `<span class="gm-pill owner">Owner</span>`
+              ? `<span class="gm-pill owner">${t("GM_ROLE_OWNER")}</span>`
               : u.adminRole === "admin"
-                ? `<span class="gm-pill">Admin</span>`
+                ? `<span class="gm-pill">${t("GM_ROLE_ADMIN")}</span>`
                 : "";
           const badgeHtml =
             u.badge === "blizz_gm"
@@ -1168,8 +1169,8 @@ function renderAdminPresenceTab(bodyEl) {
           const surfacePills = surfaces
             .map((surf) =>
               surf === "classic"
-                ? `<span class="gm-surface-pill classic">Classic Web</span>`
-                : `<span class="gm-surface-pill azeroth">Azeroth Exp</span>`,
+                ? `<span class="gm-surface-pill classic">${t("GM_SURFACE_CLASSIC")}</span>`
+                : `<span class="gm-surface-pill azeroth">${t("GM_SURFACE_AZEROTH")}</span>`,
             )
             .join("");
           const statusClass =
@@ -1182,12 +1183,12 @@ function renderAdminPresenceTab(bodyEl) {
                   : "status-dismissed";
           const statusLabel =
             u.chatStatus === "banned"
-              ? "Banned"
+              ? t("GM_STATUS_BANNED")
               : u.chatStatus === "muted"
-                ? "Muted"
+                ? t("GM_STATUS_MUTED")
                 : u.chatStatus === "active"
-                  ? "Active"
-                  : "No Char";
+                  ? t("GM_STATUS_ACTIVE")
+                  : t("GM_STATUS_NO_CHAR");
 
           const metaParts = [];
           if (u.author) {
@@ -1199,7 +1200,7 @@ function renderAdminPresenceTab(bodyEl) {
               `<span class="gm-faction-dot ${fKey}"></span><strong>[${esc(u.author)}]</strong>`,
             );
           } else {
-            metaParts.push(`<span class="gm-muted">No active character</span>`);
+            metaParts.push(`<span class="gm-muted">${t("GM_NO_ACTIVE_CHAR")}</span>`);
           }
           if (u.flavor) {
             const fl = getFlavorObj(u.flavor);
@@ -1209,7 +1210,7 @@ function renderAdminPresenceTab(bodyEl) {
             const scene = getSceneObj(u.sceneId);
             metaParts.push(esc(scene?.city || u.sceneId));
           }
-          metaParts.push(`Connected ${esc(formatDurationSince(u.connectedAt))}`);
+          metaParts.push(t("GM_CONNECTED", { time: esc(formatDurationSince(u.connectedAt)) }));
 
           const isSelfOrOwner =
             u.adminRole === "owner" || u.userId === state.account.user?.id;
@@ -1217,9 +1218,9 @@ function renderAdminPresenceTab(bodyEl) {
             ? ""
             : `
               <div class="gm-admin-actions">
-                <button type="button" class="gm-xs-btn" data-conn-mod="mute" data-conn-dur="3600000">Mute 1h</button>
-                <button type="button" class="gm-xs-btn warn" data-conn-mod="mute" data-conn-dur="86400000">Mute 24h</button>
-                <button type="button" class="gm-xs-btn danger" data-conn-mod="ban">Ban Account</button>
+                <button type="button" class="gm-xs-btn" data-conn-mod="mute" data-conn-dur="3600000">${t("GM_BTN_MUTE_1H")}</button>
+                <button type="button" class="gm-xs-btn warn" data-conn-mod="mute" data-conn-dur="86400000">${t("GM_BTN_MUTE_24H")}</button>
+                <button type="button" class="gm-xs-btn danger" data-conn-mod="ban">${t("GM_BTN_BAN")}</button>
               </div>
             `;
 
@@ -1258,13 +1259,13 @@ function renderAdminPresenceTab(bodyEl) {
               });
               btn.disabled = false;
               if (!modRes.ok) {
-                setAdminStatus(modRes.error || `Could not ${action} ${u.battletag}.`, "error");
+                setAdminStatus(modRes.error || t("GM_ERR_CONN_ACTION", { action, name: u.battletag }), "error");
                 return;
               }
               setAdminStatus(
                 action === "ban"
-                  ? `Banned ${u.battletag} and sent them to The Chair.`
-                  : `Muted ${u.battletag} in Barrens Chat.`,
+                  ? t("GM_BANNED_CHAIR", { target: u.battletag })
+                  : t("GM_MUTED_BARRENS", { name: u.battletag }),
                 "ok",
               );
               void loadConnectedUsers();
@@ -1280,8 +1281,8 @@ function renderAdminPresenceTab(bodyEl) {
       const g = snap.guests || { total: 0, azeroth: 0, classic: 0 };
       guestsEl.textContent =
         Number(g.total) > 0
-          ? `Anonymous Guests: ${Number(g.total)} (${Number(g.azeroth)} Azeroth Experience · ${Number(g.classic)} Classic Web)`
-          : "No anonymous guests currently connected.";
+          ? t("GM_GUESTS_LINE", { total: Number(g.total), azeroth: Number(g.azeroth), classic: Number(g.classic) })
+          : t("GM_NO_GUESTS");
     }
 
     if (manual) playSfx("click");
@@ -1444,7 +1445,7 @@ export function initGameMenu() {
     state.soundOn = !state.soundOn;
     if (state.soundOn) playSfx("click");
     bus.emit("sfx:changed");
-    logGeneral(`UI Sound Effects: ${state.soundOn ? "Enabled" : "Muted"}.`);
+    logGeneral(state.soundOn ? t("GM_LOG_SFX_ON") : t("GM_LOG_SFX_OFF"));
     renderBagCustomModal();
   });
   document.getElementById("bagCustomResetBtn")?.addEventListener("click", () => {
@@ -1457,7 +1458,7 @@ export function initGameMenu() {
     }
     applyBagIconsToState();
     bus.emit("bagIcons:changed");
-    logGeneral(`Reset ${bagObj.label} icon to default.`);
+    logGeneral(t("GM_LOG_ICON_RESET", { label: bagObj.label }));
     if (isOAuth()) void saveCloudPreferencesNow();
     renderBagCustomModal();
   });

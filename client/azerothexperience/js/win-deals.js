@@ -54,13 +54,14 @@ import {
 import { bus, getActivePartitionObj, getFlavorObj, state } from "./state.js";
 import { hideTooltip, moveTooltip, showItemTooltip } from "./tooltip.js";
 import { formatMoneyHTML, formatMoneyText, playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 const KIND_LABELS = {
-  craft: "AH Craft",
-  vendorCraft: "Vendor Shuffle",
-  vendorFlip: "Vendor Flip",
-  disenchant: "Disenchant Flip",
-  buyLow: "Underpriced Flip",
+  craft: "DEAL_KIND_CRAFT",
+  vendorCraft: "DEAL_KIND_VENDOR_SHUFFLE",
+  vendorFlip: "DEAL_KIND_VENDOR_FLIP",
+  disenchant: "DEAL_KIND_DISENCHANT",
+  buyLow: "DEAL_KIND_UNDERPRICED",
 };
 
 function resolveHydratedRow(row) {
@@ -81,7 +82,7 @@ function rowIconSrc(row) {
 }
 
 function formatSignedPct(pct, observations) {
-  if (observations < 2) return "1 scan";
+  if (observations < 2) return t("DEAL_ONE_SCAN");
   const sign = pct > 0 ? "+" : "";
   return `${sign}${pct.toFixed(1)}%`;
 }
@@ -237,16 +238,16 @@ function renderKpiStrip() {
 
   document.getElementById("msWinSubtitle").textContent =
     `${getFlavorObj().short} · ${getActivePartitionObj().label} · ${marketLabel(state.market)}`;
-  document.getElementById("msKpiBreadthLbl").textContent = `Market Breadth (${winLbl})`;
-  document.getElementById("msKpiCapturesSub").textContent = `Sampled over ${winLbl} rolling horizon`;
+  document.getElementById("msKpiBreadthLbl").textContent = t("DEAL_KPI_BREADTH", { window: winLbl });
+  document.getElementById("msKpiCapturesSub").textContent = t("DEAL_KPI_SAMPLED", { window: winLbl });
 
   const activeCatLbl = ms.category === "all"
-    ? "Total Market Value"
-    : `${payload?.categories?.find((c) => c.id === ms.category)?.label || ms.category} Value`;
+    ? t("DEAL_KPI_TOTAL_VALUE")
+    : t("DEAL_KPI_CATEGORY_VALUE", { category: payload?.categories?.find((c) => c.id === ms.category)?.label || ms.category });
   document.getElementById("msKpiCapLbl").textContent = activeCatLbl;
 
   if (!macro) {
-    document.getElementById("msKpiCapVal").textContent = ms.loading ? "Loading..." : "—";
+    document.getElementById("msKpiCapVal").textContent = ms.loading ? t("DEAL_LOADING") : "—";
     document.getElementById("msKpiOutliers").textContent = "";
     document.getElementById("msKpiSupplyVal").textContent = "—";
     document.getElementById("msKpiSupplySub").textContent = "—";
@@ -259,20 +260,22 @@ function renderKpiStrip() {
   const outliers = payload.excludedOutliers || [];
   const outEl = document.getElementById("msKpiOutliers");
   if (outliers.length > 0) {
-    outEl.textContent = `Excludes ${outliers.length} outlier${outliers.length > 1 ? "s" : ""} (${outliers[0].name})`;
+    outEl.textContent = outliers.length > 1
+      ? t("DEAL_OUTLIER_MANY", { count: outliers.length, name: outliers[0].name })
+      : t("DEAL_OUTLIER_ONE", { name: outliers[0].name });
     outEl.title = outliers.map((o) => `${o.name} at ${formatMoneyText(o.minPrice)}`).join(", ");
   } else {
     outEl.textContent = `${getFlavorObj().short} · ${marketLabel(state.market)}`;
     outEl.title = "";
   }
 
-  document.getElementById("msKpiSupplyVal").textContent = `${macro.totalUnits.toLocaleString()} units`;
+  document.getElementById("msKpiSupplyVal").textContent = t("DEAL_UNITS", { count: macro.totalUnits.toLocaleString() });
   document.getElementById("msKpiSupplySub").textContent =
-    `${macro.totalListings.toLocaleString()} listings · ${macro.uniqueItems.toLocaleString()} items`;
+    t("DEAL_LISTINGS_ITEMS", { listings: macro.totalListings.toLocaleString(), items: macro.uniqueItems.toLocaleString() });
   document.getElementById("msKpiBreadthVal").innerHTML =
     `<span style="color:#4ade80">▲${macro.risingCount}</span> · <span style="color:#94a3b8">●${macro.stableCount}</span> · <span style="color:#f87171">▼${macro.fallingCount}</span>`;
   document.getElementById("msKpiCapturesVal").textContent =
-    `${macro.sampledCaptures} capture${macro.sampledCaptures === 1 ? "" : "s"}`;
+    macro.sampledCaptures === 1 ? t("DEAL_CAPTURE_ONE", { count: macro.sampledCaptures }) : t("DEAL_CAPTURE_MANY", { count: macro.sampledCaptures });
 }
 
 function renderSectorSidebar() {
@@ -290,7 +293,7 @@ function renderSectorSidebar() {
   const allBtn = document.createElement("button");
   allBtn.type = "button";
   allBtn.className = `ms-sector-btn${ms.category === "all" ? " active" : ""}`;
-  allBtn.innerHTML = `<div class="ms-sector-top"><span>All Sectors</span><span>100%</span></div>`;
+  allBtn.innerHTML = `<div class="ms-sector-top"><span>${t("DEAL_ALL_SECTORS")}</span><span>100%</span></div>`;
   allBtn.addEventListener("click", () => {
     if (ms.category === "all") return;
     ms.category = "all";
@@ -309,7 +312,7 @@ function renderSectorSidebar() {
     btn.innerHTML = `
       <div class="ms-sector-top"><span>${cat.label}</span><span>${share}%</span></div>
       <div class="ms-sector-sub">
-        <span>${cat.totalUnits.toLocaleString()} qty</span>
+        <span>${t("DEAL_QTY", { count: cat.totalUnits.toLocaleString() })}</span>
         <span style="color:${chColor}">${cat.avgChangePct > 0 ? "+" : ""}${cat.avgChangePct.toFixed(1)}%</span>
       </div>
       <div class="ms-sector-bar"><div style="width:${Math.min(100, share)}%"></div></div>
@@ -328,24 +331,24 @@ function renderBlockMapView(container) {
   const payload = ms.payload;
   const winLbl = ms.hours === 24 ? "24h" : (ms.hours === 720 ? "30d" : "7d");
   const catLbl = ms.category === "all"
-    ? "All Sectors"
+    ? t("DEAL_ALL_SECTORS")
     : (payload.categories.find((c) => c.id === ms.category)?.label || ms.category);
 
   const head = document.createElement("div");
   head.className = "ms-pane-head";
   head.innerHTML = `
     <div>
-      <div class="ms-pane-title">Commodity &amp; Traffic Block Map (${catLbl})</div>
-      <div class="ms-pane-sub">Size = ${ms.mapMetric === "gold" ? "listed gold cap" : "unit traffic"} · Color = ${winLbl} move · Click any tile for full Analytics</div>
+      <div class="ms-pane-title">${t("DEAL_BLOCK_MAP_TITLE", { category: catLbl })}</div>
+      <div class="ms-pane-sub">${t("DEAL_BLOCK_MAP_SUB", { size: ms.mapMetric === "gold" ? t("DEAL_SIZE_GOLD") : t("DEAL_SIZE_UNITS"), window: winLbl })}</div>
     </div>
     <div class="ms-pane-controls">
       <div class="ms-map-legend">
-        <span><i style="background:#15803d"></i>Surge</span>
-        <span><i style="background:#334155"></i>Stable</span>
-        <span><i style="background:#7f1d1d"></i>Deal</span>
+        <span><i style="background:#15803d"></i>${t("DEAL_LEGEND_SURGE")}</span>
+        <span><i style="background:#334155"></i>${t("DEAL_LEGEND_STABLE")}</span>
+        <span><i style="background:#7f1d1d"></i>${t("DEAL_LEGEND_DEAL")}</span>
       </div>
-      <button type="button" class="ms-seg-btn${ms.mapMetric === "gold" ? " active" : ""}" data-map-metric="gold">Gold Cap</button>
-      <button type="button" class="ms-seg-btn${ms.mapMetric === "units" ? " active" : ""}" data-map-metric="units">Unit Traffic</button>
+      <button type="button" class="ms-seg-btn${ms.mapMetric === "gold" ? " active" : ""}" data-map-metric="gold">${t("DEAL_GOLD_CAP")}</button>
+      <button type="button" class="ms-seg-btn${ms.mapMetric === "units" ? " active" : ""}" data-map-metric="units">${t("DEAL_UNIT_TRAFFIC")}</button>
     </div>
   `;
   head.querySelectorAll("[data-map-metric]").forEach((btn) => {
@@ -362,7 +365,7 @@ function renderBlockMapView(container) {
   if (rects.length === 0) {
     const empty = document.createElement("div");
     empty.className = "ms-empty-msg";
-    empty.textContent = "No commodity block data available for this market slice.";
+    empty.textContent = t("DEAL_EMPTY_BLOCK");
     container.appendChild(empty);
     return;
   }
@@ -413,7 +416,7 @@ function renderBlockMapView(container) {
         showItemTooltip(
           row,
           e,
-          `${winLbl} Change: ${formatSignedPct(it.priceChangePct, it.observations)} · Market Cap: ${formatMoneyText(it.marketValueCopper)} · Click to open in Analytics`,
+          t("DEAL_TILE_TIP", { window: winLbl, change: formatSignedPct(it.priceChangePct, it.observations), cap: formatMoneyText(it.marketValueCopper) }),
         );
       }
     });
@@ -431,40 +434,40 @@ function renderRankedTableView(container, mode) {
 
   const meta = {
     deals: {
-      title: "Below-Median Deals (% of median price)",
-      sub: `Liquid items priced below their ${winLbl} median — click any row to inspect in Analytics.`,
+      title: t("DEAL_DEALS_TITLE"),
+      sub: t("DEAL_DEALS_SUB", { window: winLbl }),
       items: payload.deals || [],
-      col3: `${winLbl} Median`,
-      col5: "% of Median",
+      col3: t("DEAL_COL_WINDOW_MEDIAN", { window: winLbl }),
+      col5: t("DEAL_COL_PCT_MEDIAN"),
       empty: payload.macro.sampledCaptures < 2
-        ? "Need at least 2 historical captures in this window to rank below-median deals."
-        : "No items currently trading significantly below their window median.",
+        ? t("DEAL_EMPTY_DEALS_NEED")
+        : t("DEAL_EMPTY_DEALS"),
     },
     gainers: {
-      title: "Major Price Surges",
-      sub: `Steepest upward price moves vs their ${winLbl} baseline — click any row to inspect in Analytics.`,
+      title: t("DEAL_SURGES_TITLE"),
+      sub: t("DEAL_SURGES_SUB", { window: winLbl }),
       items: payload.gainers || [],
-      col3: `${winLbl} Median`,
-      col5: `${winLbl} Surge`,
+      col3: t("DEAL_COL_WINDOW_MEDIAN", { window: winLbl }),
+      col5: t("DEAL_COL_WINDOW_SURGE", { window: winLbl }),
       empty: payload.macro.sampledCaptures < 2
-        ? "Need at least 2 historical captures in this window to rank price surges."
-        : "No major upward price spikes detected in this market slice.",
+        ? t("DEAL_EMPTY_SURGES_NEED")
+        : t("DEAL_EMPTY_SURGES"),
     },
     stable: {
-      title: "Structurally Stable Staples",
-      sub: `Steady ${winLbl} pricing (low CV) with MarketSync addon Volatility: (max − min) ÷ mean.`,
+      title: t("DEAL_STABLE_TITLE"),
+      sub: t("DEAL_STABLE_SUB", { window: winLbl }),
       items: payload.stableAnchors || [],
-      col3: `${winLbl} Avg`,
-      col5: "Stability / Volatility",
-      empty: "No high-supply structurally stable staples matched this sector filter.",
+      col3: t("DEAL_COL_WINDOW_AVG", { window: winLbl }),
+      col5: t("DEAL_COL_STABILITY"),
+      empty: t("DEAL_EMPTY_STABLE"),
     },
     volume: {
-      title: "High-Volume Money Movers",
+      title: t("DEAL_VOLUME_TITLE"),
       sub: VOLUME_MOVERS_RANKING,
       items: payload.volumeMovers || [],
-      col3: "Market Cap",
-      col5: "Unit Change",
-      empty: "No high-volume commodities matched this sector filter.",
+      col3: t("DEAL_COL_MARKET_CAP"),
+      col5: t("DEAL_COL_UNIT_CHANGE"),
+      empty: t("DEAL_EMPTY_VOLUME"),
     },
   }[mode];
 
@@ -478,10 +481,10 @@ function renderRankedTableView(container, mode) {
     </div>
     <div class="ms-pane-controls">
       ${isMoversTab
-        ? `<button type="button" class="ms-seg-btn${ms.moversSub === "deals" ? " active" : ""}" data-sub="deals">Below-Median Deals</button>
-           <button type="button" class="ms-seg-btn${ms.moversSub === "gainers" ? " active" : ""}" data-sub="gainers">Price Surges</button>`
-        : `<button type="button" class="ms-seg-btn${ms.stableSub === "stable" ? " active" : ""}" data-sub="stable">Stable Staples</button>
-           <button type="button" class="ms-seg-btn${ms.stableSub === "volume" ? " active" : ""}" data-sub="volume">Volume Movers</button>`
+        ? `<button type="button" class="ms-seg-btn${ms.moversSub === "deals" ? " active" : ""}" data-sub="deals">${t("DEAL_BTN_DEALS")}</button>
+           <button type="button" class="ms-seg-btn${ms.moversSub === "gainers" ? " active" : ""}" data-sub="gainers">${t("DEAL_BTN_SURGES")}</button>`
+        : `<button type="button" class="ms-seg-btn${ms.stableSub === "stable" ? " active" : ""}" data-sub="stable">${t("DEAL_BTN_STABLE")}</button>
+           <button type="button" class="ms-seg-btn${ms.stableSub === "volume" ? " active" : ""}" data-sub="volume">${t("DEAL_BTN_VOLUME")}</button>`
       }
     </div>
   `;
@@ -510,10 +513,10 @@ function renderRankedTableView(container, mode) {
   table.innerHTML = `
     <thead>
       <tr>
-        <th>Item</th>
-        <th class="num">Unit Price</th>
+        <th>${t("AH_COL_ITEM")}</th>
+        <th class="num">${t("DEAL_COL_UNIT_PRICE")}</th>
         <th class="num">${meta.col3}</th>
-        <th class="num">Supply</th>
+        <th class="num">${t("DEAL_COL_SUPPLY")}</th>
         <th class="num">${meta.col5}</th>
       </tr>
     </thead>
@@ -535,7 +538,7 @@ function renderRankedTableView(container, mode) {
       signalHtml = `<span class="ms-sig-surge">${formatSignedPct(it.priceChangePct, it.observations)}</span>`;
     } else if (mode === "stable") {
       const vol = describeVolatility(it.volatilityPct);
-      signalHtml = `<span class="ms-sig-stable">${it.stabilityScore}%</span><span class="ms-muted-sm">Vol <span style="color:${vol.color}">${vol.text}</span></span>`;
+      signalHtml = `<span class="ms-sig-stable">${it.stabilityScore}%</span><span class="ms-muted-sm">${t("DEAL_VOL")} <span style="color:${vol.color}">${vol.text}</span></span>`;
     } else {
       signalHtml = `<span class="ms-sig-vol">${
         it.observations >= 2 ? `${it.qtyDelta > 0 ? "+" : ""}${it.qtyDelta.toLocaleString()}` : "—"
@@ -549,18 +552,18 @@ function renderRankedTableView(container, mode) {
           <img src="${rowIconSrc(row)}" alt="" style="border-color:${qColor}" loading="lazy" />
           <div>
             <div class="ms-item-name" style="color:${qColor}">${row.name}</div>
-            <div class="ms-item-cat">${row.category || "Misc"}</div>
+            <div class="ms-item-cat">${row.category || t("DEAL_MISC")}</div>
           </div>
         </div>
       </td>
       <td class="num">${formatMoneyHTML(row.minPrice, true)}</td>
       <td class="num">${formatMoneyHTML(col3Val, true)}</td>
-      <td class="num">${row.totalQty.toLocaleString()}<span class="ms-muted-sm">${row.listings.toLocaleString()} lots</span></td>
+      <td class="num">${row.totalQty.toLocaleString()}<span class="ms-muted-sm">${t("DEAL_LOTS", { count: row.listings.toLocaleString() })}</span></td>
       <td class="num">${signalHtml}</td>
     `;
     tr.addEventListener("click", () => inspectRowInAHAnalytics(row));
     tr.addEventListener("pointerenter", (e) => {
-      if (e.pointerType !== "touch") showItemTooltip(row, e, "Click to inspect full price trend in Analytics");
+      if (e.pointerType !== "touch") showItemTooltip(row, e, t("DEAL_TIP_INSPECT"));
     });
     tr.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") moveTooltip(e); });
     tr.addEventListener("pointerleave", hideTooltip);
@@ -576,21 +579,21 @@ function renderMoneyMakersView(container) {
   head.className = "ms-pane-head";
   head.innerHTML = `
     <div>
-      <div class="ms-pane-title">Live Money Makers &amp; Crafting Shuffles</div>
-      <div class="ms-pane-sub">Best live AH crafts, vendor shuffles, auction-to-vendor flips &amp; disenchant arbitrage on this market.</div>
+      <div class="ms-pane-title">${t("DEAL_MONEY_TITLE")}</div>
+      <div class="ms-pane-sub">${t("DEAL_MONEY_SUB")}</div>
     </div>
   `;
   container.appendChild(head);
 
   if (state.craftLoading) {
-    container.innerHTML += `<div class="ms-empty-msg" style="color:#ffd100">Scanning live market quotes for Money Makers...</div>`;
+    container.innerHTML += `<div class="ms-empty-msg" style="color:#ffd100">${t("DEAL_MONEY_SCANNING")}</div>`;
     return;
   }
 
   if (!state.craftCatalog || !state.craftQuotes) {
     const msg = document.createElement("div");
     msg.className = "ms-empty-msg";
-    msg.textContent = state.craftError || "No live crafting/flip catalog available for this edition yet.";
+    msg.textContent = state.craftError || t("DEAL_MONEY_NO_CATALOG");
     container.appendChild(msg);
     return;
   }
@@ -611,7 +614,7 @@ function renderMoneyMakersView(container) {
   if (topDeals.length === 0) {
     const msg = document.createElement("div");
     msg.className = "ms-empty-msg";
-    msg.textContent = "No profitable money makers found on this market snapshot.";
+    msg.textContent = t("DEAL_MONEY_EMPTY");
     container.appendChild(msg);
     return;
   }
@@ -622,16 +625,16 @@ function renderMoneyMakersView(container) {
     const row = document.createElement("div");
     row.className = "deal-row";
     const ico = d.iconUrl || getItemIconUrl(d.icon || DEFAULT_ITEM_ICON);
-    const kindLbl = KIND_LABELS[d.kind] || d.kind;
+    const kindLbl = KIND_LABELS[d.kind] ? t(KIND_LABELS[d.kind]) : d.kind;
     row.innerHTML = `
       <img class="d-ico" src="${ico}" alt="" />
       <div class="deal-mid">
         <div class="deal-name" style="color:${QUALITY_COLOR[d.quality ?? 1]}">${d.name}</div>
-        <div class="deal-meta">${kindLbl} · Cost ${formatMoneyText(d.cost)}${d.supply ? ` · ${d.supply} listed` : ""}</div>
+        <div class="deal-meta">${t("DEAL_MONEY_META", { kind: kindLbl, cost: formatMoneyText(d.cost) })}${d.supply ? ` · ${t("DEAL_LISTED", { count: d.supply })}` : ""}</div>
       </div>
       <div class="deal-right">
         <div>${formatMoneyHTML(d.profit, true, true)}</div>
-        <div class="deal-roi">+${Math.round(d.roi)}% ROI</div>
+        <div class="deal-roi">${t("DEAL_ROI", { roi: Math.round(d.roi) })}</div>
       </div>
     `;
     row.addEventListener("click", () => {
@@ -651,11 +654,11 @@ function renderMoneyMakersView(container) {
 // TAB 5 & TAB 6 HELPERS: Guest Gate, Cloud Shopping Lists & Stock Alerts
 // =========================================================================
 const CONDITION_META = {
-  below: { label: "Price Drop (Put) ≤", short: "PUT ≤", kind: "price", badgeCls: "put" },
-  above: { label: "Price Spike (Call) ≥", short: "CALL ≥", kind: "price", badgeCls: "call" },
-  qty_below: { label: "Supply Squeeze ≤", short: "SQUEEZE ≤", kind: "qty", badgeCls: "squeeze" },
-  qty_above: { label: "Supply Flood ≥", short: "FLOOD ≥", kind: "qty", badgeCls: "flood" },
-  sales_above: { label: "Sales Velocity ≥", short: "VEL ≥", kind: "sales", badgeCls: "vel" },
+  below: { label: "DEAL_COND_BELOW", short: "DEAL_COND_BELOW_SHORT", kind: "price", badgeCls: "put" },
+  above: { label: "DEAL_COND_ABOVE", short: "DEAL_COND_ABOVE_SHORT", kind: "price", badgeCls: "call" },
+  qty_below: { label: "DEAL_COND_QTY_BELOW", short: "DEAL_COND_QTY_BELOW_SHORT", kind: "qty", badgeCls: "squeeze" },
+  qty_above: { label: "DEAL_COND_QTY_ABOVE", short: "DEAL_COND_QTY_ABOVE_SHORT", kind: "qty", badgeCls: "flood" },
+  sales_above: { label: "DEAL_COND_SALES", short: "DEAL_COND_SALES_SHORT", kind: "sales", badgeCls: "vel" },
 };
 
 const listsUiState = {
@@ -702,13 +705,13 @@ function esc(str) {
 
 function formatRelAgo(isoOrTs) {
   const ms = typeof isoOrTs === "number" ? isoOrTs * 1000 : Date.parse(String(isoOrTs || ""));
-  if (!Number.isFinite(ms) || ms <= 0) return "Recently";
+  if (!Number.isFinite(ms) || ms <= 0) return t("DEAL_RECENTLY");
   const mins = Math.max(0, Math.floor((Date.now() - ms) / 60000));
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t("DEAL_JUST_NOW");
+  if (mins < 60) return t("DEAL_MINUTES_AGO", { count: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return t("DEAL_HOURS_AGO", { count: hrs });
+  return t("DEAL_DAYS_AGO", { count: Math.floor(hrs / 24) });
 }
 
 function renderGuestGateView(container, featureTitle, featureDesc, bullets) {
@@ -723,13 +726,13 @@ function renderGuestGateView(container, featureTitle, featureDesc, bullets) {
         ${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}
       </ul>
       <div class="ms-guest-actions">
-        <select class="ms-select-sm" aria-label="Battle.net Region">
-          <option value="us"${state.account.region === "us" ? " selected" : ""}>US Region</option>
-          <option value="eu"${state.account.region === "eu" ? " selected" : ""}>EU Region</option>
-          <option value="kr"${state.account.region === "kr" ? " selected" : ""}>KR Region</option>
-          <option value="tw"${state.account.region === "tw" ? " selected" : ""}>TW Region</option>
+        <select class="ms-select-sm" aria-label="${t("DEAL_REGION_ARIA")}">
+          <option value="us"${state.account.region === "us" ? " selected" : ""}>${t("DEAL_REGION_OPT", { region: "US" })}</option>
+          <option value="eu"${state.account.region === "eu" ? " selected" : ""}>${t("DEAL_REGION_OPT", { region: "EU" })}</option>
+          <option value="kr"${state.account.region === "kr" ? " selected" : ""}>${t("DEAL_REGION_OPT", { region: "KR" })}</option>
+          <option value="tw"${state.account.region === "tw" ? " selected" : ""}>${t("DEAL_REGION_OPT", { region: "TW" })}</option>
         </select>
-        <button type="button" class="ms-bnet-cta">Log in with Battle.net</button>
+        <button type="button" class="ms-bnet-cta">${t("DEAL_LOGIN_BNET")}</button>
       </div>
       <div class="ms-guest-note" hidden></div>
     </div>
@@ -744,7 +747,7 @@ function renderGuestGateView(container, featureTitle, featureDesc, bullets) {
     playSfx("coin");
     const ok = upgradeWithBattlenet(regSel?.value || state.account.region);
     if (!ok && noteEl) {
-      noteEl.textContent = state.account.statusMessage || "Battle.net OAuth is unavailable on this deployment.";
+      noteEl.textContent = state.account.statusMessage || t("DEAL_OAUTH_UNAVAILABLE");
       noteEl.hidden = false;
     }
   });
@@ -776,12 +779,12 @@ function renderShoppingListsView(container) {
   if (isGuest()) {
     renderGuestGateView(
       container,
-      "Cloud Shopping Lists & !MS1! Addon Sync",
-      "Log in with Battle.net to save character-linked Shopping Lists, track live target budgets, and import/copy !MS1! strings from the MarketSync WoW addon.",
+      t("DEAL_LISTS_GATE_TITLE"),
+      t("DEAL_LISTS_GATE_DESC"),
       [
-        "Sync shopping lists across desktop, mobile, and characters",
-        "One-click !MS1! addon string import and clipboard export",
-        "Live AH buyout comparison & 1-click alert creation",
+        t("DEAL_LISTS_GATE_1"),
+        t("DEAL_LISTS_GATE_2"),
+        t("DEAL_LISTS_GATE_3"),
       ],
     );
     return;
@@ -795,12 +798,12 @@ function renderShoppingListsView(container) {
   head.className = "ms-pane-head";
   head.innerHTML = `
     <div>
-      <div class="ms-pane-title">Shopping Lists &amp; !MS1! Addon Sync</div>
-      <div class="ms-pane-sub">Cloud-synced budgets linked to your Battle.net characters · Full !MS1! addon string parity</div>
+      <div class="ms-pane-title">${t("DEAL_LISTS_TITLE")}</div>
+      <div class="ms-pane-sub">${t("DEAL_LISTS_SUB")}</div>
     </div>
     <div class="ms-pane-controls">
-      <button type="button" class="ms-seg-btn${listsUiState.importOpen ? " active" : ""}" data-act="toggle-import">Import !MS1!</button>
-      <button type="button" class="ms-seg-btn" data-act="refresh-lists">Refresh</button>
+      <button type="button" class="ms-seg-btn${listsUiState.importOpen ? " active" : ""}" data-act="toggle-import">${t("DEAL_BTN_IMPORT")}</button>
+      <button type="button" class="ms-seg-btn" data-act="refresh-lists">${t("DEAL_BTN_REFRESH")}</button>
     </div>
   `;
   head.querySelector('[data-act="toggle-import"]')?.addEventListener("click", () => {
@@ -827,8 +830,8 @@ function renderShoppingListsView(container) {
     impBox.className = "ms-ms1-box";
     impBox.innerHTML = `
       <div class="ms-ms1-row">
-        <input type="text" class="ms-input ms-mono" placeholder="Paste !MS1!... string from MarketSync addon (/ms import)" value="${esc(listsUiState.importText)}" />
-        <button type="button" class="ms-btn-gold" data-act="do-import">Import List</button>
+        <input type="text" class="ms-input ms-mono" placeholder="${t("DEAL_IMPORT_PLACEHOLDER")}" value="${esc(listsUiState.importText)}" />
+        <button type="button" class="ms-btn-gold" data-act="do-import">${t("DEAL_BTN_IMPORT_LIST")}</button>
       </div>
     `;
     const impInp = impBox.querySelector("input");
@@ -838,7 +841,7 @@ function renderShoppingListsView(container) {
     impBox.querySelector('[data-act="do-import"]')?.addEventListener("click", async () => {
       const decoded = safeDecodeShoppingList(listsUiState.importText);
       if (!decoded.ok) {
-        listsUiState.error = `Invalid !MS1! string: ${decoded.message}`;
+        listsUiState.error = t("DEAL_ERR_INVALID_MS1", { message: decoded.message });
         listsUiState.status = "";
         renderDealsWindow();
         return;
@@ -860,7 +863,7 @@ function renderShoppingListsView(container) {
       listsUiState.importText = "";
       listsUiState.importOpen = false;
       listsUiState.error = "";
-      listsUiState.status = `Imported "${decoded.list.n}" (${decoded.list.i.length} items) to cloud.`;
+      listsUiState.status = t("DEAL_LIST_IMPORTED", { name: decoded.list.n, count: decoded.list.i.length });
       renderDealsWindow();
     });
     container.appendChild(impBox);
@@ -871,9 +874,9 @@ function renderShoppingListsView(container) {
     copyBar.className = "ms-ms1-box";
     copyBar.innerHTML = `
       <div class="ms-ms1-row">
-        <span class="ms-ms1-lbl">!MS1! Ready:</span>
+        <span class="ms-ms1-lbl">${t("DEAL_MS1_READY")}</span>
         <input type="text" readonly class="ms-input ms-mono" value="${esc(listsUiState.copiedMs1)}" />
-        <button type="button" class="ms-seg-btn" data-act="close-ms1">Hide</button>
+        <button type="button" class="ms-seg-btn" data-act="close-ms1">${t("DEAL_BTN_HIDE")}</button>
       </div>
     `;
     copyBar.querySelector("input")?.addEventListener("focus", (e) => e.currentTarget.select());
@@ -896,15 +899,15 @@ function renderShoppingListsView(container) {
 
   leftCol.innerHTML = `
     <form class="ms-create-list-form">
-      <div class="ms-subhead">New Shopping List</div>
-      <input type="text" class="ms-input" maxlength="64" placeholder="e.g. BWL Raid Consumables" data-field="name" />
-      <select class="ms-select-sm" data-field="char" aria-label="Link Character">
-        <option value="">Account-wide (unlinked)</option>
+      <div class="ms-subhead">${t("DEAL_NEW_LIST")}</div>
+      <input type="text" class="ms-input" maxlength="64" placeholder="${t("DEAL_NEW_LIST_PLACEHOLDER")}" data-field="name" />
+      <select class="ms-select-sm" data-field="char" aria-label="${t("DEAL_LINK_CHAR_ARIA")}">
+        <option value="">${t("DEAL_ACCOUNT_WIDE_UNLINKED")}</option>
         ${charOpts}
       </select>
-      <button type="submit" class="ms-btn-gold">+ Create List</button>
+      <button type="submit" class="ms-btn-gold">${t("DEAL_BTN_CREATE_LIST")}</button>
     </form>
-    <div class="ms-subhead">Saved Lists (${lists.length})</div>
+    <div class="ms-subhead">${t("DEAL_SAVED_LISTS", { count: lists.length })}</div>
     <div class="ms-lists-nav"></div>
   `;
 
@@ -940,14 +943,14 @@ function renderShoppingListsView(container) {
       listsUiState.status = "";
     } else {
       listsUiState.error = "";
-      listsUiState.status = `Created list "${name}".`;
+      listsUiState.status = t("DEAL_LIST_CREATED", { name });
     }
     renderDealsWindow();
   });
 
   const navEl = leftCol.querySelector(".ms-lists-nav");
   if (lists.length === 0) {
-    navEl.innerHTML = `<div class="ms-muted-box">No cloud lists yet. Create one above or import a !MS1! addon string.</div>`;
+    navEl.innerHTML = `<div class="ms-muted-box">${t("DEAL_NO_LISTS")}</div>`;
   } else {
     lists.forEach((rec) => {
       const card = document.createElement("div");
@@ -957,10 +960,10 @@ function renderShoppingListsView(container) {
       card.className = `ms-list-card${isAct ? " active" : ""}`;
       card.innerHTML = `
         <button type="button" class="ms-list-card-btn">
-          <div class="ms-list-card-title">${esc(rec.name || rec.list?.n || "Untitled")}</div>
-          <div class="ms-list-card-meta">${itemCount} item${itemCount === 1 ? "" : "s"} · ${esc(rec.flavor || state.flavor)}${linkedChar ? ` · ${esc(linkedChar.name)}` : ""}</div>
+          <div class="ms-list-card-title">${esc(rec.name || rec.list?.n || t("DEAL_UNTITLED"))}</div>
+          <div class="ms-list-card-meta">${itemCount === 1 ? t("DEAL_ITEM_ONE") : t("DEAL_ITEM_MANY", { count: itemCount })} · ${esc(rec.flavor || state.flavor)}${linkedChar ? ` · ${esc(linkedChar.name)}` : ""}</div>
         </button>
-        <button type="button" class="ms-mini-del" title="Delete List" aria-label="Delete list">×</button>
+        <button type="button" class="ms-mini-del" title="${t("DEAL_DELETE_LIST")}" aria-label="${t("DEAL_DELETE_LIST")}">×</button>
       `;
       card.querySelector(".ms-list-card-btn")?.addEventListener("click", () => {
         playSfx("click");
@@ -974,7 +977,7 @@ function renderShoppingListsView(container) {
         playSfx("click");
         const res = await deleteCloudList(rec.id);
         if (!res.ok) listsUiState.error = res.error;
-        else listsUiState.status = `Deleted list "${rec.name}".`;
+        else listsUiState.status = t("DEAL_LIST_DELETED", { name: rec.name });
         renderDealsWindow();
       });
       navEl.appendChild(card);
@@ -986,7 +989,7 @@ function renderShoppingListsView(container) {
   rightCol.className = "ms-lists-editor";
 
   if (!activeRecord) {
-    rightCol.innerHTML = `<div class="ms-empty-msg">Select or create a Shopping List on the left to start tracking reagents and buyout budgets.</div>`;
+    rightCol.innerHTML = `<div class="ms-empty-msg">${t("DEAL_SELECT_LIST")}</div>`;
   } else {
     const shoppingList = activeRecord.list || { v: 1, n: activeRecord.name, i: [] };
     const items = shoppingList.i || [];
@@ -999,11 +1002,11 @@ function renderShoppingListsView(container) {
         <div class="ms-editor-sub">${esc(activeRecord.flavor || shoppingList.f || state.flavor)} · ${esc(activeRecord.partitionKey || shoppingList.r || state.realm)} · ${esc(activeRecord.faction || shoppingList.fa || state.market)}</div>
       </div>
       <div class="ms-pane-controls">
-        <select class="ms-select-sm" data-act="link-char" title="Link list to character">
-          <option value="">Unlinked</option>
+        <select class="ms-select-sm" data-act="link-char" title="${t("DEAL_LINK_LIST_TITLE")}">
+          <option value="">${t("DEAL_UNLINKED")}</option>
           ${charOpts}
         </select>
-        <button type="button" class="ms-btn-gold" data-act="copy-ms1">Copy !MS1!</button>
+        <button type="button" class="ms-btn-gold" data-act="copy-ms1">${t("DEAL_BTN_COPY_MS1")}</button>
       </div>
     `;
     const linkSel = editorHead.querySelector('[data-act="link-char"]');
@@ -1020,7 +1023,7 @@ function renderShoppingListsView(container) {
           list: shoppingList,
         });
         if (!res.ok) listsUiState.error = res.error;
-        else listsUiState.status = nextCharId ? "Linked character to list." : "Unlinked character.";
+        else listsUiState.status = nextCharId ? t("DEAL_LINKED_CHAR") : t("DEAL_UNLINKED_CHAR");
         renderDealsWindow();
       });
     }
@@ -1038,13 +1041,13 @@ function renderShoppingListsView(container) {
         listsUiState.copiedMs1 = ms1;
         try {
           await navigator.clipboard?.writeText(ms1);
-          listsUiState.status = "Copied !MS1! addon string to clipboard.";
+          listsUiState.status = t("DEAL_MS1_COPIED");
         } catch (_) {
-          listsUiState.status = "Generated !MS1! string below — copy it into /ms import.";
+          listsUiState.status = t("DEAL_MS1_GENERATED");
         }
         listsUiState.error = "";
       } catch (err) {
-        listsUiState.error = err instanceof Error ? err.message : "Failed to encode !MS1! string.";
+        listsUiState.error = err instanceof Error ? err.message : t("DEAL_ERR_ENCODE");
       }
       renderDealsWindow();
     });
@@ -1055,12 +1058,12 @@ function renderShoppingListsView(container) {
     addForm.className = "ms-list-add-form";
     addForm.innerHTML = `
       <div class="ms-suggest-wrap">
-        <input type="text" class="ms-input" data-field="item" placeholder="Item Name or ID (e.g. Black Lotus or 13468)" value="${esc(listsUiState.itemSearch)}" autocomplete="off" />
+        <input type="text" class="ms-input" data-field="item" placeholder="${t("DEAL_ITEM_PLACEHOLDER")}" value="${esc(listsUiState.itemSearch)}" autocomplete="off" />
         <div class="ms-suggest-menu" hidden></div>
       </div>
-      <input type="number" min="1" class="ms-input sm" data-field="qty" value="1" title="Quantity" />
-      <input type="text" class="ms-input md" data-field="max" placeholder="Max e.g. 4g 50s" title="Max Unit Price (4g 50s, 450s, 4.5)" />
-      <button type="submit" class="ms-btn-gold">Add</button>
+      <input type="number" min="1" class="ms-input sm" data-field="qty" value="1" title="${t("DEAL_QUANTITY")}" />
+      <input type="text" class="ms-input md" data-field="max" placeholder="${t("DEAL_MAX_PLACEHOLDER")}" title="${t("DEAL_MAX_PRICE_TIP")}" />
+      <button type="submit" class="ms-btn-gold">${t("DEAL_BTN_ADD")}</button>
     `;
     const itemInp = addForm.querySelector('[data-field="item"]');
     const suggestMenu = addForm.querySelector(".ms-suggest-menu");
@@ -1141,7 +1144,7 @@ function renderShoppingListsView(container) {
       const rawMax = addForm.querySelector('[data-field="max"]')?.value?.trim() || "";
       const maxCopper = rawMax ? parseFlexibleMoney(rawMax) : 0;
       if (rawMax && maxCopper < 0) {
-        listsUiState.error = 'Invalid max price. Try "4g 50s", "450s", or "4.5".';
+        listsUiState.error = t("DEAL_ERR_MAX_PRICE");
         renderDealsWindow();
         return;
       }
@@ -1159,7 +1162,7 @@ function renderShoppingListsView(container) {
         meta = resolveItemLabelAndIcon(parsed.canonicalKey, state.flavor);
         if (resolvedRow?.name) meta = { ...meta, name: resolvedRow.name };
       } catch (_) {
-        listsUiState.error = "Could not match that item name or ID.";
+        listsUiState.error = t("DEAL_ERR_NO_MATCH");
         renderDealsWindow();
         return;
       }
@@ -1171,7 +1174,7 @@ function renderShoppingListsView(container) {
       playSfx("coin");
       listsUiState.itemSearch = "";
       listsUiState.selectedSearchItem = null;
-      await saveUpdatedListItems([...items, newEntry], `Added ${qtyVal}x ${meta.name} to list.`);
+      await saveUpdatedListItems([...items, newEntry], t("DEAL_ITEM_ADDED", { qty: qtyVal, name: meta.name }));
     });
     rightCol.appendChild(addForm);
 
@@ -1179,7 +1182,7 @@ function renderShoppingListsView(container) {
     const wrap = document.createElement("div");
     wrap.className = "ms-table-wrap";
     if (items.length === 0) {
-      wrap.innerHTML = `<div class="ms-empty-msg">No items in this list yet. Add an item above or browse the Auction House.</div>`;
+      wrap.innerHTML = `<div class="ms-empty-msg">${t("DEAL_NO_ITEMS")}</div>`;
     } else {
       const table = document.createElement("table");
       table.className = "ms-rank-table";
@@ -1187,11 +1190,11 @@ function renderShoppingListsView(container) {
         <thead>
           <tr>
             <th style="width:28px;">✓</th>
-            <th>Item</th>
-            <th class="num" style="width:52px;">Qty</th>
-            <th class="num">Max Budget</th>
-            <th class="num">Live AH</th>
-            <th class="num" style="width:110px;">Actions</th>
+            <th>${t("AH_COL_ITEM")}</th>
+            <th class="num" style="width:52px;">${t("DEAL_COL_QTY")}</th>
+            <th class="num">${t("DEAL_COL_MAX_BUDGET")}</th>
+            <th class="num">${t("DEAL_COL_LIVE_AH")}</th>
+            <th class="num" style="width:110px;">${t("DEAL_COL_ACTIONS")}</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -1209,7 +1212,7 @@ function renderShoppingListsView(container) {
         const tr = document.createElement("tr");
         if (it.d === 1) tr.className = "ms-row-done";
         tr.innerHTML = `
-          <td><input type="checkbox" ${it.d === 1 ? "checked" : ""} aria-label="Mark done" /></td>
+          <td><input type="checkbox" ${it.d === 1 ? "checked" : ""} aria-label="${t("DEAL_MARK_DONE")}" /></td>
           <td>
             <div class="ms-item-cell">
               <img src="${iconUrl}" alt="" style="border-color:${qColor}" />
@@ -1220,24 +1223,24 @@ function renderShoppingListsView(container) {
             </div>
           </td>
           <td class="num"><input type="number" min="1" class="ms-qty-inline" value="${it.q}" /></td>
-          <td class="num">${it.m > 0 ? formatMoneyHTML(it.m, true) : `<span class="ms-muted-sm">No limit</span>`}</td>
+          <td class="num">${it.m > 0 ? formatMoneyHTML(it.m, true) : `<span class="ms-muted-sm">${t("DEAL_NO_LIMIT")}</span>`}</td>
           <td class="num">${live?.minPrice > 0 ? `<span style="color:${underBudget ? "#4ade80" : "#e6decb"}">${formatMoneyHTML(live.minPrice, true)}</span>` : `<span class="ms-muted-sm">—</span>`}</td>
           <td class="num">
             <div class="ms-row-actions">
-              <button type="button" class="ms-xs-btn" data-act="alert" title="Create Alert for item">+Alert</button>
-              <button type="button" class="ms-xs-btn" data-act="ah" title="Search on AH">AH</button>
-              <button type="button" class="ms-xs-btn del" data-act="rm" title="Remove">×</button>
+              <button type="button" class="ms-xs-btn" data-act="alert" title="${t("DEAL_TIP_CREATE_ALERT")}">${t("DEAL_BTN_ALERT")}</button>
+              <button type="button" class="ms-xs-btn" data-act="ah" title="${t("DEAL_TIP_SEARCH_AH")}">AH</button>
+              <button type="button" class="ms-xs-btn del" data-act="rm" title="${t("DEAL_TIP_REMOVE")}">×</button>
             </div>
           </td>
         `;
         tr.querySelector('input[type="checkbox"]')?.addEventListener("change", (e) => {
           const next = items.map((x, i) => (i === idx ? { ...x, d: e.target.checked ? 1 : 0 } : x));
-          void saveUpdatedListItems(next, "Updated item status.");
+          void saveUpdatedListItems(next, t("DEAL_UPDATED_STATUS"));
         });
         tr.querySelector(".ms-qty-inline")?.addEventListener("change", (e) => {
           const q = Math.max(1, Math.trunc(Number(e.target.value) || 1));
           const next = items.map((x, i) => (i === idx ? { ...x, q } : x));
-          void saveUpdatedListItems(next, "Updated quantity.");
+          void saveUpdatedListItems(next, t("DEAL_UPDATED_QTY"));
         });
         tr.querySelector('[data-act="alert"]')?.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -1261,7 +1264,7 @@ function renderShoppingListsView(container) {
           e.stopPropagation();
           playSfx("click");
           const next = items.filter((_, i) => i !== idx);
-          void saveUpdatedListItems(next, `Removed ${displayName}.`);
+          void saveUpdatedListItems(next, t("DEAL_REMOVED", { name: displayName }));
         });
         tbody.appendChild(tr);
       });
@@ -1307,11 +1310,11 @@ function formatRuleThreshold(rule) {
   const cond = rule.condition || "below";
   if (cond === "qty_below" || cond === "qty_above") {
     const val = Math.round(Number(rule.thresholdValue ?? rule.maxPriceCopper ?? 0));
-    return `${val.toLocaleString()} units`;
+    return t("DEAL_UNITS", { count: val.toLocaleString() });
   }
   if (cond === "sales_above") {
     const val = Number(rule.thresholdValue ?? 0);
-    return `${val}/day`;
+    return t("DEAL_PER_DAY", { count: val });
   }
   const copper = Number(rule.maxPriceCopper ?? rule.thresholdCopper ?? rule.thresholdValue ?? 0);
   return formatMoneyHTML(copper, true);
@@ -1338,33 +1341,33 @@ function renderAlertsWatchlist(container) {
   const previewUrl = getEmailPreviewUrl(alertsUiState.condition);
   const quickChips = isPriceCond
     ? (alertsUiState.condition === "below"
-      ? [{ lbl: "Now", mult: 1.0 }, { lbl: "-10%", mult: 0.9 }, { lbl: "-20%", mult: 0.8 }]
-      : [{ lbl: "Now", mult: 1.0 }, { lbl: "+10%", mult: 1.1 }, { lbl: "+20%", mult: 1.2 }])
+      ? [{ lbl: t("DEAL_CHIP_NOW"), mult: 1.0 }, { lbl: "-10%", mult: 0.9 }, { lbl: "-20%", mult: 0.8 }]
+      : [{ lbl: t("DEAL_CHIP_NOW"), mult: 1.0 }, { lbl: "+10%", mult: 1.1 }, { lbl: "+20%", mult: 1.2 }])
     : isQtyCond
       ? (alertsUiState.condition === "qty_below"
-        ? [{ lbl: "Now", mult: 1.0 }, { lbl: "-25%", mult: 0.75 }, { lbl: "-50%", mult: 0.5 }]
-        : [{ lbl: "Now", mult: 1.0 }, { lbl: "+25%", mult: 1.25 }, { lbl: "+50%", mult: 1.5 }])
-      : [{ lbl: "1/d", abs: 1 }, { lbl: "5/d", abs: 5 }, { lbl: "10/d", abs: 10 }];
+        ? [{ lbl: t("DEAL_CHIP_NOW"), mult: 1.0 }, { lbl: "-25%", mult: 0.75 }, { lbl: "-50%", mult: 0.5 }]
+        : [{ lbl: t("DEAL_CHIP_NOW"), mult: 1.0 }, { lbl: "+25%", mult: 1.25 }, { lbl: "+50%", mult: 1.5 }])
+      : [{ lbl: t("DEAL_CHIP_PER_DAY", { count: 1 }), abs: 1 }, { lbl: t("DEAL_CHIP_PER_DAY", { count: 5 }), abs: 5 }, { lbl: t("DEAL_CHIP_PER_DAY", { count: 10 }), abs: 10 }];
 
   rail.innerHTML = `
     <form class="ms-alert-form">
-      <div class="ms-subhead">Create Watchlist Alert</div>
+      <div class="ms-subhead">${t("DEAL_CREATE_ALERT_HEAD")}</div>
       <div class="ms-suggest-wrap">
-        <input type="text" class="ms-input" data-field="target" placeholder="Item Name or ID (e.g. Black Lotus)" value="${esc(alertsUiState.targetText)}" autocomplete="off" />
+        <input type="text" class="ms-input" data-field="target" placeholder="${t("DEAL_TARGET_PLACEHOLDER")}" value="${esc(alertsUiState.targetText)}" autocomplete="off" />
         <div class="ms-suggest-menu" hidden></div>
       </div>
       <div class="ms-item-preview-pill" data-role="item-preview"></div>
 
-      <label class="ms-lbl">Condition (Stock-Style)</label>
+      <label class="ms-lbl">${t("DEAL_CONDITION_LABEL")}</label>
       <select class="ms-select-sm" data-field="condition">
         ${Object.entries(CONDITION_META)
-          .map(([k, m]) => `<option value="${k}"${alertsUiState.condition === k ? " selected" : ""}>${esc(m.label)}</option>`)
+          .map(([k, m]) => `<option value="${k}"${alertsUiState.condition === k ? " selected" : ""}>${esc(t(m.label))}</option>`)
           .join("")}
       </select>
 
-      <label class="ms-lbl">${isPriceCond ? "Threshold Price (e.g. 4g 50s, 450s, 4.5)" : (isQtyCond ? "Unit Supply Threshold" : "Sales/Day Threshold")}</label>
+      <label class="ms-lbl">${isPriceCond ? t("DEAL_THRESH_PRICE") : (isQtyCond ? t("DEAL_THRESH_QTY") : t("DEAL_THRESH_SALES"))}</label>
       <div class="ms-thresh-row">
-        <input type="text" class="ms-input" data-field="threshold" placeholder="${isPriceCond ? "4g 50s or 4.5" : (isQtyCond ? "e.g. 25" : "e.g. 5")}" value="${esc(alertsUiState.thresholdText)}" />
+        <input type="text" class="ms-input" data-field="threshold" placeholder="${isPriceCond ? t("DEAL_PH_PRICE") : (isQtyCond ? t("DEAL_PH_QTY") : t("DEAL_PH_SALES"))}" value="${esc(alertsUiState.thresholdText)}" />
         <span class="ms-thresh-parsed" data-role="parsed-preview"></span>
       </div>
       <div class="ms-quick-chips">
@@ -1372,39 +1375,39 @@ function renderAlertsWatchlist(container) {
       </div>
 
       <div class="ms-scope-row">
-        <div class="ms-scope-pills" role="group" aria-label="Auction House Scope">
-          <button type="button" class="ms-seg-btn${alertsUiState.scope !== "neutral" ? " active" : ""}" data-scope="main">${hasFactionMarkets(state.availableMarkets) ? `Main (${state.homeFaction})` : marketLabel(state.market)}</button>
-          ${hasNeutral ? `<button type="button" class="ms-seg-btn${alertsUiState.scope === "neutral" ? " active" : ""}" data-scope="neutral">Neutral</button>` : ""}
+        <div class="ms-scope-pills" role="group" aria-label="${t("DEAL_SCOPE_ARIA")}">
+          <button type="button" class="ms-seg-btn${alertsUiState.scope !== "neutral" ? " active" : ""}" data-scope="main">${hasFactionMarkets(state.availableMarkets) ? t("DEAL_SCOPE_MAIN", { faction: state.homeFaction }) : marketLabel(state.market)}</button>
+          ${hasNeutral ? `<button type="button" class="ms-seg-btn${alertsUiState.scope === "neutral" ? " active" : ""}" data-scope="neutral">${t("DEAL_SCOPE_NEUTRAL")}</button>` : ""}
         </div>
-        <label class="ms-check-inline urgent"><input type="checkbox" data-field="urgent"${alertsUiState.urgent ? " checked" : ""} /> Urgent</label>
+        <label class="ms-check-inline urgent"><input type="checkbox" data-field="urgent"${alertsUiState.urgent ? " checked" : ""} /> ${t("DEAL_URGENT")}</label>
       </div>
 
       <div class="ms-inline-2">
-        <select class="ms-select-sm" data-field="char" aria-label="Link Character">
-          <option value="">Account-wide</option>
+        <select class="ms-select-sm" data-field="char" aria-label="${t("DEAL_LINK_CHAR_ARIA")}">
+          <option value="">${t("DEAL_ACCOUNT_WIDE")}</option>
           ${charOpts}
         </select>
-        <input type="text" class="ms-input" data-field="note" maxlength="120" placeholder="Optional note..." value="${esc(alertsUiState.note)}" />
+        <input type="text" class="ms-input" data-field="note" maxlength="120" placeholder="${t("DEAL_NOTE_PLACEHOLDER")}" value="${esc(alertsUiState.note)}" />
       </div>
 
       <div class="ms-delivery-row">
-        <label class="ms-check-inline"><input type="checkbox" data-field="onsite"${alertsUiState.notifyOnsite ? " checked" : ""} /> On-Site</label>
-        <label class="ms-check-inline"><input type="checkbox" data-field="emailOn"${alertsUiState.emailEnabled ? " checked" : ""} /> Email</label>
-        <label class="ms-check-inline"><input type="checkbox" data-field="sound"${alertsUiState.soundCue ? " checked" : ""} /> Sound Cue</label>
+        <label class="ms-check-inline"><input type="checkbox" data-field="onsite"${alertsUiState.notifyOnsite ? " checked" : ""} /> ${t("DEAL_CHECK_ONSITE")}</label>
+        <label class="ms-check-inline"><input type="checkbox" data-field="emailOn"${alertsUiState.emailEnabled ? " checked" : ""} /> ${t("DEAL_CHECK_EMAIL")}</label>
+        <label class="ms-check-inline"><input type="checkbox" data-field="sound"${alertsUiState.soundCue ? " checked" : ""} /> ${t("DEAL_CHECK_SOUND")}</label>
       </div>
 
-      <button type="submit" class="ms-btn-gold full">+ Add Alert Rule</button>
+      <button type="submit" class="ms-btn-gold full">${t("DEAL_BTN_ADD_RULE")}</button>
     </form>
 
     <div class="ms-email-settings-box">
-      <div class="ms-subhead">Email &amp; Delivery Settings</div>
+      <div class="ms-subhead">${t("DEAL_EMAIL_SETTINGS")}</div>
       <div class="ms-ms1-row">
         <input type="email" class="ms-input" data-field="notif-email" placeholder="alerts@example.com" value="${esc(state.account.email || "")}" />
-        <button type="button" class="ms-seg-btn" data-act="save-email">Save</button>
+        <button type="button" class="ms-seg-btn" data-act="save-email">${t("DEAL_BTN_SAVE")}</button>
       </div>
       <div class="ms-email-tools">
-        <button type="button" class="ms-seg-btn" data-act="test-email">Send Test Email</button>
-        <a class="ms-preview-link" href="${esc(previewUrl)}" target="_blank" rel="noopener noreferrer">Preview Email Templates ↗</a>
+        <button type="button" class="ms-seg-btn" data-act="test-email">${t("DEAL_BTN_TEST_EMAIL")}</button>
+        <a class="ms-preview-link" href="${esc(previewUrl)}" target="_blank" rel="noopener noreferrer">${t("DEAL_PREVIEW_EMAIL")}</a>
       </div>
     </div>
   `;
@@ -1448,14 +1451,14 @@ function renderAlertsWatchlist(container) {
     }
     if (isPriceCond) {
       const c = parseFlexibleMoney(raw);
-      parsedPreview.textContent = c > 0 ? `= ${formatCopper(c, { compact: true })}` : "Invalid";
+      parsedPreview.textContent = c > 0 ? `= ${formatCopper(c, { compact: true })}` : t("DEAL_INVALID");
       parsedPreview.style.color = c > 0 ? "#86efac" : "#fca5a5";
     } else {
       const num = Number(raw);
       const valid = Number.isFinite(num) && num > 0;
       parsedPreview.textContent = valid
-        ? (isQtyCond ? `= ${Math.round(num)} units` : `= ${Number(num.toFixed(1))}/d`)
-        : "Invalid";
+        ? (isQtyCond ? `= ${t("DEAL_UNITS", { count: Math.round(num) })}` : `= ${t("DEAL_CHIP_PER_DAY", { count: Number(num.toFixed(1)) })}`)
+        : t("DEAL_INVALID");
       parsedPreview.style.color = valid ? "#86efac" : "#fca5a5";
     }
   };
@@ -1547,7 +1550,7 @@ function renderAlertsWatchlist(container) {
       } else if (isPriceCond) {
         const base = alertsUiState.marketPrice || findLiveMarketRow(alertsUiState.targetText)?.minPrice || 0;
         if (base <= 0) {
-          alertsUiState.error = "Select an item with a live price first to apply percentage offsets.";
+          alertsUiState.error = t("DEAL_ERR_NEED_PRICE");
           renderDealsWindow();
           return;
         }
@@ -1591,7 +1594,7 @@ function renderAlertsWatchlist(container) {
     e.preventDefault();
     const rawTarget = (targetInp?.value || "").trim();
     if (!rawTarget) {
-      alertsUiState.error = "Enter an Item Name or ID.";
+      alertsUiState.error = t("DEAL_ERR_ENTER_ITEM");
       renderDealsWindow();
       return;
     }
@@ -1606,7 +1609,7 @@ function renderAlertsWatchlist(container) {
     try {
       canonicalKey = normalizeItemKey(item?.itemKey || rawTarget).canonicalKey;
     } catch (_) {
-      alertsUiState.error = "Invalid item name or Item ID (e.g. 13468 or 82800:1125).";
+      alertsUiState.error = t("DEAL_ERR_BAD_ITEM");
       renderDealsWindow();
       return;
     }
@@ -1616,7 +1619,7 @@ function renderAlertsWatchlist(container) {
     if (isPriceCond) {
       const c = parseFlexibleMoney(threshInp?.value || "");
       if (c <= 0) {
-        alertsUiState.error = 'Enter a valid price (e.g. "4g 50s", "450s", or "4.5").';
+        alertsUiState.error = t("DEAL_ERR_PRICE");
         renderDealsWindow();
         return;
       }
@@ -1625,7 +1628,7 @@ function renderAlertsWatchlist(container) {
     } else {
       const num = Number((threshInp?.value || "").trim());
       if (!Number.isFinite(num) || num <= 0) {
-        alertsUiState.error = "Enter a positive numeric threshold.";
+        alertsUiState.error = t("DEAL_ERR_THRESHOLD");
         renderDealsWindow();
         return;
       }
@@ -1654,7 +1657,7 @@ function renderAlertsWatchlist(container) {
       alertsUiState.status = "";
     } else {
       alertsUiState.error = "";
-      alertsUiState.status = `Alert added for ${item?.name || `#${canonicalKey}`}.`;
+      alertsUiState.status = t("DEAL_ALERT_ADDED", { name: item?.name || `#${canonicalKey}` });
       alertsUiState.note = "";
     }
     renderDealsWindow();
@@ -1675,8 +1678,8 @@ function renderAlertsWatchlist(container) {
     } else {
       alertsUiState.error = "";
       alertsUiState.status = emailVal
-        ? `Saved notification email (${emailVal}).`
-        : "Cleared notification email.";
+        ? t("DEAL_EMAIL_SAVED", { email: emailVal })
+        : t("DEAL_EMAIL_CLEARED");
     }
     renderDealsWindow();
   });
@@ -1695,7 +1698,7 @@ function renderAlertsWatchlist(container) {
       alertsUiState.status = "";
     } else {
       alertsUiState.error = "";
-      alertsUiState.status = `Test email queued${to ? ` to ${to}` : ""}.`;
+      alertsUiState.status = to ? t("DEAL_TEST_QUEUED_TO", { email: to }) : t("DEAL_TEST_QUEUED");
     }
     renderDealsWindow();
   });
@@ -1717,8 +1720,8 @@ function renderAlertsWatchlist(container) {
 
   rightPane.innerHTML = `
     <div class="ms-watchlist-toolbar">
-      <span class="ms-subhead">Tracked Watchlist (${rules.length})</span>
-      <input type="text" class="ms-input sm-w" data-field="rule-filter" placeholder="Filter watchlist..." value="${esc(alertsUiState.ruleSearch)}" />
+      <span class="ms-subhead">${t("DEAL_TRACKED_WATCHLIST", { count: rules.length })}</span>
+      <input type="text" class="ms-input sm-w" data-field="rule-filter" placeholder="${t("DEAL_FILTER_WATCHLIST")}" value="${esc(alertsUiState.ruleSearch)}" />
     </div>
     <div class="ms-table-wrap"></div>
   `;
@@ -1730,17 +1733,17 @@ function renderAlertsWatchlist(container) {
 
   const tableWrap = rightPane.querySelector(".ms-table-wrap");
   if (rules.length === 0) {
-    tableWrap.innerHTML = `<div class="ms-empty-msg">No alert rules configured yet. Add an item on the left or click <b>+ Alert</b> in Analytics.</div>`;
+    tableWrap.innerHTML = `<div class="ms-empty-msg">${t("DEAL_NO_RULES")}</div>`;
   } else {
     const table = document.createElement("table");
     table.className = "ms-rank-table";
     table.innerHTML = `
       <thead>
         <tr>
-          <th>Item</th>
-          <th>Signal</th>
-          <th class="num">Target</th>
-          <th class="num">Actions</th>
+          <th>${t("AH_COL_ITEM")}</th>
+          <th>${t("DEAL_COL_SIGNAL")}</th>
+          <th class="num">${t("DEAL_COL_TARGET")}</th>
+          <th class="num">${t("DEAL_COL_ACTIONS")}</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -1760,15 +1763,15 @@ function renderAlertsWatchlist(container) {
             <img src="${live?.iconUrl || meta.iconUrl}" alt="" style="border-color:${qColor}" />
             <div>
               <div class="ms-item-name" style="color:${qColor}">${esc(live?.name || meta.name)}</div>
-              <div class="ms-item-cat">${esc(rule.flavor)} · ${esc(rule.partitionKey)} · ${esc(rule.faction)}${rule.urgent ? ` · <span class="ms-urg-tag">URGENT</span>` : ""}</div>
+              <div class="ms-item-cat">${esc(rule.flavor)} · ${esc(rule.partitionKey)} · ${esc(rule.faction)}${rule.urgent ? ` · <span class="ms-urg-tag">${t("DEAL_URGENT_TAG")}</span>` : ""}</div>
             </div>
           </div>
         </td>
-        <td><span class="ms-cond-pill ${cMeta.badgeCls}">${esc(cMeta.short)}</span></td>
-        <td class="num">${formatRuleThreshold(rule)}<span class="ms-muted-sm">${rule.notifyOnsite !== false ? "Site" : ""}${rule.emailEnabled ? " · Email" : ""}</span></td>
+        <td><span class="ms-cond-pill ${cMeta.badgeCls}">${esc(t(cMeta.short))}</span></td>
+        <td class="num">${formatRuleThreshold(rule)}<span class="ms-muted-sm">${rule.notifyOnsite !== false ? t("DEAL_SITE") : ""}${rule.emailEnabled ? ` · ${t("DEAL_CHECK_EMAIL")}` : ""}</span></td>
         <td class="num">
           <div class="ms-row-actions">
-            <button type="button" class="ms-xs-btn" data-act="toggle">${rule.enabled ? "Pause" : "Resume"}</button>
+            <button type="button" class="ms-xs-btn" data-act="toggle">${rule.enabled ? t("DEAL_BTN_PAUSE") : t("DEAL_BTN_RESUME")}</button>
             <button type="button" class="ms-xs-btn del" data-act="del">×</button>
           </div>
         </td>
@@ -1808,12 +1811,12 @@ function renderAlertsHistory(container) {
   toolbar.className = "ms-history-toolbar";
   toolbar.innerHTML = `
     <div class="ms-pane-controls">
-      <button type="button" class="ms-seg-btn${ms.historyFilter !== "unread" ? " active" : ""}" data-hf="all">All (${allNotifs.length})</button>
-      <button type="button" class="ms-seg-btn${ms.historyFilter === "unread" ? " active" : ""}" data-hf="unread">Unread (${state.account.unreadCount || 0})</button>
+      <button type="button" class="ms-seg-btn${ms.historyFilter !== "unread" ? " active" : ""}" data-hf="all">${t("DEAL_FILTER_ALL", { count: allNotifs.length })}</button>
+      <button type="button" class="ms-seg-btn${ms.historyFilter === "unread" ? " active" : ""}" data-hf="unread">${t("DEAL_FILTER_UNREAD", { count: state.account.unreadCount || 0 })}</button>
     </div>
     <div class="ms-pane-controls">
-      <button type="button" class="ms-seg-btn" data-act="mark-all">Mark All Read</button>
-      <button type="button" class="ms-seg-btn" data-act="refresh">Refresh</button>
+      <button type="button" class="ms-seg-btn" data-act="mark-all">${t("DEAL_BTN_MARK_ALL_READ")}</button>
+      <button type="button" class="ms-seg-btn" data-act="refresh">${t("DEAL_BTN_REFRESH")}</button>
     </div>
   `;
   toolbar.querySelectorAll("[data-hf]").forEach((btn) => {
@@ -1837,7 +1840,7 @@ function renderAlertsHistory(container) {
   const wrap = document.createElement("div");
   wrap.className = "ms-table-wrap";
   if (visible.length === 0) {
-    wrap.innerHTML = `<div class="ms-empty-msg">${ms.historyFilter === "unread" ? "No unread notifications." : "No alert history yet. Triggered watchlist alerts appear here."}</div>`;
+    wrap.innerHTML = `<div class="ms-empty-msg">${ms.historyFilter === "unread" ? t("DEAL_NO_UNREAD") : t("DEAL_NO_HISTORY")}</div>`;
     container.appendChild(wrap);
     return;
   }
@@ -1863,18 +1866,18 @@ function renderAlertsHistory(container) {
       <img class="ms-notif-ico" src="${live?.iconUrl || meta.iconUrl}" alt="" />
       <div class="ms-notif-body">
         <div class="ms-notif-top">
-          ${!n.read ? `<span class="ms-unread-dot" title="Unread"></span>` : ""}
+          ${!n.read ? `<span class="ms-unread-dot" title="${t("DEAL_UNREAD_TITLE")}"></span>` : ""}
           <span class="ms-notif-item">${esc(n.itemName || meta.name)}</span>
-          <span class="ms-cond-pill ${cMeta.badgeCls}">${esc(cMeta.short)}</span>
-          ${n.urgent ? `<span class="ms-urg-tag">URGENT</span>` : ""}
+          <span class="ms-cond-pill ${cMeta.badgeCls}">${esc(t(cMeta.short))}</span>
+          ${n.urgent ? `<span class="ms-urg-tag">${t("DEAL_URGENT_TAG")}</span>` : ""}
           <span class="ms-notif-time">${formatRelAgo(n.createdAt || n.snapshotTimestamp)}</span>
         </div>
         <div class="ms-notif-sub">
-          Observed: <b>${observedStr}</b> · Target: ${targetStr} · ${esc(n.flavor)} / ${esc(n.partitionKey)} / ${esc(n.faction)}
+          ${t("DEAL_OBSERVED_LINE", { observed: observedStr, target: targetStr, flavor: esc(n.flavor), partition: esc(n.partitionKey), faction: esc(n.faction) })}
         </div>
       </div>
       <div class="ms-row-actions">
-        ${!n.read ? `<button type="button" class="ms-xs-btn" data-act="read">Mark Read</button>` : `<span class="ms-muted-sm">Read</span>`}
+        ${!n.read ? `<button type="button" class="ms-xs-btn" data-act="read">${t("DEAL_BTN_MARK_READ")}</button>` : `<span class="ms-muted-sm">${t("DEAL_READ")}</span>`}
       </div>
     `;
     row.addEventListener("click", (e) => {
@@ -1906,12 +1909,12 @@ function renderAlertsView(container) {
   if (isGuest()) {
     renderGuestGateView(
       container,
-      "Stock-Style Watchlist Alerts & Notifications",
-      "Log in with Battle.net to monitor price drops (Put), spikes (Call), supply squeezes/floods, and sales velocity with instant On-Site & Email alerts.",
+      t("DEAL_ALERTS_GATE_TITLE"),
+      t("DEAL_ALERTS_GATE_DESC"),
       [
-        "Stock-style Put / Call / Supply Squeeze / Flood / Velocity alerts",
-        "Smart gold inputs (4g 50s, 450s, 4.5) and quick -10% / -20% chips",
-        "Notification history synced with unread minimap badge & email templates",
+        t("DEAL_ALERTS_GATE_1"),
+        t("DEAL_ALERTS_GATE_2"),
+        t("DEAL_ALERTS_GATE_3"),
       ],
     );
     return;
@@ -1922,12 +1925,12 @@ function renderAlertsView(container) {
   head.className = "ms-pane-head";
   head.innerHTML = `
     <div>
-      <div class="ms-pane-title">Alerts &amp; Notifications</div>
-      <div class="ms-pane-sub">Stock-style market triggers · Email &amp; On-Site notifications synced to your Battle.net account</div>
+      <div class="ms-pane-title">${t("DEAL_ALERTS_TITLE")}</div>
+      <div class="ms-pane-sub">${t("DEAL_ALERTS_SUB")}</div>
     </div>
     <div class="ms-pane-controls">
-      <button type="button" class="ms-seg-btn${ms.alertsSub !== "history" ? " active" : ""}" data-asub="watchlist">Watchlist (${(state.account.alerts || []).length})</button>
-      <button type="button" class="ms-seg-btn${ms.alertsSub === "history" ? " active" : ""}" data-asub="history">History${state.account.unreadCount > 0 ? ` (${state.account.unreadCount} new)` : ""}</button>
+      <button type="button" class="ms-seg-btn${ms.alertsSub !== "history" ? " active" : ""}" data-asub="watchlist">${t("DEAL_WATCHLIST_TAB", { count: (state.account.alerts || []).length })}</button>
+      <button type="button" class="ms-seg-btn${ms.alertsSub === "history" ? " active" : ""}" data-asub="history">${state.account.unreadCount > 0 ? t("DEAL_HISTORY_NEW", { count: state.account.unreadCount }) : t("HISTORY")}</button>
     </div>
   `;
   head.querySelectorAll("[data-asub]").forEach((btn) => {
@@ -1999,7 +2002,7 @@ export function renderDealsWindow() {
 
   if (ms.loading && !ms.payload) {
     const winLbl = ms.hours === 24 ? "24h" : (ms.hours === 720 ? "30d" : "7d");
-    content.innerHTML = `<div class="ms-empty-msg" style="color:#ffd100">Loading ${winLbl} MarketSync macro analytics...</div>`;
+    content.innerHTML = `<div class="ms-empty-msg" style="color:#ffd100">${t("DEAL_LOADING_ANALYTICS", { window: winLbl })}</div>`;
     return;
   }
   if (ms.error) {
@@ -2007,7 +2010,7 @@ export function renderDealsWindow() {
     return;
   }
   if (!ms.payload) {
-    content.innerHTML = `<div class="ms-empty-msg">No market snapshot loaded yet.</div>`;
+    content.innerHTML = `<div class="ms-empty-msg">${t("DEAL_NO_SNAPSHOT")}</div>`;
     return;
   }
 

@@ -3,6 +3,7 @@
    ========================================================================== */
 import { COIN, TEX } from "./data.js";
 import { state } from "./state.js";
+import { t } from "./i18n.js";
 
 let audioCtx = null;
 
@@ -115,8 +116,8 @@ export function makeRowBarSkin() {
 }
 
 export function splitCopper(total) {
-  const t = Math.max(0, Math.round(Math.abs(total || 0)));
-  return { g: Math.floor(t / 10000), s: Math.floor((t % 10000) / 100), c: t % 100 };
+  const amount = Math.max(0, Math.round(Math.abs(total || 0)));
+  return { g: Math.floor(amount / 10000), s: Math.floor((amount % 10000) / 100), c: amount % 100 };
 }
 
 export function formatMoneyHTML(totalCopper, compact = false, signed = false) {
@@ -124,14 +125,14 @@ export function formatMoneyHTML(totalCopper, compact = false, signed = false) {
   const prefix = signed ? (neg ? "-" : "+") : (neg ? "-" : "");
   const { g, s, c } = splitCopper(totalCopper);
   const parts = [];
-  if (g > 0) parts.push(`<span>${prefix}${g.toLocaleString()}</span><img class="coin-ico" src="${COIN.g}" alt="g" />`);
+  if (g > 0) parts.push(`<span>${prefix}${g.toLocaleString()}</span><img class="coin-ico" src="${COIN.g}" alt="${t("MSG_COIN_GOLD")}" />`);
   if (s > 0 || g > 0) {
     const sStr = g > 0 ? String(s).padStart(2, "0") : `${prefix}${s}`;
-    if (!compact || s > 0 || c > 0 || g === 0) parts.push(`<span>${sStr}</span><img class="coin-ico" src="${COIN.s}" alt="s" />`);
+    if (!compact || s > 0 || c > 0 || g === 0) parts.push(`<span>${sStr}</span><img class="coin-ico" src="${COIN.s}" alt="${t("MSG_COIN_SILVER")}" />`);
   }
   if (!compact || g === 0) {
     const cStr = (g > 0 || s > 0) ? String(c).padStart(2, "0") : `${prefix}${c}`;
-    parts.push(`<span>${cStr}</span><img class="coin-ico" src="${COIN.c}" alt="c" />`);
+    parts.push(`<span>${cStr}</span><img class="coin-ico" src="${COIN.c}" alt="${t("MSG_COIN_COPPER")}" />`);
   }
   return `<span class="money-inline">${parts.join("")}</span>`;
 }
@@ -139,8 +140,8 @@ export function formatMoneyHTML(totalCopper, compact = false, signed = false) {
 export function formatMoneyText(totalCopper) {
   const { g, s, c } = splitCopper(totalCopper);
   const out = [];
-  if (g > 0) out.push(`${g}g`);
-  if (s > 0 || g > 0) out.push(`${String(s).padStart(g > 0 ? 2 : 1, "0")}s`);
-  out.push(`${String(c).padStart(g > 0 || s > 0 ? 2 : 1, "0")}c`);
+  if (g > 0) out.push(`${g}${t("MSG_COIN_GOLD")}`);
+  if (s > 0 || g > 0) out.push(`${String(s).padStart(g > 0 ? 2 : 1, "0")}${t("MSG_COIN_SILVER")}`);
+  out.push(`${String(c).padStart(g > 0 || s > 0 ? 2 : 1, "0")}${t("MSG_COIN_COPPER")}`);
   return out.join(" ");
 }

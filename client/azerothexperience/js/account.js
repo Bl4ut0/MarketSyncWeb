@@ -38,6 +38,7 @@ import {
   resetAccountBoundState,
   state,
 } from "./state.js";
+import { t } from "./i18n.js";
 import { playSfx } from "./utils.js";
 
 const PREFS_DEBOUNCE_MS = 2500;
@@ -163,10 +164,10 @@ export async function apiRequest(url, init = {}) {
         parsed?.message ||
         parsed?.error ||
         (res.status === 401
-          ? "Battle.net authentication required."
+          ? t("ACC_BNET_AUTH_REQUIRED")
           : res.status === 501
-            ? "Cloud persistence is unavailable on this deployment."
-            : `Request failed (HTTP ${res.status})`);
+            ? t("ACC_CLOUD_UNAVAILABLE")
+            : t("ACC_REQUEST_FAILED", { status: res.status }));
       return {
         ok: false,
         status: res.status,
@@ -190,7 +191,7 @@ export async function apiRequest(url, init = {}) {
       ok: false,
       status: 0,
       data: null,
-      error: err instanceof Error ? err.message : "Network unavailable",
+      error: err instanceof Error ? err.message : t("ACC_NETWORK_UNAVAILABLE"),
       unauthorized: false,
       persistenceUnavailable: false,
     };
@@ -688,7 +689,7 @@ export function upgradeWithBattlenet(region = state.account.region || "us") {
 
   if (state.account.capabilitiesLoaded && !state.account.capabilities.oauth) {
     state.account.statusMessage =
-      "Battle.net OAuth is disabled on this server (Zero-DB / unconfigured credentials). Continue as Guest or configure Battle.net credentials in self-hosted mode.";
+      t("ACC_BNET_OAUTH_DISABLED");
     state.account.screen = "login";
     bus.emit("account:changed");
     return false;
@@ -759,7 +760,7 @@ export async function selectCharacter(id, { enterWorld = true } = {}) {
       });
     }
     bus.emit("scene:hydrate", state.sceneId);
-    logActivity(`Switched active character to ${formatCharacterDisplayName(char)} (${char.faction || "Alliance"}).`);
+    logActivity(t("ACC_SWITCHED_CHARACTER", { name: formatCharacterDisplayName(char), faction: char.faction || t("HELP_FACTION_ALLIANCE") }));
     bus.emit("account:enterWorld", char);
   }
   return true;
@@ -771,7 +772,7 @@ export async function refreshCharacters() {
     body: JSON.stringify({}),
   });
   if (!res.ok || !Array.isArray(res.data?.characters)) {
-    return { ok: false, error: res.error || "Could not refresh Battle.net characters." };
+    return { ok: false, error: res.error || t("ACC_COULD_NOT_REFRESH_CHARACTERS") };
   }
   const chars = res.data.characters;
   state.account.characters = chars;
@@ -783,7 +784,7 @@ export async function refreshCharacters() {
     prefsDirty = true;
     void flushCloudPreferencesSync();
   }
-  logActivity(`Refreshed Battle.net character roster (${chars.length} total).`);
+  logActivity(t("ACC_REFRESHED_ROSTER", { count: chars.length }));
   bus.emit("account:changed");
   return { ok: true, characters: chars };
 }
@@ -794,7 +795,7 @@ export async function createCharacter(payload) {
     body: JSON.stringify(payload),
   });
   if (!res.ok || !res.data?.character) {
-    return { ok: false, error: res.error || "Could not create character." };
+    return { ok: false, error: res.error || t("ACC_COULD_NOT_CREATE_CHARACTER") };
   }
   const created = res.data.character;
   state.account.characters = [
@@ -804,7 +805,7 @@ export async function createCharacter(payload) {
   state.account.activeCharacterId = created.id;
   prefsDirty = true;
   void flushCloudPreferencesSync();
-  logActivity(`Created character ${formatCharacterDisplayName(created)}.`);
+  logActivity(t("ACC_CREATED_CHARACTER", { name: formatCharacterDisplayName(created) }));
   bus.emit("account:changed");
   return { ok: true, character: created };
 }
@@ -814,7 +815,7 @@ export async function deleteCharacter(id) {
     method: "DELETE",
   });
   if (!res.ok) {
-    return { ok: false, error: res.error || "Could not delete character." };
+    return { ok: false, error: res.error || t("ACC_COULD_NOT_DELETE_CHARACTER") };
   }
   state.account.characters = state.account.characters.filter((c) => c.id !== id);
   if (state.account.activeCharacterId === id) {
@@ -836,7 +837,7 @@ export async function createCloudList(payload) {
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    return { ok: false, error: res.error || "Failed to save shopping list." };
+    return { ok: false, error: res.error || t("ACC_FAILED_SAVE_LIST") };
   }
   const created = res.data?.list || res.data;
   if (created?.id) {
@@ -849,7 +850,7 @@ export async function createCloudList(payload) {
     await refreshAccountData();
   }
   bus.emit("account:dataUpdated");
-  logActivity(`Saved shopping list "${created?.name || payload?.name || "Shopping List"}".`);
+  logActivity(t("ACC_SAVED_LIST", { name: created?.name || payload?.name || t("ACC_SHOPPING_LIST_DEFAULT") }));
   return { ok: true, list: created };
 }
 
@@ -859,7 +860,7 @@ export async function updateCloudList(existingId, payload) {
     body: JSON.stringify(payload),
   });
   if (!createRes.ok) {
-    return { ok: false, error: createRes.error || "Failed to update shopping list." };
+    return { ok: false, error: createRes.error || t("ACC_FAILED_UPDATE_LIST") };
   }
   const replacement = createRes.data?.list || createRes.data;
   if (existingId && replacement?.id && replacement.id !== existingId) {
@@ -870,7 +871,7 @@ export async function updateCloudList(existingId, payload) {
   await refreshAccountData();
   if (replacement?.id) state.account.activeListId = replacement.id;
   bus.emit("account:dataUpdated");
-  logActivity(`Updated shopping list "${replacement?.name || payload?.name || "Shopping List"}".`);
+  logActivity(t("ACC_UPDATED_LIST", { name: replacement?.name || payload?.name || t("ACC_SHOPPING_LIST_DEFAULT") }));
   return { ok: true, list: replacement };
 }
 
@@ -880,14 +881,14 @@ export async function deleteCloudList(id) {
     method: "DELETE",
   });
   if (!res.ok) {
-    return { ok: false, error: res.error || "Failed to delete list." };
+    return { ok: false, error: res.error || t("ACC_FAILED_DELETE_LIST") };
   }
   state.account.lists = state.account.lists.filter((l) => l.id !== id);
   if (state.account.activeListId === id) {
     state.account.activeListId = state.account.lists[0]?.id || null;
   }
   bus.emit("account:dataUpdated");
-  logActivity(`Deleted shopping list "${target?.name || id}".`);
+  logActivity(t("ACC_DELETED_LIST", { name: target?.name || id }));
   return { ok: true };
 }
 
@@ -901,7 +902,7 @@ export async function createCloudAlert(payload) {
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    return { ok: false, error: res.error || "Failed to create alert rule." };
+    return { ok: false, error: res.error || t("ACC_FAILED_CREATE_ALERT") };
   }
   const created = res.data?.alert || res.data;
   if (created?.id) {
@@ -911,7 +912,7 @@ export async function createCloudAlert(payload) {
     await refreshAccountData();
   }
   const itemMeta = resolveItemLabelAndIcon(payload?.itemKey || created?.itemKey || "", payload?.flavor || state.flavor);
-  logActivity(`Saved price alert for ${itemMeta.name}.`);
+  logActivity(t("ACC_SAVED_PRICE_ALERT", { item: itemMeta.name }));
   bus.emit("account:dataUpdated");
   bus.emit("account:changed");
   return { ok: true, alert: created };
@@ -923,7 +924,7 @@ export async function updateCloudAlert(id, patch) {
     body: JSON.stringify(patch),
   });
   if (!res.ok) {
-    return { ok: false, error: res.error || "Failed to update alert." };
+    return { ok: false, error: res.error || t("ACC_FAILED_UPDATE_ALERT") };
   }
   const updated = res.data?.alert;
   if (updated?.id) {
@@ -932,7 +933,7 @@ export async function updateCloudAlert(id, patch) {
     );
     state.account.activeAlertsCount = state.account.alerts.filter((a) => a.enabled).length;
   }
-  logActivity(`Updated alert rule (${updated?.enabled === false ? "Paused" : "Active"}).`);
+  logActivity(updated?.enabled === false ? t("ACC_UPDATED_ALERT_PAUSED") : t("ACC_UPDATED_ALERT_ACTIVE"));
   bus.emit("account:dataUpdated");
   bus.emit("account:changed");
   return { ok: true, alert: updated };
@@ -943,11 +944,11 @@ export async function deleteCloudAlert(id) {
     method: "DELETE",
   });
   if (!res.ok) {
-    return { ok: false, error: res.error || "Failed to delete alert." };
+    return { ok: false, error: res.error || t("ACC_FAILED_DELETE_ALERT") };
   }
   state.account.alerts = state.account.alerts.filter((a) => a.id !== id);
   state.account.activeAlertsCount = state.account.alerts.filter((a) => a.enabled).length;
-  logActivity("Removed price alert rule.");
+  logActivity(t("ACC_REMOVED_ALERT_RULE"));
   bus.emit("account:dataUpdated");
   bus.emit("account:changed");
   return { ok: true };
@@ -976,7 +977,7 @@ export async function updateCloudNotificationSettings({
     });
   }
   if (!res.ok) {
-    return { ok: false, error: res.error || "Could not update notification settings." };
+    return { ok: false, error: res.error || t("ACC_COULD_NOT_UPDATE_NOTIFICATIONS") };
   }
   const settings = res.data?.settings || res.data;
   state.account.email =
@@ -988,7 +989,7 @@ export async function updateCloudNotificationSettings({
     settings?.onSiteEnabled !== undefined
       ? Boolean(settings.onSiteEnabled)
       : Boolean(onSiteEnabled);
-  logActivity("Saved notification preferences.");
+  logActivity(t("ACC_SAVED_NOTIFICATIONS"));
   bus.emit("account:dataUpdated");
   return { ok: true, settings };
 }
@@ -999,7 +1000,7 @@ export async function markCloudNotificationRead(id) {
     { method: "POST", body: JSON.stringify({}) },
   );
   if (!res.ok) {
-    return { ok: false, error: res.error || "Could not mark notification read." };
+    return { ok: false, error: res.error || t("ACC_COULD_NOT_MARK_READ") };
   }
   state.account.notifications = state.account.notifications.map((n) =>
     n.id === id ? { ...n, read: true } : n,
@@ -1041,7 +1042,7 @@ export async function sendCloudTestEmail({ condition = "below", urgent = false, 
     }),
   });
   if (!res.ok) {
-    return { ok: false, error: res.error || "Failed to send test email." };
+    return { ok: false, error: res.error || t("ACC_FAILED_TEST_EMAIL") };
   }
   return { ok: true, data: res.data };
 }
@@ -1050,7 +1051,7 @@ export function getEmailPreviewUrl(condition = "below") {
   return `/api/notifications/email-preview?kind=${encodeURIComponent(condition || "below")}`;
 }
 
-export function promptLoginModal(featureLabel = "this feature") {
+export function promptLoginModal(featureLabel = t("ACC_THIS_FEATURE")) {
   state.account.loginPromptReason = featureLabel;
   bus.emit("auth:promptLogin", featureLabel);
 }
@@ -1140,7 +1141,7 @@ export function resolveItemLabelAndIcon(itemKey, flavor = state.flavor) {
     return {
       itemKey: String(itemKey),
       itemId: 0,
-      name: `Item #${itemKey}`,
+      name: t("ACC_ITEM_FALLBACK_NAME", { id: itemKey }),
       quality: 1,
       icon: "inv_misc_questionmark",
       iconUrl: "https://wow.zamimg.com/images/wow/icons/medium/inv_misc_questionmark.jpg",

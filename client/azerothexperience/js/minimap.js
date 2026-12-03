@@ -10,6 +10,7 @@ import { FLAVORS, partitionSelectorLabel } from "./live-engine.js";
 import { bus, getActivePartitionObj, getFlavorObj, state } from "./state.js";
 import { hideTooltip, moveTooltip, showSimpleTooltip } from "./tooltip.js";
 import { playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 function bindLogoFallback(img, fallbackUrl) {
   if (!img || !fallbackUrl) return;
@@ -27,7 +28,7 @@ export function renderRealmNavMenu() {
   const kindLabel = partitionSelectorLabel(cfg.partitionType);
 
   document.getElementById("minimapRealmLabel").textContent = activePart.label;
-  document.getElementById("realmNavTitle").textContent = `Select ${kindLabel}`;
+  document.getElementById("realmNavTitle").textContent = t("MSG_SELECT_KIND", { kind: kindLabel });
   document.getElementById("realmNavSub").textContent = `${fl.name} · ${fl.era}`;
 
   const partitions = state.partitions.length > 0
@@ -132,7 +133,7 @@ export function syncMinimapFaction() {
     );
     b.textContent = facScene.label;
     b.classList.toggle("active", fac === state.faction);
-    b.title = `Travel to ${facScene.city}`;
+    b.title = t("MSG_TRAVEL_TO", { city: facScene.city });
   });
 }
 
@@ -204,26 +205,30 @@ export function initMinimap() {
       if (e.pointerType === "touch") return;
       if (isGuest()) {
         showSimpleTooltip(
-          "Market Alerts & Notifications",
+          t("MSG_MARKET_ALERTS_TITLE"),
           "#ffd100",
           [
-            "Battle.net Account Required",
-            "Create stock-style Put/Call price, supply & velocity alerts.",
+            t("MSG_BNET_REQUIRED"),
+            t("MSG_ALERTS_GUEST_DESC"),
           ],
-          "Click to open Alerts or Log in with Battle.net.",
+          t("MSG_ALERTS_CLICK_GUEST"),
           e,
         );
       } else {
         const activeCount = state.account.activeAlertsCount || state.account.alerts.filter((a) => a.enabled).length;
         const unreadCount = state.account.unreadCount || 0;
         showSimpleTooltip(
-          "Market Alerts & Notifications",
+          t("MSG_MARKET_ALERTS_TITLE"),
           "#ffd100",
           [
-            `${activeCount} active watchlist rule${activeCount === 1 ? "" : "s"}`,
-            `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`,
+            activeCount === 1
+              ? t("MSG_ACTIVE_RULE_ONE", { count: activeCount })
+              : t("MSG_ACTIVE_RULE_OTHER", { count: activeCount }),
+            unreadCount === 1
+              ? t("MSG_UNREAD_ONE", { count: unreadCount })
+              : t("MSG_UNREAD_OTHER", { count: unreadCount }),
           ],
-          "Click to open Alerts & Notification History.",
+          t("MSG_ALERTS_CLICK_HISTORY"),
           e,
         );
       }

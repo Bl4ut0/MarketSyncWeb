@@ -22,6 +22,7 @@ import { resolveItemIconSrc } from "./live-engine.js";
 import { BAG_KEYS, bus, findLoadedItemByName, isAdminUser, isPunished, state } from "./state.js";
 import { hideTooltip, moveTooltip, showItemTooltip, showSimpleTooltip } from "./tooltip.js";
 import { formatMoneyHTML, playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 // The item currently being dragged (mouse HTML5 drag or touch pointer drag).
 let dragSource = null;
@@ -46,10 +47,10 @@ function updateAllBagBarCounts() {
       slotBtn.classList.toggle("locked", locked);
       slotBtn.setAttribute("aria-disabled", locked ? "true" : "false");
       slotBtn.title = locked
-        ? "Log in with Battle.net to unlock custom bag slots"
+        ? t("CHR_LOGIN_UNLOCK_BAG_SLOTS")
         : key === "backpack"
-          ? "Backpack [B] — Click to open or drop items here"
-          : `${bag.label} (${bag.slots} Slots) — Click to open or drop items here`;
+          ? t("CHR_BACKPACK_HINT")
+          : t("CHR_BAG_HINT", { label: bag.label, slots: bag.slots });
     }
     if (!bag || !badge) return;
     badge.classList.remove("full-flash");
@@ -62,11 +63,11 @@ function flashBagFull(bagKey) {
   const bag = state.bags[bagKey] || state.bags.backpack;
   const badge = document.querySelector(`[data-bag-count="${bagKey}"]`) || document.getElementById("bagFreeCount");
   if (badge) {
-    badge.textContent = "Full";
+    badge.textContent = t("CHR_FULL");
     badge.classList.add("full-flash");
     setTimeout(updateAllBagBarCounts, 1200);
   }
-  addChatMessage(`${bag.label} is full (${bag.slots}/${bag.slots}).`, "info");
+  addChatMessage(t("CHR_BAG_IS_FULL", { label: bag.label, slots: bag.slots }), "info");
 }
 
 export function renderBackpackMoney() {
@@ -89,13 +90,13 @@ export function addToActiveBag(listing, explicitBagKey = null) {
   if (isPunished()) return false;
   const bagKey = explicitBagKey && state.bags[explicitBagKey] ? explicitBagKey : pickTargetBagKey();
   if (bagKey !== "backpack" && isGuest()) {
-    addChatMessage("Log in with Battle.net to unlock custom bag slots.", "info");
-    promptLoginModal("Custom Bag Slots (Bags 1–4)");
+    addChatMessage(t("CHR_LOGIN_UNLOCK_BAG_SLOTS"), "info");
+    promptLoginModal(t("CHR_CUSTOM_BAG_SLOTS_FEATURE"));
     return false;
   }
   const bag = state.bags[bagKey];
   if (bag.items.some((i) => i.name === listing.name)) {
-    addChatMessage(`${bag.label} already contains <span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${listing.name}]</span>.`, "info");
+    addChatMessage(t("CHR_BAG_ALREADY_CONTAINS", { label: bag.label, item: `<span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${listing.name}]</span>` }), "info");
     return false;
   }
   if (bag.items.length >= bag.slots) {
@@ -121,7 +122,7 @@ export function addToActiveBag(listing, explicitBagKey = null) {
   state.openBags[bagKey] = true;
   bringToFront(bagKey);
   playSfx("coin");
-  addChatMessage(`Added <span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${listing.name}]</span> to ${bag.label}.`, "info");
+  addChatMessage(t("CHR_ADDED_TO_BAG", { item: `<span style="color:${QUALITY_COLOR[listing.quality] || "#fff"}">[${listing.name}]</span>`, label: bag.label }), "info");
   if (isOAuth()) scheduleCloudPreferencesSync();
   bus.emit("bag:changed");
   syncWindowVisibility();
@@ -134,7 +135,7 @@ function removeFromBag(bagKey, bagItem) {
   const idx = bag.items.indexOf(bagItem);
   if (idx >= 0) {
     bag.items.splice(idx, 1);
-    addChatMessage(`Removed [${bagItem.name}] from ${bag.label}.`, "info");
+    addChatMessage(t("CHR_REMOVED_FROM_BAG", { item: `[${bagItem.name}]`, label: bag.label }), "info");
     if (isOAuth()) scheduleCloudPreferencesSync();
   }
   renderBag(bagKey);
@@ -163,10 +164,10 @@ export function renderBag(bagKey) {
   if (bgSvg) bgSvg.setAttribute("viewBox", `65 1 191 ${bag.height}`);
   if (bgImage) bgImage.setAttribute("href", bag.bgTexture);
   if (titleEl) titleEl.textContent = bag.label;
-  if (dragHandle) dragHandle.title = `Drag to move ${bag.label}`;
+  if (dragHandle) dragHandle.title = t("CHR_DRAG_TO_MOVE", { label: bag.label });
   if (closeBtn) {
-    closeBtn.title = `Close ${bag.label}`;
-    closeBtn.setAttribute("aria-label", `Close ${bag.label}`);
+    closeBtn.title = t("CHR_CLOSE_BAG", { label: bag.label });
+    closeBtn.setAttribute("aria-label", t("CHR_CLOSE_BAG", { label: bag.label }));
   }
   if (emblemImg) {
     emblemImg.src = resolveBagIconSrc(bagKey, state.bagIcons?.[bagKey], bag.defaultIcon);
@@ -199,7 +200,7 @@ export function renderBag(bagKey) {
       if (bagItem.itemKey === GM_ITEM.itemKey) {
         cell.dataset.wowTooltip = GM_ITEM.name;
         cell.dataset.wowTooltipColor = QUALITY_COLOR[GM_ITEM.quality];
-        cell.dataset.wowTooltipDetail = "Unique\nBinds to your account\nUse: Travel to GM Island.";
+        cell.dataset.wowTooltipDetail = [t("CHR_UNIQUE"), t("CHR_GM_BINDS_ACCOUNT"), t("CHR_GM_USE")].join("\n");
         cell.addEventListener("click", () => {
           if (isAdminUser()) bus.emit("gm:enterIsland");
         });
@@ -318,10 +319,10 @@ export function renderBag(bagKey) {
       cell.addEventListener("pointerenter", (e) => {
         if (e.pointerType === "touch") return;
         if (bagItem.soulbound) {
-          showSimpleTooltip(bagItem.name, "#ffffff", ["Binds when picked up", "Unique"], `Use: ${bagItem.desc}`, e);
+          showSimpleTooltip(bagItem.name, "#ffffff", [t("CHR_BINDS_ON_PICKUP"), t("CHR_UNIQUE")], t("CHR_USE_TEXT", { text: bagItem.desc }), e);
         } else {
           const ahMatch = findLoadedItemByName(bagItem.name) || bagItem;
-          showItemTooltip(ahMatch, e, `${bag.label} (${bagItem.qty}x): Drag to move · Click to search AH · Right-click to inspect · Shift-click to remove`);
+          showItemTooltip(ahMatch, e, t("CHR_BAG_ITEM_HINT", { label: bag.label, qty: bagItem.qty }));
         }
       });
       cell.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") moveTooltip(e); });
@@ -372,8 +373,8 @@ export function renderBackpack() {
 export function moveItem(fromKey, item, toKey, toIndex) {
   if (isPunished() || item.itemKey === GM_ITEM.itemKey) return;
   if (toKey !== "backpack" && isGuest()) {
-    addChatMessage("Log in with Battle.net to unlock custom bag slots.", "info");
-    promptLoginModal("Custom Bag Slots (Bags 1–4)");
+    addChatMessage(t("CHR_LOGIN_UNLOCK_BAG_SLOTS"), "info");
+    promptLoginModal(t("CHR_CUSTOM_BAG_SLOTS_FEATURE"));
     return false;
   }
   const from = state.bags[fromKey];
@@ -388,7 +389,7 @@ export function moveItem(fromKey, item, toKey, toIndex) {
     from.items.splice(dest, 0, item);
   } else {
     if (to.items.some((i) => i.name === item.name)) {
-      addChatMessage(`${to.label} already contains [${item.name}].`, "info");
+      addChatMessage(t("CHR_BAG_ALREADY_CONTAINS", { label: to.label, item: `[${item.name}]` }), "info");
       return false;
     }
     if (to.items.length >= to.slots) {
@@ -398,7 +399,7 @@ export function moveItem(fromKey, item, toKey, toIndex) {
     from.items.splice(fromIdx, 1);
     const dest = toIndex != null ? Math.min(toIndex, to.items.length) : to.items.length;
     to.items.splice(dest, 0, item);
-    addChatMessage(`Moved [${item.name}] from ${from.label} to ${to.label}.`, "info");
+    addChatMessage(t("CHR_MOVED_ITEM", { item: `[${item.name}]`, from: from.label, to: to.label }), "info");
   }
   playSfx("click");
   if (isOAuth()) scheduleCloudPreferencesSync();
@@ -424,10 +425,10 @@ function buildBagWindow(bagKey) {
     <svg class="bag-bg-art" viewBox="65 1 191 ${bag.height}" preserveAspectRatio="none" aria-hidden="true">
       <image href="${bag.bgTexture}" width="256" height="256" />
     </svg>
-    <div class="bag-drag-handle" title="Drag to move ${bag.label}">
+    <div class="bag-drag-handle" title="${t("CHR_DRAG_TO_MOVE", { label: bag.label })}">
       <div class="bag-title">${bag.label}</div>
     </div>
-    <button type="button" class="ah-close-btn bag-close-btn" title="Close ${bag.label}" aria-label="Close ${bag.label}"></button>
+    <button type="button" class="ah-close-btn bag-close-btn" title="${t("CHR_CLOSE_BAG", { label: bag.label })}" aria-label="${t("CHR_CLOSE_BAG", { label: bag.label })}"></button>
     <div class="bag-grid"></div>
     <div class="bag-money-strip"${bag.hasMoney ? "" : " hidden"}></div>
   `;
@@ -504,10 +505,10 @@ export function initBackpack() {
       if (e.pointerType === "touch") return;
       if (key !== "backpack" && isGuest()) {
         showSimpleTooltip(
-          state.bags[key]?.label || "Extra Bag Slot",
+          state.bags[key]?.label || t("CHR_EXTRA_BAG_SLOT"),
           "#9d9d9d",
-          ["Locked in Guest Mode"],
-          "Log in with Battle.net to unlock custom bag slots.",
+          [t("CHR_LOCKED_GUEST_MODE")],
+          t("CHR_LOGIN_UNLOCK_BAG_SLOTS"),
           e,
         );
       }

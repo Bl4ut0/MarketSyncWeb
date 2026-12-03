@@ -23,8 +23,11 @@ export function initLanguagePicker(container) {
   }
   select.value = getLanguagePreference();
 
+  // Text that the scripts render (windows, chat, messages) is translated when it is drawn,
+  // so a change reloads the page. The choice is already saved and the account state reloads with it.
   select.addEventListener("change", () => {
     setLanguagePreference(select.value);
+    window.location.reload();
   });
   subscribeLanguage(() => {
     select.value = getLanguagePreference();

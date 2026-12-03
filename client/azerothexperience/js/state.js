@@ -16,6 +16,7 @@ import {
   THE_CHAIR,
   resolveBagIconSrc,
 } from "./data.js";
+import { t } from "./i18n.js";
 
 export const BAG_KEYS = ["backpack", "bag1", "bag2", "bag3", "bag4"];
 export const GUEST_MODE_STORAGE_KEY = "marketsync.guestMode";
@@ -366,14 +367,14 @@ export function applyBagIconsToState() {
 
 export function applyBagPresetToState(bagKey, presetId, { ignoreCapacity = false } = {}) {
   if (bagKey === "backpack" || !state.bags[bagKey]) {
-    return { ok: false, error: "Starter Backpack slot size is fixed at 16 slots." };
+    return { ok: false, error: t("ACC_BACKPACK_FIXED_SLOTS") };
   }
   const bag = state.bags[bagKey];
   const preset = getBagTypePreset(presetId, bagKey);
   if (!ignoreCapacity && bag.items.length > preset.slots) {
     return {
       ok: false,
-      error: `Cannot equip ${preset.label} (${preset.slots} slots) while ${bag.label} holds ${bag.items.length} items.`,
+      error: t("ACC_CANNOT_EQUIP_BAG", { preset: preset.label, slots: preset.slots, bag: bag.label, count: bag.items.length }),
     };
   }
   bag.presetId = preset.id;

@@ -20,6 +20,7 @@ import {
 import { FACTION_META, GAME_FLAVORS, ICON, TEX } from "./data.js";
 import { bus, state } from "./state.js";
 import { playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 const CLASS_META = {
   Warrior: { color: "#C79C6E", icon: ICON("ClassIcon_Warrior.PNG") },
@@ -41,25 +42,25 @@ const RACE_META = {
       id: "Human",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-HUMAN.PNG`,
       classes: ["Warrior", "Paladin", "Rogue", "Priest", "Mage", "Warlock"],
-      blurb: "Stormwind merchants and guild quartermasters command the central Alliance Auction House.",
+      blurbKey: "GLS_BLURB_HUMAN",
     },
     {
       id: "Dwarf",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-DWARF.PNG`,
       classes: ["Warrior", "Paladin", "Hunter", "Rogue", "Priest"],
-      blurb: "Ironforge miners and blacksmiths control heavy metal, stone, and Arcanite Bar throughput.",
+      blurbKey: "GLS_BLURB_DWARF",
     },
     {
       id: "Night Elf",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-NIGHTELF.PNG`,
       classes: ["Warrior", "Hunter", "Rogue", "Priest", "Druid"],
-      blurb: "Ancient herbalists from Teldrassil and Winterspring tracking Black Lotus and alchemy yields.",
+      blurbKey: "GLS_BLURB_NIGHT_ELF",
     },
     {
       id: "Gnome",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-GNOME.PNG`,
       classes: ["Warrior", "Rogue", "Mage", "Warlock"],
-      blurb: "Gnomeregan engineers and enchanters optimizing disenchant arbitrage and gadget crafts.",
+      blurbKey: "GLS_BLURB_GNOME",
     },
   ],
   horde: [
@@ -67,25 +68,25 @@ const RACE_META = {
       id: "Orc",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-ORC.PNG`,
       classes: ["Warrior", "Hunter", "Rogue", "Shaman", "Warlock"],
-      blurb: "Orgrimmar warbands driving raid consumable demand across the Valley of Strength.",
+      blurbKey: "GLS_BLURB_ORC",
     },
     {
       id: "Undead",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-SCOURGE.PNG`,
       classes: ["Warrior", "Rogue", "Priest", "Mage", "Warlock"],
-      blurb: "Apothecary alchemists and Plaguebloom gatherers supplying Shadow and Flask markets.",
+      blurbKey: "GLS_BLURB_UNDEAD",
     },
     {
       id: "Tauren",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-TAUREN.PNG`,
       classes: ["Warrior", "Hunter", "Shaman", "Druid"],
-      blurb: "Mulgore herbalists and leatherworkers anchoring raw commodity supply chains.",
+      blurbKey: "GLS_BLURB_TAUREN",
     },
     {
       id: "Troll",
       portrait: `${TEX}/CHARACTERFRAME/TEMPORARYPORTRAIT-MALE-TROLL.PNG`,
       classes: ["Warrior", "Hunter", "Rogue", "Priest", "Shaman", "Mage"],
-      blurb: "Darkspear traders and Booty Bay brokers arbitraging cross-faction listings.",
+      blurbKey: "GLS_BLURB_TROLL",
     },
   ],
 };
@@ -93,23 +94,23 @@ const RACE_META = {
 const FLAVOR_SUMMARIES = {
   forever: {
     maxLevel: 60,
-    ahSummary: "Ruleset-based Classic realms (PvP, Normal, Roleplay, RP-PvP) with separate Alliance, Horde & Booty Bay Neutral Auction Houses.",
+    ahSummaryKey: "GLS_SUMMARY_FOREVER",
   },
   classicEra: {
     maxLevel: 60,
-    ahSummary: "Per-server 1.15.x Era realms with Alliance, Horde & Neutral AHs. Economy snapshots rely on community addon uploads (Phase 2).",
+    ahSummaryKey: "GLS_SUMMARY_CLASSIC_ERA",
   },
   anniversary: {
     maxLevel: 70,
-    ahSummary: "20th Anniversary progression realms (Nightslayer, Dreamscythe, Maladath, Doomhowl Hardcore) with faction & neutral AHs.",
+    ahSummaryKey: "GLS_SUMMARY_ANNIVERSARY",
   },
   classic: {
     maxLevel: 90,
-    ahSummary: "Mists of Pandaria Classic progression realms featuring unified Cross-Faction per-realm Auction Houses.",
+    ahSummaryKey: "GLS_SUMMARY_CLASSIC",
   },
   retail: {
     maxLevel: 80,
-    ahSummary: "Modern Midnight realms featuring region-wide Commodities markets alongside server gear listings.",
+    ahSummaryKey: "GLS_SUMMARY_RETAIL",
   },
 };
 
@@ -125,6 +126,7 @@ let csSelectedId = null;
 let csFlavorFilter = "all";
 let pendingDeleteChar = null;
 let csRefreshNotice = "";
+let csRefreshSynced = false;
 
 const createDraft = {
   flavor: "forever",
@@ -173,17 +175,17 @@ function getFlavorCaptureStatus(flavorId) {
   const block = idx.latestLiveByFlavor?.[flavorId] ?? idx.latestByFlavor?.[flavorId] ?? null;
   if (!block) {
     if (flavorId === "classicEra" || flavorId === "anniversary") {
-      return { state: "awaiting", label: "Awaiting Upload" };
+      return { state: "awaiting", label: t("GLS_STATUS_AWAITING_UPLOAD") };
     }
-    return { state: "missing", label: "No Snapshot" };
+    return { state: "missing", label: t("GLS_STATUS_NO_SNAPSHOT") };
   }
   const ageSec = Math.max(0, Math.floor(Date.now() / 1000) - block.timestamp);
   if (ageSec > 86400) {
     const days = Math.floor(ageSec / 86400);
-    return { state: "stale", label: `Stale (${days}d)` };
+    return { state: "stale", label: t("GLS_STATUS_STALE_DAYS", { days }) };
   }
   const hrs = Math.floor(ageSec / 3600);
-  return { state: "fresh", label: hrs < 1 ? "Live" : `${hrs}h ago` };
+  return { state: "fresh", label: hrs < 1 ? t("GLS_STATUS_LIVE") : t("GLS_STATUS_HOURS_AGO", { hours: hrs }) };
 }
 
 function getRealmsForFlavor(flavorId) {
@@ -258,7 +260,7 @@ function renderLoginScreen() {
     let msg = state.account.statusMessage || "";
     if (!msg && state.account.capabilitiesLoaded && !state.account.capabilities.oauth) {
       msg =
-        "Running in serverless / unconfigured OAuth mode. Battle.net login requires self-hosted server credentials; Guest Mode is fully active.";
+        t("GLS_LOGIN_SERVERLESS_NOTICE");
     }
     noticeEl.textContent = msg;
     noticeEl.hidden = !msg;
@@ -291,7 +293,7 @@ function renderCharSelectScreen() {
   // Top-left BattleTag & Flavor crest
   const btEl = document.getElementById("glueCsBattleTag");
   if (btEl) {
-    const tag = state.account.user?.battletag || "Battle.net Account";
+    const tag = state.account.user?.battletag || t("GLS_BATTLENET_ACCOUNT");
     const reg = String(state.account.user?.region || state.account.region || "us").toUpperCase();
     btEl.textContent = `${tag} · ${reg}`;
   }
@@ -329,7 +331,7 @@ function renderCharSelectScreen() {
       };
     }
     if (classBadgeEl) {
-      classBadgeEl.textContent = selected.className || selected.faction || "Adventurer";
+      classBadgeEl.textContent = selected.className || selected.faction || t("GLS_ADVENTURER");
       classBadgeEl.style.color = clsColor;
       classBadgeEl.hidden = false;
     }
@@ -339,7 +341,7 @@ function renderCharSelectScreen() {
     }
     if (metaEl) {
       const parts = [];
-      if (selected.level) parts.push(`Level ${selected.level}`);
+      if (selected.level) parts.push(t("GLS_LEVEL", { level: selected.level }));
       if (selected.race) parts.push(selected.race);
       if (selected.className) parts.push(selected.className);
       const loc = selected.ruleset || selected.realmSlug || "";
@@ -352,12 +354,13 @@ function renderCharSelectScreen() {
         staleEl.textContent = csRefreshNotice;
         staleEl.hidden = false;
       } else if (cap.state === "stale" || cap.state === "awaiting" || cap.state === "missing") {
+        const flavorShort = getFlavorObjSafe(selected.flavor).short;
         staleEl.textContent =
           cap.state === "awaiting"
-            ? `${getFlavorObjSafe(selected.flavor).short}: Awaiting community addon scan upload (Phase 2).`
+            ? t("GLS_CS_AWAITING_SCAN", { flavor: flavorShort })
             : cap.state === "stale"
-              ? `${getFlavorObjSafe(selected.flavor).short} snapshot is ${cap.label} — consider uploading a fresh scan.`
-              : `${getFlavorObjSafe(selected.flavor).short} has no live snapshot yet.`;
+              ? t("GLS_CS_STALE_SNAPSHOT", { flavor: flavorShort, status: cap.label })
+              : t("GLS_CS_NO_LIVE_SNAPSHOT", { flavor: flavorShort });
         staleEl.hidden = false;
       } else {
         staleEl.hidden = true;
@@ -368,14 +371,14 @@ function renderCharSelectScreen() {
       const canDelete = selected.source === "custom";
       deleteBtn.disabled = !canDelete;
       deleteBtn.title = canDelete
-        ? "Delete this custom MarketSync character"
-        : "Battle.net synced characters cannot be deleted here";
+        ? t("GLS_DELETE_CUSTOM_TITLE")
+        : t("GLS_DELETE_BNET_TITLE");
     }
   } else {
     if (portraitEl) portraitEl.src = FACTION_META.alliance.portrait;
     if (classBadgeEl) classBadgeEl.hidden = true;
-    if (nameEl) nameEl.textContent = "No Character Selected";
-    if (metaEl) metaEl.textContent = "Create a character on the right panel to enter the Auction Hall.";
+    if (nameEl) nameEl.textContent = t("GLS_NO_CHARACTER_SELECTED");
+    if (metaEl) metaEl.textContent = t("GLS_CREATE_CHARACTER_HINT");
     if (staleEl) {
       if (csRefreshNotice) {
         staleEl.textContent = csRefreshNotice;
@@ -407,8 +410,8 @@ function renderCharSelectScreen() {
     if (filtered.length === 0) {
       listEl.innerHTML = `<div class="glue-roster-empty">
         ${chars.length === 0
-          ? "No characters linked yet.<br/>Click <b>+ Create New Character</b> below to add one."
-          : "No characters in this flavor filter."}
+          ? t("GLS_ROSTER_EMPTY_NONE")
+          : t("GLS_ROSTER_EMPTY_FILTER")}
       </div>`;
       return;
     }
@@ -421,7 +424,7 @@ function renderCharSelectScreen() {
       const cap = getFlavorCaptureStatus(ch.flavor);
       const sourceBadge =
         ch.source === "custom"
-          ? `<span class="glue-badge custom">Custom</span>`
+          ? `<span class="glue-badge custom">${t("GLS_BADGE_CUSTOM")}</span>`
           : `<span class="glue-badge bnet">Battle.net</span>`;
       const staleBadge =
         cap.state === "stale" || cap.state === "awaiting"
@@ -429,9 +432,9 @@ function renderCharSelectScreen() {
           : "";
       const flShort = getFlavorObjSafe(ch.flavor).short;
       const clsColor = getClassColor(ch.className);
-      const levelPart = ch.level ? `Level ${ch.level}` : "Adventurer";
+      const levelPart = ch.level ? t("GLS_LEVEL", { level: ch.level }) : t("GLS_ADVENTURER");
       const raceCls = [ch.race, ch.className].filter(Boolean).join(" ");
-      const realmLabel = ch.ruleset || ch.realmSlug || "Default";
+      const realmLabel = ch.ruleset || ch.realmSlug || t("GLS_DEFAULT");
       const facLabel = ch.faction || "Alliance";
 
       row.innerHTML = `
@@ -515,7 +518,7 @@ function renderCharCreateScreen() {
     });
     const customOpt = document.createElement("option");
     customOpt.value = "__custom__";
-    customOpt.textContent = realms.length ? "Custom Realm / Ruleset..." : "Enter Realm Name...";
+    customOpt.textContent = realms.length ? t("GLS_REALM_CUSTOM_OPTION") : t("GLS_REALM_ENTER_NAME");
     realmSel.appendChild(customOpt);
 
     if (realms.some((r) => r.slug === createDraft.realmSlug)) {
@@ -597,7 +600,7 @@ function renderCharCreateScreen() {
   const prevName = document.getElementById("glueCcPreviewName");
   if (prevName) {
     prevName.textContent = formatCharacterDisplayName({
-      name: createDraft.name.trim() || "New Adventurer",
+      name: createDraft.name.trim() || t("GLS_NEW_ADVENTURER"),
       surname: createDraft.surname.trim() || undefined,
     });
     prevName.style.color = getClassColor(createDraft.className);
@@ -605,10 +608,16 @@ function renderCharCreateScreen() {
   const prevMeta = document.getElementById("glueCcPreviewMeta");
   const activeRealmLabel =
     createDraft.realmSlug === "__custom__"
-      ? createDraft.customRealm.trim() || "Custom Realm"
+      ? createDraft.customRealm.trim() || t("GLS_CUSTOM_REALM_FALLBACK")
       : realms.find((r) => r.slug === createDraft.realmSlug)?.label || createDraft.realmSlug;
   if (prevMeta) {
-    prevMeta.textContent = `Level ${createDraft.level} ${createDraft.race} ${createDraft.className} · ${createDraft.faction} · ${activeRealmLabel}`;
+    prevMeta.textContent = t("GLS_PREVIEW_META", {
+      level: createDraft.level,
+      race: createDraft.race,
+      className: createDraft.className,
+      faction: createDraft.faction,
+      realm: activeRealmLabel,
+    });
   }
 
   const nameInp = document.getElementById("glueCcNameInput");
@@ -635,8 +644,8 @@ function renderCharCreateScreen() {
     const sum = FLAVOR_SUMMARIES[createDraft.flavor] || FLAVOR_SUMMARIES.forever;
     flSumEl.innerHTML = `
       <div class="glue-info-title">${escapeHtml(flObj.name)}</div>
-      <div class="glue-info-sub">${escapeHtml(flObj.era)} · Level Cap ${sum.maxLevel}</div>
-      <p class="glue-info-body">${escapeHtml(sum.ahSummary)}</p>
+      <div class="glue-info-sub">${escapeHtml(flObj.era)} · ${t("GLS_LEVEL_CAP", { max: sum.maxLevel })}</div>
+      <p class="glue-info-body">${escapeHtml(t(sum.ahSummaryKey))}</p>
     `;
   }
 
@@ -646,7 +655,7 @@ function renderCharCreateScreen() {
     rcEl.innerHTML = `
       <div class="glue-info-title" style="color:${clsColor}">${escapeHtml(createDraft.race)} ${escapeHtml(createDraft.className)}</div>
       <div class="glue-info-sub">${escapeHtml(createDraft.faction)} · ${escapeHtml(activeRealmLabel)}</div>
-      <p class="glue-info-body">${escapeHtml(activeRace.blurb)}</p>
+      <p class="glue-info-body">${escapeHtml(t(activeRace.blurbKey))}</p>
     `;
   }
 }
@@ -663,7 +672,7 @@ function openUploadModal() {
   if (pathEl) pathEl.textContent = UPLOAD_PATH_HINTS[fl] || UPLOAD_PATH_HINTS.forever;
   const statusEl = document.getElementById("glueUploadPreviewStatus");
   if (statusEl) {
-    statusEl.textContent = "Confirm consent above, then drop or browse your MarketSync.lua file to inspect it locally.";
+    statusEl.textContent = t("GLS_UPLOAD_PREVIEW_PROMPT");
     statusEl.className = "glue-upload-status";
   }
   modal.hidden = false;
@@ -674,7 +683,7 @@ function handleUploadPreviewFile(file) {
   const consent = document.getElementById("glueUploadConsentCheck")?.checked;
   if (!statusEl) return;
   if (!consent) {
-    statusEl.textContent = "Please check the Privacy & Crowd Consensus Consent box before previewing a scan file.";
+    statusEl.textContent = t("GLS_UPLOAD_CONSENT_REQUIRED");
     statusEl.className = "glue-upload-status warn";
     return;
   }
@@ -683,8 +692,8 @@ function handleUploadPreviewFile(file) {
   const looksLua = /\.lua$/i.test(file.name);
   statusEl.className = `glue-upload-status ${looksLua ? "ok" : "warn"}`;
   statusEl.textContent = looksLua
-    ? `Validated "${file.name}" (${sizeKb} KB). Phase 2 R2 crowd-verified upload pipeline is ready for activation — no data left your device.`
-    : `Selected "${file.name}" (${sizeKb} KB). Expected a WoW SavedVariables .lua file (e.g. MarketSync.lua).`;
+    ? t("GLS_UPLOAD_VALIDATED", { name: file.name, size: sizeKb })
+    : t("GLS_UPLOAD_WRONG_FILE", { name: file.name, size: sizeKb });
 }
 
 // --------------------------------------------------------------------------
@@ -740,17 +749,22 @@ export function initGlueScreens() {
     if (!btn || btn.disabled) return;
     playSfx("click");
     btn.disabled = true;
-    btn.textContent = "Refreshing...";
+    btn.textContent = t("GLS_REFRESHING");
     csRefreshNotice = "";
+    csRefreshSynced = false;
     const res = await refreshCharacters();
     btn.disabled = false;
-    btn.textContent = "Refresh";
+    btn.textContent = t("GLS_REFRESH");
     if (!res.ok) {
-      csRefreshNotice = res.error || "Could not refresh Battle.net characters.";
+      csRefreshNotice = res.error || t("GLS_REFRESH_FAILED");
     } else {
-      csRefreshNotice = `Synced ${res.characters.length} character${res.characters.length === 1 ? "" : "s"} from Battle.net.`;
+      const syncedCount = res.characters.length;
+      csRefreshNotice =
+        syncedCount === 1 ? t("GLS_SYNCED_ONE", { count: syncedCount }) : t("GLS_SYNCED_MANY", { count: syncedCount });
+      csRefreshSynced = true;
       setTimeout(() => {
-        if (csRefreshNotice.startsWith("Synced ")) {
+        if (csRefreshSynced) {
+          csRefreshSynced = false;
           csRefreshNotice = "";
           if (state.account.screen === "char-select") renderCharSelectScreen();
         }
@@ -870,7 +884,7 @@ export function initGlueScreens() {
     const prevName = document.getElementById("glueCcPreviewName");
     if (prevName) {
       prevName.textContent = formatCharacterDisplayName({
-        name: createDraft.name.trim() || "New Adventurer",
+        name: createDraft.name.trim() || t("GLS_NEW_ADVENTURER"),
         surname: createDraft.surname.trim() || undefined,
       });
     }
@@ -897,12 +911,12 @@ export function initGlueScreens() {
     const trimmedName = createDraft.name.trim();
     const trimmedSurname = createDraft.surname.trim();
     if (trimmedName.length < 2 || trimmedName.length > 16) {
-      createDraft.error = "Character name must be 2–16 characters.";
+      createDraft.error = t("GLS_ERR_NAME_LENGTH");
       renderCharCreateScreen();
       return;
     }
     if (trimmedSurname && (trimmedSurname.length < 2 || trimmedSurname.length > 16)) {
-      createDraft.error = "Optional surname must be 2–16 characters.";
+      createDraft.error = t("GLS_ERR_SURNAME_LENGTH");
       renderCharCreateScreen();
       return;
     }
@@ -911,7 +925,7 @@ export function initGlueScreens() {
         ? createDraft.customRealm.trim().toLowerCase().replace(/\s+/g, "-")
         : createDraft.realmSlug;
     if (!rawRealm) {
-      createDraft.error = "Select or enter a Realm / Ruleset.";
+      createDraft.error = t("GLS_ERR_REALM_REQUIRED");
       renderCharCreateScreen();
       return;
     }
@@ -937,7 +951,7 @@ export function initGlueScreens() {
 
     createDraft.submitting = false;
     if (!res.ok) {
-      createDraft.error = res.error || "Could not create character.";
+      createDraft.error = res.error || t("GLS_ERR_CREATE_FAILED");
       renderCharCreateScreen();
       return;
     }
@@ -974,7 +988,7 @@ export function initGlueScreens() {
   bus.on("auth:promptLogin", (featureLabel) => {
     const featEl = document.getElementById("glueAuthPromptFeature");
     if (featEl) {
-      featEl.textContent = featureLabel || "this feature";
+      featEl.textContent = featureLabel || t("GLS_AUTH_FEATURE_FALLBACK");
     }
     const modal = document.getElementById("glueAuthPromptModal");
     if (modal) modal.hidden = false;

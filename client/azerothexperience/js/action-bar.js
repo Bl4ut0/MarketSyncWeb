@@ -23,6 +23,7 @@ import {
 } from "./state.js";
 import { hideTooltip, moveTooltip, showSimpleTooltip, showSpellTooltip } from "./tooltip.js";
 import { playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 export function getActivePageSpells() {
   return ACTION_BAR_PAGES[state.actionPage] || ACTION_BAR_PAGES[0];
@@ -34,9 +35,9 @@ export function updateXpSyncLabel() {
   const fl = getFlavorObj();
   const part = getActivePartitionObj();
   const fresh = state.snapshotLoading
-    ? "Loading live snapshot..."
+    ? t("MSG_LOADING_LIVE_SNAPSHOT")
     : formatCaptureFreshness(state.activeBlockMeta?.timestamp);
-  el.textContent = `MarketSync · ${fl.short} · ${part.label} (${marketLabel(state.market)}) · ${fresh} · [1] AH  [2] Professions  [B] Bags`;
+  el.textContent = `MarketSync · ${fl.short} · ${part.label} (${marketLabel(state.market)}) · ${fresh} · ${t("MSG_XP_HINTS")}`;
 }
 
 export function renderActionBarSpells() {
@@ -53,7 +54,7 @@ export function renderActionBarSpells() {
 
     if (!sp) {
       btn.className = "spell-slot empty";
-      btn.setAttribute("aria-label", `Empty Action Slot ${hotkey}`);
+      btn.setAttribute("aria-label", t("MSG_EMPTY_SLOT", { key: hotkey }));
       btn.innerHTML = `<span class="spell-hotkey">${hotkey}</span>`;
       container.appendChild(btn);
       return;
@@ -75,7 +76,7 @@ export function renderActionBarSpells() {
     btn.addEventListener("pointerenter", (e) => {
       if (e.pointerType === "touch") return;
       const tooltip = btn.getAttribute("aria-disabled") === "true"
-        ? { ...sp, desc: "This market is unavailable for the selected ruleset or realm." }
+        ? { ...sp, desc: t("MSG_MARKET_UNAVAILABLE") }
         : sp;
       showSpellTooltip(tooltip, hotkey, e);
     });
@@ -154,15 +155,15 @@ export function initActionBar() {
     latHit.addEventListener("pointerenter", (e) => {
       if (e.pointerType === "touch") return;
       showSimpleTooltip(
-        "MarketSync Live Data Engine",
+        t("MSG_LIVE_ENGINE_TITLE"),
         "#1eff00",
         [
-          `Flavor: ${getFlavorObj().name}`,
-          `Partition: ${getActivePartitionObj().label}`,
-          `Market: ${marketLabel(state.market)}`,
-          `Status: ${state.snapshotLoading ? "Loading..." : formatCaptureFreshness(state.activeBlockMeta?.timestamp)}`,
+          t("MSG_FLAVOR_LINE", { value: getFlavorObj().name }),
+          t("MSG_PARTITION_LINE", { value: getActivePartitionObj().label }),
+          t("MSG_MARKET_LINE", { value: marketLabel(state.market) }),
+          t("MSG_STATUS_LINE", { value: state.snapshotLoading ? t("MSG_LOADING") : formatCaptureFreshness(state.activeBlockMeta?.timestamp) }),
         ],
-        "Connected directly to MarketSyncWeb's shared Web Worker & IndexedDB cache.",
+        t("MSG_LIVE_ENGINE_NOTE"),
         e
       );
     });

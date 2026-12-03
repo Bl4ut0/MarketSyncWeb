@@ -34,13 +34,14 @@ import {
   playSfx,
   splitCopper,
 } from "./utils.js";
+import { t } from "./i18n.js";
 
 let suppressRowClickAfterSwipe = false;
 let pendingModalAction = null;
 
 export function updateWindowTitle() {
-  const ahTitle = marketLabel(state.market).replace(/ AH$/, " Auction House");
-  const suffix = state.tab === "browse" ? "Browse" : (state.tab === "bids" ? "Bids" : "Analytics");
+  const ahTitle = marketLabel(state.market).replace(/ AH$/, ` ${t("NAV_AUCTION_HOUSE")}`);
+  const suffix = state.tab === "browse" ? t("AH_TAB_BROWSE") : (state.tab === "bids" ? t("AH_TAB_BIDS") : t("AH_TAB_ANALYTICS"));
   document.getElementById("ahWindowTitle").textContent = `${ahTitle} — ${suffix}`;
 }
 
@@ -86,10 +87,10 @@ export function switchTab(tabId) {
   document.getElementById("bgBotRightImg").setAttribute("href", art.br);
 
   document.querySelectorAll(".ah-tab-view").forEach((v) => v.classList.toggle("active", v.dataset.view === tabId));
-  document.querySelectorAll(".ah-bottom-tab[data-tab]").forEach((t) => {
-    const act = t.dataset.tab === tabId;
-    t.classList.toggle("active", act);
-    t.setAttribute("aria-selected", act ? "true" : "false");
+  document.querySelectorAll(".ah-bottom-tab[data-tab]").forEach((tabBtn) => {
+    const act = tabBtn.dataset.tab === tabId;
+    tabBtn.classList.toggle("active", act);
+    tabBtn.setAttribute("aria-selected", act ? "true" : "false");
   });
 
   updateWindowTitle();
@@ -136,7 +137,7 @@ export function prepItemForSale(bagItem) {
     listings: bagItem.listings || 1,
   };
   inspectItemInAnalytics(target);
-  addChatMessage(`Inspecting [${bagItem.name}] in MarketSync Analytics.`, "info");
+  addChatMessage(t("AHJ_CHAT_INSPECTING", { name: bagItem.name }), "info");
 }
 
 export function inspectItemInAnalytics(item) {
@@ -159,7 +160,7 @@ export function renderCategories() {
 
   const eraCategories = [
     ...getEraAuctionCategories(state.flavor),
-    { id: "unclassified", label: "Unclassified", subCategories: [] },
+    { id: "unclassified", label: t("UNCLASSIFIED"), subCategories: [] },
   ];
 
   // Compute total across top-level categories
@@ -172,7 +173,7 @@ export function renderCategories() {
   const allBtn = document.createElement("button");
   allBtn.type = "button";
   allBtn.className = `ah-cat-btn${state.filters.category === "all" ? " selected" : ""}`;
-  allBtn.innerHTML = `<span>All Categories</span>${totalAll > 0 ? `<span class="ah-cat-count">${totalAll.toLocaleString()}</span>` : ""}`;
+  allBtn.innerHTML = `<span>${t("AHJ_ALL_CATEGORIES")}</span>${totalAll > 0 ? `<span class="ah-cat-count">${totalAll.toLocaleString()}</span>` : ""}`;
   allBtn.addEventListener("click", () => {
     playSfx("click");
     state.filters.category = "all";
@@ -229,7 +230,7 @@ export function renderCategories() {
 
   // Update Retail vs Classic level header label
   const lvlSortLbl = document.querySelector('#viewBrowse .ah-sort-btn[data-sort="level"] .ah-sort-label');
-  if (lvlSortLbl) lvlSortLbl.textContent = state.flavor === "retail" ? "iLvl" : "Lvl";
+  if (lvlSortLbl) lvlSortLbl.textContent = state.flavor === "retail" ? "iLvl" : t("AH_LVL");
 
   updateCategoryScrollbar();
 }
@@ -257,9 +258,9 @@ export function renderBrowseResults() {
 
   if (state.snapshotLoading || (state.queryLoading && state.rows.length === 0)) {
     emptyEl.hidden = false;
-    emptyTitle.textContent = "Loading live Auction House snapshot...";
+    emptyTitle.textContent = t("AHJ_LOADING_SNAPSHOT");
     emptySub.textContent = `${getFlavorObj().name} · ${getActivePartitionObj().label} (${marketLabel(state.market)})`;
-    countEl.textContent = "Loading...";
+    countEl.textContent = t("AHJ_LOADING");
     document.getElementById("pageCounterText").textContent = "—";
     updateResultsScrollbar();
     return;
@@ -267,9 +268,9 @@ export function renderBrowseResults() {
 
   if (state.snapshotError) {
     emptyEl.hidden = false;
-    emptyTitle.textContent = "Auction House snapshot unavailable";
+    emptyTitle.textContent = t("AHJ_SNAPSHOT_UNAVAILABLE");
     emptySub.textContent = state.snapshotError;
-    countEl.textContent = "0 items";
+    countEl.textContent = t("AHJ_ZERO_ITEMS");
     document.getElementById("pageCounterText").textContent = "1 / 1";
     updateResultsScrollbar();
     return;
@@ -279,8 +280,8 @@ export function renderBrowseResults() {
   const slice = state.rows.slice(state.scrollOffset, state.scrollOffset + state.pageSize);
   emptyEl.hidden = total > 0;
   if (total === 0) {
-    emptyTitle.textContent = "No auctions found.";
-    emptySub.textContent = "Try broadening your filters, switching realm/playstyle, or tapping Reset.";
+    emptyTitle.textContent = t("AHJ_NO_AUCTIONS");
+    emptySub.textContent = t("AHJ_NO_AUCTIONS_SUB");
   }
 
   slice.forEach((item) => {
@@ -289,11 +290,11 @@ export function renderBrowseResults() {
     const qColor = QUALITY_COLOR[item.quality] || "#ffffff";
     const lvl = state.flavor === "retail" ? item.itemLevel : (item.reqLevel ?? item.itemLevel);
     const subNote = item.variants && item.variants.length > 1
-      ? `<span class="row-name-sub">${item.variants.length} suffix variants</span>`
+      ? `<span class="row-name-sub">${t("AHJ_SUFFIX_VARIANTS", { count: item.variants.length })}</span>`
       : (item.subCategory ? `<span class="row-name-sub">${item.subCategory}</span>` : "");
     const icoSrc = resolveItemIconSrc(item);
     const maxLine = item.maxPrice > item.minPrice
-      ? `<div class="price-line"><span class="price-tag">High</span>${formatMoneyHTML(item.maxPrice, true)}</div>`
+      ? `<div class="price-line"><span class="price-tag">${t("AHJ_PRICE_HIGH")}</span>${formatMoneyHTML(item.maxPrice, true)}</div>`
       : "";
 
     row.innerHTML = `
@@ -306,10 +307,10 @@ export function renderBrowseResults() {
         ${makeRowBarSkin()}
         <div class="row-cell row-name" style="color:${qColor};">${item.name}${subNote}</div>
         <div class="row-cell row-lvl">${lvl && lvl > 1 ? lvl : ""}</div>
-        <div class="row-cell row-dur" title="${item.totalQty.toLocaleString()} units across ${item.listings.toLocaleString()} listings">${item.totalQty.toLocaleString()} <span style="color:#9e9684;font-size:9.5px;">(${item.listings})</span></div>
-        <div class="row-cell row-seller" title="${item.category || ""}">${item.category || "Misc"}</div>
+        <div class="row-cell row-dur" title="${t("AHJ_UNITS_ACROSS_LISTINGS", { qty: item.totalQty.toLocaleString(), listings: item.listings.toLocaleString() })}">${item.totalQty.toLocaleString()} <span style="color:#9e9684;font-size:9.5px;">(${item.listings})</span></div>
+        <div class="row-cell row-seller" title="${item.category || ""}">${item.category || t("AHJ_MISC")}</div>
         <div class="row-cell row-prices">
-          <div class="price-line"><span class="price-tag bid-tag">Min</span>${formatMoneyHTML(item.minPrice, true)}</div>
+          <div class="price-line"><span class="price-tag bid-tag">${t("AHJ_PRICE_MIN")}</span>${formatMoneyHTML(item.minPrice, true)}</div>
           ${maxLine}
         </div>
       </div>
@@ -339,7 +340,7 @@ export function renderBrowseResults() {
     });
     row.addEventListener("pointerenter", (e) => {
       if (e.pointerType !== "touch") {
-        showItemTooltip(item, e, "Right-click: Add to open bag · Double-click: Price history");
+        showItemTooltip(item, e, t("AHJ_HINT_BAG_HISTORY"));
       }
     });
     row.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") moveTooltip(e); });
@@ -351,8 +352,8 @@ export function renderBrowseResults() {
   const startNum = total === 0 ? 0 : globalBase + state.scrollOffset + 1;
   const endNum = Math.min(total, globalBase + state.scrollOffset + slice.length);
   countEl.textContent = total === 0
-    ? "0 items found"
-    : `Items ${startNum.toLocaleString()} - ${endNum.toLocaleString()} ( ${total.toLocaleString()} total )`;
+    ? t("AHJ_ZERO_ITEMS_FOUND")
+    : t("AHJ_ITEMS_RANGE", { start: startNum.toLocaleString(), end: endNum.toLocaleString(), total: total.toLocaleString() });
 
   const totalScreenPages = Math.max(1, Math.ceil(total / state.pageSize));
   const currentScreenPage = Math.min(totalScreenPages, Math.floor((globalBase + state.scrollOffset) / state.pageSize) + 1);
@@ -415,17 +416,17 @@ function openConfirmModal(kind, item) {
   const minPrice = item.minPrice ?? item.buyout ?? 0;
   const amount = isBuyout ? minPrice : Math.max(minPrice, readBidInputCopper());
 
-  document.getElementById("confirmTitle").textContent = isBuyout ? "Simulate Buyout" : "Simulate Bid";
+  document.getElementById("confirmTitle").textContent = isBuyout ? t("AHJ_SIMULATE_BUYOUT") : t("AHJ_SIMULATE_BID");
   document.getElementById("confirmItemPreview").innerHTML =
     `<img src="${resolveItemIconSrc(item)}" alt="" /><span style="color:${qColor};">[${item.name}]</span>`;
   document.getElementById("confirmBody").textContent = isBuyout
-    ? `Simulate buying 1x ${item.name} at the lowest live listing price?`
-    : `Simulate placing a bid on ${item.name} on ${getActivePartitionObj().label}?`;
+    ? t("AHJ_CONFIRM_BUYOUT_BODY", { name: item.name })
+    : t("AHJ_CONFIRM_BID_BODY", { name: item.name, partition: getActivePartitionObj().label });
   document.getElementById("confirmPrice").innerHTML = formatMoneyHTML(amount);
 
   pendingModalAction = () => {
     if (amount > state.playerCopper) {
-      addChatMessage(`Not enough gold! You need ${formatMoneyText(amount)}.`, "info");
+      addChatMessage(t("AHJ_NOT_ENOUGH_GOLD", { amount: formatMoneyText(amount) }), "info");
       return;
     }
     state.playerCopper -= amount;
@@ -435,11 +436,11 @@ function openConfirmModal(kind, item) {
     state.bids.unshift({
       ...item,
       yourBid: amount,
-      status: isBuyout ? "Simulated Buyout" : "Simulated Bid",
+      status: isBuyout ? "AHJ_SIMULATED_BUYOUT" : "AHJ_SIMULATED_BID",
       won: isBuyout,
     });
     addChatMessage(
-      `${isBuyout ? "Simulated buyout" : "Simulated bid"} for <span style="color:${qColor}">[${item.name}]</span> (${formatMoneyText(amount)}).`,
+      t(isBuyout ? "AHJ_CHAT_SIM_BUYOUT" : "AHJ_CHAT_SIM_BID", { item: `<span style="color:${qColor}">[${item.name}]</span>`, amount: formatMoneyText(amount) }),
     );
     renderBidsTab();
   };
@@ -461,8 +462,8 @@ export function renderBidsTab() {
       <img src="${resolveItemIconSrc(b)}" alt="" style="width:26px; height:26px; border-radius:2px; border:1px solid #6b5a3d; margin-right:8px;" />
       <div style="width:200px; color:${QUALITY_COLOR[b.quality]}; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${b.name}</div>
       <div style="width:54px; text-align:center;">${lvl && lvl > 1 ? lvl : ""}</div>
-      <div style="width:92px; text-align:center; color:#ded5bd;">${b.won ? "Completed" : "Active"}</div>
-      <div style="width:112px; text-align:center;"><span class="bid-status-pill ${b.won ? "won" : "high"}">${b.status}</span></div>
+      <div style="width:92px; text-align:center; color:#ded5bd;">${t(b.won ? "AHJ_COMPLETED" : "AHJ_ACTIVE")}</div>
+      <div style="width:112px; text-align:center;"><span class="bid-status-pill ${b.won ? "won" : "high"}">${t(b.status)}</span></div>
       <div style="flex:1; text-align:right; padding-right:8px;">${formatMoneyHTML(b.yourBid)}</div>
     `;
     row.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") showItemTooltip(b, e); });
@@ -515,7 +516,7 @@ function isFavorited(item) {
 
 function toggleFavorite(item) {
   if (isGuest()) {
-    promptLoginModal("Cloud Favorites");
+    promptLoginModal(t("AHJ_LOGIN_FAVORITES"));
     return;
   }
   const norm = normalizeTrackItem(item);
@@ -680,13 +681,13 @@ function updateFavBannerBtn() {
   if (!btn) return;
   if (!item) {
     btn.disabled = true;
-    btn.textContent = "+ Favorite";
+    btn.textContent = t("AN_FAV_ADD");
     btn.classList.remove("favorited");
     return;
   }
   btn.disabled = false;
   const fav = isOAuth() && isFavorited(item);
-  btn.textContent = fav ? "★ Favorited" : "+ Favorite";
+  btn.textContent = fav ? t("AHJ_FAVORITED") : t("AN_FAV_ADD");
   btn.classList.toggle("favorited", fav);
 }
 
@@ -739,9 +740,9 @@ export function renderAnalyticsList() {
     listEl.innerHTML = `<div class="an-list-empty">${
       an.listMode === "favorites"
         ? (isGuest()
-          ? "Battle.net account required.<br/>Log in to sync <b>Favorites</b> across devices."
-          : "No favorite items yet.<br/>Click <b>+ Favorite</b> on any item to pin it here.")
-        : "No items loaded yet.<br/>Search above or drop an item from your bags."
+          ? t("AHJ_LIST_EMPTY_FAV_GUEST")
+          : t("AHJ_LIST_EMPTY_FAV", { add: t("AN_FAV_ADD") }))
+        : t("AHJ_LIST_EMPTY_RECENT")
     }</div>`;
     return;
   }
@@ -759,7 +760,7 @@ export function renderAnalyticsList() {
     `;
     btn.addEventListener("click", () => selectAnalyticsItem(it));
     btn.addEventListener("pointerenter", (e) => {
-      if (e.pointerType !== "touch") showItemTooltip(it, e, "Click to view price analytics & trends");
+      if (e.pointerType !== "touch") showItemTooltip(it, e, t("AHJ_HINT_ANALYTICS"));
     });
     btn.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") moveTooltip(e); });
     btn.addEventListener("pointerleave", hideTooltip);
@@ -787,9 +788,9 @@ export function renderAnalyticsTab() {
   nameEl.textContent = item.name;
   nameEl.style.color = QUALITY_COLOR[item.quality] || "#ffffff";
   const subParts = [];
-  if (item.itemId) subParts.push(`Item ID: ${item.itemId}`);
+  if (item.itemId) subParts.push(`${t("AHJ_ITEM_ID_LABEL")} ${item.itemId}`);
   if (item.category) subParts.push(item.subCategory ? `${item.category} (${item.subCategory})` : item.category);
-  document.getElementById("analyticsItemSub").textContent = subParts.join("  |  ") || "Price Analytics & Historiography";
+  document.getElementById("analyticsItemSub").textContent = subParts.join("  |  ") || t("AN_TITLE");
   updateFavBannerBtn();
 
   // 2. Filter & Plot Historical Price Trend
@@ -799,8 +800,8 @@ export function renderAnalyticsTab() {
 
   const windowLbl = state.analytics.hours === 24 ? "24h" : (state.analytics.hours === 720 ? "30d" : "7d");
   document.getElementById("chartSubtitle").textContent = state.historyLoading
-    ? "Reading snapshots..."
-    : `${getFlavorObj().short} · ${getActivePartitionObj().label} (${marketLabel(state.market)}) · ${visiblePts.length}/${allPts.length} pts (${windowLbl})`;
+    ? t("AHJ_READING_SNAPSHOTS")
+    : t("AHJ_CHART_SUBTITLE", { flavor: getFlavorObj().short, partition: getActivePartitionObj().label, market: marketLabel(state.market), shown: visiblePts.length, total: allPts.length, window: windowLbl });
   document.getElementById("anChartHoverReadout").textContent = "";
 
   const unitNow = item.minPrice ?? item.buyout ?? 0;
@@ -813,13 +814,13 @@ export function renderAnalyticsTab() {
   const ageHours = tsSec ? Math.max(0, (Date.now() - tsSec * 1000) / 3600000) : 999;
   const isStale = ageHours > 72;
   document.getElementById("anMetricConfidence").innerHTML = tsSec
-    ? (isStale ? `<span style="color:#ff4444">STALE</span>` : `<span style="color:#00ff00">GOOD</span>`)
+    ? (isStale ? `<span style="color:#ff4444">${t("AHJ_STALE")}</span>` : `<span style="color:#00ff00">${t("AHJ_GOOD")}</span>`)
     : `<span style="color:#888888">—</span>`;
   document.getElementById("anMetricAge").innerHTML = tsSec
     ? `<span style="color:${isStale ? "#ff4444" : "#00ff00"}">${formatCaptureFreshness(tsSec)}</span>`
-    : `<span style="color:#888888">Unknown</span>`;
+    : `<span style="color:#888888">${t("AHJ_UNKNOWN")}</span>`;
   document.getElementById("anMetricSource").textContent =
-    `${marketLabel(state.market)} · ${(item.listings ?? 1).toLocaleString()} lots (${(item.totalQty ?? 1).toLocaleString()} qty)`;
+    t("AHJ_SOURCE_LOTS", { market: marketLabel(state.market), lots: (item.listings ?? 1).toLocaleString(), qty: (item.totalQty ?? 1).toLocaleString() });
 
   // Right Column: Intraday Analytics (30-min Buckets)
   const snapEl = document.getElementById("anMetricSnapshots");
@@ -828,7 +829,7 @@ export function renderAnalyticsTab() {
   const rangeEl = document.getElementById("anMetricRange");
 
   if (state.historyLoading) {
-    snapEl.innerHTML = `<span style="color:#ffd100">Loading...</span>`;
+    snapEl.innerHTML = `<span style="color:#ffd100">${t("AHJ_LOADING")}</span>`;
     bestTimeEl.innerHTML = `<span style="color:#888888">...</span>`;
     volEl.innerHTML = `<span style="color:#888888">...</span>`;
     rangeEl.innerHTML = `<span style="color:#888888">...</span>`;
@@ -836,8 +837,8 @@ export function renderAnalyticsTab() {
   }
 
   snapEl.innerHTML = allPts.length > 0
-    ? `${allPts.length} snapshot${allPts.length === 1 ? "" : "s"}`
-    : `<span style="color:#888888">None</span>`;
+    ? t(allPts.length === 1 ? "AHJ_SNAPSHOT_COUNT_ONE" : "AHJ_SNAPSHOT_COUNT", { count: allPts.length })
+    : `<span style="color:#888888">${t("AHJ_NONE")}</span>`;
 
   if (allPts.length >= 3) {
     // Best Buy Time across UTC 30-min buckets (exact UI_Analytics.lua logic)
@@ -859,20 +860,20 @@ export function renderAnalyticsTab() {
       }
     }
     bestTimeEl.innerHTML = bestBucket != null
-      ? `<span style="color:#00ff00">${formatBucketUtc(bestBucket)} UTC</span> (avg ${formatAxisMoney(bestAvg)})`
-      : `<span style="color:#888888">Insufficient data</span>`;
+      ? `<span style="color:#00ff00">${formatBucketUtc(bestBucket)} UTC</span> ${t("AHJ_AVG_PRICE", { price: formatAxisMoney(bestAvg) })}`
+      : `<span style="color:#888888">${t("AHJ_INSUFFICIENT_DATA")}</span>`;
 
     // Exact addon Price Volatility formula: (max - min) / mean * 100
     const volPct = priceVolatilityPct(allPts.map((p) => p.minPrice));
     const volDesc = describeVolatility(volPct);
     volEl.innerHTML = `<span style="color:${volDesc.color}">${volDesc.text}</span>`;
   } else {
-    bestTimeEl.innerHTML = `<span style="color:#888888">Need 3+ data points</span>`;
-    volEl.innerHTML = `<span style="color:#888888">Need 3+ data points</span>`;
+    bestTimeEl.innerHTML = `<span style="color:#888888">${t("AHJ_NEED_3_POINTS")}</span>`;
+    volEl.innerHTML = `<span style="color:#888888">${t("AHJ_NEED_3_POINTS")}</span>`;
   }
 
   if (visiblePts.length === 0) {
-    rangeEl.innerHTML = `<span style="color:#888888">No history</span>`;
+    rangeEl.innerHTML = `<span style="color:#888888">${t("AHJ_NO_HISTORY")}</span>`;
   } else {
     const low = Math.min(...visiblePts.map((p) => p.minPrice));
     const high = Math.max(...visiblePts.map((p) => p.minPrice));
@@ -886,16 +887,16 @@ function drawPriceHistoryChart(pts, fallbackNow, totalCount) {
   const cw = W - padL - padR, ch = H - padT - padB;
 
   if (state.historyLoading) {
-    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#ffd100" font-size="11" text-anchor="middle">Loading live historical snapshots...</text>`;
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#ffd100" font-size="11" text-anchor="middle">${t("AHJ_LOADING_HISTORY")}</text>`;
     return;
   }
 
   if (pts.length === 0) {
     const msg = totalCount > 0
-      ? "No observations match this filter."
+      ? t("AHJ_NO_MATCH")
       : (fallbackNow > 0
-        ? `Current lowest listing: ${formatMoneyText(fallbackNow)} (insufficient historical scan data)`
-        : "Insufficient historical scan data");
+        ? t("AHJ_CURRENT_LOWEST", { price: formatMoneyText(fallbackNow) })
+        : t("AHJ_INSUFFICIENT_HISTORY"));
     svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#888888" font-size="10.5" text-anchor="middle">${msg}</text>`;
     return;
   }
@@ -907,7 +908,7 @@ function drawPriceHistoryChart(pts, fallbackNow, totalCount) {
       <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(180,155,105,0.2)" stroke-dasharray="3 3" />
       <text x="${padL - 6}" y="${y + 3}" fill="#a89f8c" font-size="9.5" text-anchor="end">${formatAxisMoney(p.minPrice)}</text>
       <circle cx="${padL + cw / 2}" cy="${y}" r="4" fill="#33b2ff" stroke="#111" stroke-width="1" />
-      <text x="${padL + cw / 2}" y="${H - 5}" fill="#a89f8c" font-size="9" text-anchor="middle">1 snapshot (${formatMoneyText(p.minPrice)})</text>
+      <text x="${padL + cw / 2}" y="${H - 5}" fill="#a89f8c" font-size="9" text-anchor="middle">${t("AHJ_ONE_SNAPSHOT", { price: formatMoneyText(p.minPrice) })}</text>
     `;
     return;
   }
@@ -942,7 +943,7 @@ function drawPriceHistoryChart(pts, fallbackNow, totalCount) {
   };
   const tickIdxs = Array.from(new Set([0, Math.floor(pts.length / 3), Math.floor((2 * pts.length) / 3), pts.length - 1]));
   const xTicks = tickIdxs.map((i) =>
-    `<text x="${xAt(i).toFixed(1)}" y="${H - 4}" fill="#9c9380" font-size="9" text-anchor="middle">${i === pts.length - 1 ? "Latest" : fmtTick(pts[i].timestamp)}</text>`
+    `<text x="${xAt(i).toFixed(1)}" y="${H - 4}" fill="#9c9380" font-size="9" text-anchor="middle">${i === pts.length - 1 ? t("AHJ_LATEST") : fmtTick(pts[i].timestamp)}</text>`
   ).join("");
 
   // Cyan granular snapshot squares (matching UI_Analytics.lua) + interactive hover hit targets
@@ -954,7 +955,7 @@ function drawPriceHistoryChart(pts, fallbackNow, totalCount) {
       const showMarker = i % step === 0 || i === pts.length - 1;
       const d = new Date(pt.timestamp * 1000);
       const stamp = `${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
-      const readout = `${stamp} · ${formatMoneyText(pt.minPrice)}${pt.totalQty ? ` · ${pt.totalQty.toLocaleString()} qty` : ""}`;
+      const readout = `${stamp} · ${formatMoneyText(pt.minPrice)}${pt.totalQty ? ` · ${t("AHJ_QTY_ONLY", { qty: pt.totalQty.toLocaleString() })}` : ""}`;
       return (showMarker
         ? `<rect x="${(Number(cx) - 2.2).toFixed(1)}" y="${(Number(cy) - 2.2).toFixed(1)}" width="4.4" height="4.4" fill="#33b2ff" stroke="#0b0d10" stroke-width="0.8" />`
         : "") +
@@ -1008,7 +1009,7 @@ export function initAuctionHouse() {
   const rarityLbl = document.getElementById("rarityDropdownLabel");
   function updateRarityUI(val) {
     const isAll = val === "all" || val === "-1";
-    rarityLbl.textContent = isAll ? "All" : (QUALITY_NAME[String(val)] || "All");
+    rarityLbl.textContent = isAll ? t("AH_ALL") : (QUALITY_NAME[String(val)] || t("AH_ALL"));
     rarityLbl.style.color = isAll ? "#ffffff" : (QUALITY_COLOR[Number(val)] || "#ffffff");
     document.querySelectorAll(".wow-dropdown-opt").forEach((o) =>
       o.classList.toggle("selected", (isAll && o.dataset.rarity === "-1") || o.dataset.rarity === String(val))
@@ -1230,7 +1231,7 @@ export function initAuctionHouse() {
     if (!state.analyticsItem) return;
     playSfx("click");
     if (isGuest()) {
-      promptLoginModal("Stock-Style Price Alerts");
+      promptLoginModal(t("AHJ_LOGIN_ALERTS"));
       return;
     }
     const it = state.analyticsItem;
@@ -1358,7 +1359,7 @@ export function initAuctionHouse() {
   });
 
   // Bottom tabs & Close buttons
-  document.querySelectorAll(".ah-bottom-tab[data-tab]").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+  document.querySelectorAll(".ah-bottom-tab[data-tab]").forEach((tabBtn) => tabBtn.addEventListener("click", () => switchTab(tabBtn.dataset.tab)));
   document.getElementById("ahProfTabShortcut").addEventListener("click", () => {
     bus.emit("prof:openRecipe", {});
     playSfx("tab");

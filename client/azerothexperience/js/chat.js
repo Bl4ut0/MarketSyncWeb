@@ -16,14 +16,15 @@ import { GM_ICON } from "./data.js";
 import { openGlueScreen } from "./glue-screens.js";
 import { bus, isPunished, state } from "./state.js";
 import { playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 const BARRENS_DISCLAIMER_KEY = "marketsync.barrensDisclaimerAck";
 const MAX_GENERAL_HISTORY = 120;
-const CATEGORY_LABEL = {
-  update: "Update",
-  maintenance: "Maintenance",
-  market: "Market",
-  community: "Community",
+const CATEGORY_KEY = {
+  update: "MSG_CAT_UPDATE",
+  maintenance: "MSG_CAT_MAINTENANCE",
+  market: "MSG_CAT_MARKET",
+  community: "MSG_CAT_COMMUNITY",
 };
 
 let ws = null;
@@ -105,13 +106,20 @@ function getIdentityKey() {
 function formatModerationNotice() {
   const mod = state.account.chatModeration;
   if (mod?.banned) {
-    const reason = mod.reason ? ` (${mod.reason})` : "";
-    return `Banned from Barrens Chat${reason}.`;
+    return mod.reason
+      ? t("MSG_BANNED_BARRENS_REASON", { reason: mod.reason })
+      : t("MSG_BANNED_BARRENS");
   }
   if (mod?.muted) {
-    const until = mod.expiresAt ? ` until ${formatDateTime(mod.expiresAt)}` : "";
-    const reason = mod.reason ? ` — ${mod.reason}` : "";
-    return `Muted in Barrens Chat${until}${reason}.`;
+    if (mod.expiresAt) {
+      const time = formatDateTime(mod.expiresAt);
+      return mod.reason
+        ? t("MSG_MUTED_BARRENS_UNTIL_REASON", { time, reason: mod.reason })
+        : t("MSG_MUTED_BARRENS_UNTIL", { time });
+    }
+    return mod.reason
+      ? t("MSG_MUTED_BARRENS_REASON", { reason: mod.reason })
+      : t("MSG_MUTED_BARRENS");
   }
   if (wsCanPost === false && wsBlockReason) {
     return wsBlockReason;
@@ -127,8 +135,8 @@ function updateBarrensIndicators() {
   if (dot) dot.classList.toggle("connected", barrensConnected);
   if (onlineEl) {
     onlineEl.textContent = barrensConnected
-      ? `${Math.max(1, barrensOnline)} online`
-      : "Reconnecting...";
+      ? t("MSG_ONLINE_COUNT", { count: Math.max(1, barrensOnline) })
+      : t("MSG_RECONNECTING");
   }
   if (badgeEl) {
     badgeEl.hidden = barrensUnread <= 0 || state.chatChannel === "barrens";
@@ -162,7 +170,7 @@ function updateBarrensComposer() {
     if (noCharGate) noCharGate.hidden = true;
     if (modNoticeEl) {
       modNoticeEl.hidden = false;
-      modNoticeEl.textContent = "Read-only while at The Chair.";
+      modNoticeEl.textContent = t("MSG_READ_ONLY_CHAIR");
     }
     if (inputRow) inputRow.hidden = true;
     if (msgInput) msgInput.disabled = true;
@@ -200,8 +208,8 @@ function updateBarrensComposer() {
       ? `<img class="barrens-gm-icon" src="${GM_ICON}" alt="GM" draggable="false" />[${escapeHtml(displayName)}]`
       : `[${escapeHtml(displayName)}]`;
     identityBadge.title = isBlizzGm
-      ? "BlizzGM Tag Active · Owner Identity"
-      : `Locked character identity (${activeChar.faction || "Neutral"})`;
+      ? t("MSG_BLIZZGM_TAG_TITLE")
+      : t("MSG_LOCKED_IDENTITY", { faction: activeChar.faction || t("MSG_FACTION_NEUTRAL") });
   }
 
   if (guestGate) guestGate.hidden = true;
@@ -210,7 +218,7 @@ function updateBarrensComposer() {
   if (modMessage || wsCanPost === false) {
     if (modNoticeEl) {
       modNoticeEl.hidden = false;
-      modNoticeEl.textContent = modMessage || "Posting is currently restricted on this account.";
+      modNoticeEl.textContent = modMessage || t("MSG_POSTING_RESTRICTED");
     }
     if (inputRow) inputRow.hidden = true;
     if (msgInput) msgInput.disabled = true;
@@ -245,28 +253,30 @@ export function addChatMessage(html, kind = "system") {
 
 function renderAnnouncementsHtml() {
   if (announcementsLoading && !announcementsLoaded) {
-    return `<div class="chat-msg barrens-sys">Loading announcements...</div>`;
+    return `<div class="chat-msg barrens-sys">${t("MSG_LOADING_ANNOUNCEMENTS")}</div>`;
   }
   if (announcementsError) {
     return `<div class="chat-msg ann-error">${escapeHtml(announcementsError)}</div>`;
   }
   if (!announcements || announcements.length === 0) {
-    return `<div class="chat-msg barrens-sys">No announcements posted yet.</div>`;
+    return `<div class="chat-msg barrens-sys">${t("MSG_NO_ANNOUNCEMENTS")}</div>`;
   }
   return announcements
     .map((ann) => {
-      const cat = CATEGORY_LABEL[ann.category] || ann.category || "Update";
+      const cat = CATEGORY_KEY[ann.category]
+        ? t(CATEGORY_KEY[ann.category])
+        : ann.category || t("MSG_CAT_UPDATE");
       const safeBody = escapeHtml(ann.body || "").replace(/\r?\n/g, "<br/>");
       const when = formatDateTime(ann.createdAt);
       return `
         <article class="ann-card${ann.pinned ? " pinned" : ""}">
           <div class="ann-card-head">
-            ${ann.pinned ? `<span class="ann-pin-badge">Pinned</span>` : ""}
+            ${ann.pinned ? `<span class="ann-pin-badge">${t("MSG_PINNED")}</span>` : ""}
             <span class="ann-cat-pill cat-${escapeHtml(ann.category || "update")}">${escapeHtml(cat)}</span>
-            <strong class="ann-title">${escapeHtml(ann.title || "Notice")}</strong>
+            <strong class="ann-title">${escapeHtml(ann.title || t("MSG_NOTICE"))}</strong>
           </div>
           <div class="ann-body">${safeBody}</div>
-          <div class="ann-meta">Posted by ${escapeHtml(ann.authorBattletag || "Admin")}${when ? ` · ${escapeHtml(when)}` : ""}</div>
+          <div class="ann-meta">${t("MSG_POSTED_BY", { author: escapeHtml(ann.authorBattletag || t("MSG_ADMIN")) })}${when ? ` · ${escapeHtml(when)}` : ""}</div>
         </article>
       `;
     })
@@ -299,7 +309,7 @@ export function renderChatBox() {
 
     const isAdmin = !isPunished() && isOAuth() && state.account.user?.isAdmin === true;
     if (barrensMessages.length === 0) {
-      log.innerHTML = `<div class="chat-msg barrens-sys">[1. Barrens]: Joined global Azeroth Experience public channel. Say hello!</div>`;
+      log.innerHTML = `<div class="chat-msg barrens-sys">${t("MSG_BARRENS_JOINED")}</div>`;
     } else {
       log.innerHTML = barrensMessages
         .slice(-60)
@@ -308,16 +318,16 @@ export function renderChatBox() {
           const isGm = m.badge === "blizz_gm";
           const facCls = m.faction === "horde" ? "horde" : (m.faction === "neutral" ? "neutral" : "alliance");
           const gmIcon = isGm
-            ? `<img class="barrens-gm-icon" src="${GM_ICON}" alt="GM" title="MarketSync Game Master" draggable="false" />`
+            ? `<img class="barrens-gm-icon" src="${GM_ICON}" alt="GM" title="${t("MSG_GAME_MASTER_TITLE")}" draggable="false" />`
             : "";
           const deleteBtn = isAdmin
-            ? `<button type="button" class="barrens-msg-action delete" data-delete-msg-id="${m.id}" title="Delete message (Admin)">✕</button>`
+            ? `<button type="button" class="barrens-msg-action delete" data-delete-msg-id="${m.id}" title="${t("MSG_DELETE_MESSAGE_ADMIN")}">✕</button>`
             : "";
           return `
             <div class="chat-msg barrens${isGm ? " is-gm" : ""}" data-msg-id="${m.id}">
               <span class="barrens-row-content"><span class="barrens-ts">${ts}</span><span class="barrens-ch">[1. Barrens] </span>${gmIcon}<span class="barrens-author ${isGm ? "gm" : facCls}">[${escapeHtml(m.author)}]</span>: ${escapeHtml(m.text)}</span>
               <span class="barrens-msg-actions">
-                ${isPunished() ? "" : `<button type="button" class="barrens-msg-action report" data-report-id="${m.id}" title="Report message">Report</button>`}
+                ${isPunished() ? "" : `<button type="button" class="barrens-msg-action report" data-report-id="${m.id}" title="${t("MSG_REPORT_MESSAGE")}">${t("MSG_REPORT")}</button>`}
                 ${deleteBtn}
               </span>
             </div>
@@ -356,7 +366,7 @@ export async function loadAnnouncements(force = false) {
   const res = await apiRequest("/api/announcements");
   announcementsLoading = false;
   if (!res.ok) {
-    announcementsError = res.error || "Could not load announcements.";
+    announcementsError = res.error || t("MSG_LOAD_ANNOUNCEMENTS_FAILED");
   } else {
     const list = Array.isArray(res.data) ? res.data : (res.data?.announcements || []);
     announcements = [...list].sort((a, b) => {
@@ -566,7 +576,7 @@ async function sendBarrensMessage(rawText) {
   } else if (!res.ok && state.chatChannel === "barrens") {
     const log = document.getElementById("wowChatLog");
     if (log && !log.hidden) {
-      log.insertAdjacentHTML("beforeend", `<div class="chat-msg barrens-sys">${escapeHtml(res.error || "Unable to send message.")}</div>`);
+      log.insertAdjacentHTML("beforeend", `<div class="chat-msg barrens-sys">${escapeHtml(res.error || t("MSG_SEND_FAILED"))}</div>`);
       log.scrollTop = log.scrollHeight;
     }
   }
@@ -575,7 +585,7 @@ async function sendBarrensMessage(rawText) {
 export function openChatReportModal(msg) {
   if (!msg || isPunished()) return;
   if (isGuest()) {
-    promptLoginModal("Report Barrens Chat Messages");
+    promptLoginModal(t("MSG_REPORT_BARRENS_TITLE"));
     return;
   }
   pendingReportMessage = msg;
@@ -625,7 +635,7 @@ async function submitChatReport() {
   if (statusEl) {
     statusEl.hidden = false;
     statusEl.className = "gm-status";
-    statusEl.textContent = "Submitting report...";
+    statusEl.textContent = t("MSG_SUBMITTING_REPORT");
   }
 
   const res = await apiRequest("/api/barrens-chat/report", {
@@ -643,12 +653,12 @@ async function submitChatReport() {
     if (statusEl) {
       statusEl.hidden = false;
       statusEl.className = "gm-status error";
-      statusEl.textContent = res.error || "Could not submit report.";
+      statusEl.textContent = res.error || t("MSG_SUBMIT_REPORT_FAILED");
     }
     return;
   }
 
-  addChatMessage(`Reported Barrens Chat message from [${escapeHtml(pendingReportMessage.author)}] (${escapeHtml(reason)}).`, "info");
+  addChatMessage(t("MSG_REPORTED_MESSAGE", { author: escapeHtml(pendingReportMessage.author), reason: escapeHtml(reason) }), "info");
   playSfx("coin");
   closeChatReportModal();
 }
@@ -660,7 +670,7 @@ async function adminDeleteBarrensMessage(msgId) {
   });
   if (res.ok) {
     removeBarrensMessageById(msgId);
-    addChatMessage(`Deleted Barrens Chat message #${escapeHtml(String(msgId))}.`, "info");
+    addChatMessage(t("MSG_DELETED_MESSAGE", { id: escapeHtml(String(msgId)) }), "info");
     playSfx("click");
   }
 }
@@ -668,10 +678,10 @@ async function adminDeleteBarrensMessage(msgId) {
 export function switchChatTab(ch) {
   state.chatChannel = ch;
   chatCollapsed = false;
-  document.querySelectorAll(".chat-tab").forEach((t) => {
-    const act = t.dataset.ch === ch;
-    t.classList.toggle("active", act);
-    t.setAttribute("aria-selected", act ? "true" : "false");
+  document.querySelectorAll(".chat-tab").forEach((chatTab) => {
+    const act = chatTab.dataset.ch === ch;
+    chatTab.classList.toggle("active", act);
+    chatTab.setAttribute("aria-selected", act ? "true" : "false");
   });
   renderChatBox();
   if (ch === "announcements") {

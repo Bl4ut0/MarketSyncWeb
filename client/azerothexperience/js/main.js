@@ -64,7 +64,7 @@ import { initBackpack } from "./win-backpack.js";
 import { closeHelpWindow, initHelpWindow, toggleHelpWindow } from "./win-help.js";
 import { closeCharacterWindow, initCharacterWindow, toggleCharacterWindow } from "./win-character.js";
 import { initLanguagePicker } from "./language.js";
-import { applyPageLanguage } from "./i18n.js";
+import { applyPageLanguage, t } from "./i18n.js";
 import { initBackground, initMotionToggle, showBackground } from "./background.js";
 
 let bootComplete = false;
@@ -145,7 +145,7 @@ export function applyScene(sceneId, persist = true, silent = false) {
 
   if (persist && changed && scene.id !== THE_CHAIR) {
     if (!silent) {
-      addChatMessage(`Arrived at ${scene.city}.`, "info");
+      addChatMessage(t("ACC_ARRIVED_AT", { city: scene.city }), "info");
     }
     if (isOAuth()) {
       void saveCloudPreferencesNow();
@@ -156,15 +156,15 @@ export function applyScene(sceneId, persist = true, silent = false) {
 function updateHallChrome() {
   const hall = getActiveHallMeta();
   const onIsland = state.sceneId === GM_ISLAND;
-  const adminTitle = isSuperAdmin() ? "Super Admin" : "Admin Panel";
+  const adminTitle = isSuperAdmin() ? t("ACC_SUPER_ADMIN") : t("ACC_ADMIN_PANEL");
   document.body.dataset.faction = state.faction;
   document.getElementById("npcNameText").textContent = onIsland ? adminTitle : hall.npc;
   document.getElementById("npcGuildText").textContent = `<${hall.city}>`;
   const nameplate = document.getElementById("npcNameplate");
-  const label = onIsland ? `Open ${adminTitle}` : "Open Auction House";
+  const label = onIsland ? t("ACC_OPEN_ADMIN_TITLE", { title: adminTitle }) : t("ACC_OPEN_AUCTION_HOUSE");
   document.getElementById("npcHintText").textContent = onIsland
-    ? `Open the ${adminTitle} window`
-    : "Tap or press [1] to open Auction House";
+    ? t("ACC_OPEN_ADMIN_WINDOW_HINT", { title: adminTitle })
+    : t("ACC_TAP_AUCTION_HOUSE_HINT");
   nameplate.title = label;
   nameplate.setAttribute("aria-label", label);
 }
@@ -186,7 +186,7 @@ function selectGameFlavor(flavorId, silent = false) {
 
   if (!silent) {
     playSfx("tab");
-    addChatMessage(`Loading live ${fl.name} market snapshot...`, "info");
+    addChatMessage(t("ACC_LOADING_LIVE_SNAPSHOT", { flavor: fl.name }), "info");
     if (isOAuth()) scheduleCloudPreferencesSync();
   }
 
@@ -220,7 +220,7 @@ function selectAuctionHouseMarket(market) {
   bus.emit("market:changed", market);
   playSfx("tab");
   if (isOAuth()) scheduleCloudPreferencesSync();
-  addChatMessage(`Browsing ${marketLabel(market)}.`, "info");
+  addChatMessage(t("ACC_BROWSING_MARKET", { market: marketLabel(market) }), "info");
 }
 
 function travelToLocation(sceneId) {
@@ -232,7 +232,7 @@ function travelToLocation(sceneId) {
   const scene = getSceneObj(sceneId);
   if (!canTravelToScene(scene)) {
     playSfx("click");
-    addChatMessage(scene.unlockRequirement || `${scene.city} is locked until unlocked via Achievements.`, "info");
+    addChatMessage(scene.unlockRequirement || t("ACC_CITY_LOCKED", { city: scene.city }), "info");
     return;
   }
 
@@ -250,7 +250,7 @@ function travelToLocation(sceneId) {
 
   if (sceneChanged) {
     playSfx("tab");
-    addChatMessage(`Traveled to ${scene.city}.`, "info");
+    addChatMessage(t("ACC_TRAVELED_TO", { city: scene.city }), "info");
   }
 }
 
@@ -263,12 +263,12 @@ function castSpell(id) {
   } else if (id === "ah") {
     if (state.windows.ah && state.tab === "browse") {
       state.windows.ah = false;
-      addChatMessage("Closed Auction House window.", "info");
+      addChatMessage(t("ACC_CLOSED_AUCTION_HOUSE"), "info");
     } else {
       state.windows.ah = true;
       switchTab("browse");
       bringToFront("ah");
-      addChatMessage("Opened Auction House (Browse).", "info");
+      addChatMessage(t("ACC_OPENED_AUCTION_HOUSE_BROWSE"), "info");
     }
     playSfx("tab");
     syncWindowVisibility();
@@ -278,9 +278,9 @@ function castSpell(id) {
       renderProfessionsWindow();
       bringToFront("prof");
       void loadCraftData();
-      addChatMessage("Opened Professions & Craft Profit.", "info");
+      addChatMessage(t("ACC_OPENED_PROFESSIONS"), "info");
     } else {
-      addChatMessage("Closed Professions window.", "info");
+      addChatMessage(t("ACC_CLOSED_PROFESSIONS"), "info");
     }
     playSfx("tab");
     syncWindowVisibility();
@@ -289,7 +289,7 @@ function castSpell(id) {
     switchTab("auctions");
     bringToFront("ah");
     syncWindowVisibility();
-    addChatMessage("Opened Auction House Analytics.", "info");
+    addChatMessage(t("ACC_OPENED_ANALYTICS"), "info");
   } else if (id === "deals") {
     state.windows.deals = !state.windows.deals;
     if (state.windows.deals) {
@@ -297,9 +297,9 @@ function castSpell(id) {
       bringToFront("deals");
       void loadMarketAnalytics(false);
       void loadCraftData();
-      addChatMessage("Opened MarketSync Intel window.", "info");
+      addChatMessage(t("ACC_OPENED_INTEL"), "info");
     } else {
-      addChatMessage("Closed MarketSync Intel window.", "info");
+      addChatMessage(t("ACC_CLOSED_INTEL"), "info");
     }
     playSfx("tab");
     syncWindowVisibility();
@@ -308,7 +308,7 @@ function castSpell(id) {
     switchTab("bids");
     bringToFront("ah");
     syncWindowVisibility();
-    addChatMessage("Opened Auction House Bids.", "info");
+    addChatMessage(t("ACC_OPENED_BIDS"), "info");
   } else if (id === "quickSearch") {
     state.windows.ah = true;
     switchTab("browse");
@@ -323,7 +323,7 @@ function castSpell(id) {
     state.soundOn = !state.soundOn;
     if (state.soundOn) playSfx("click");
     bus.emit("sfx:changed");
-    addChatMessage(`UI Sound Effects: ${state.soundOn ? "Enabled" : "Muted"}.`, "info");
+    addChatMessage(state.soundOn ? t("ACC_SFX_ENABLED") : t("ACC_SFX_MUTED"), "info");
   } else if (id === "hearth") {
     const anyOpen = state.windows.ah || state.windows.prof || state.windows.deals;
     if (anyOpen) {
@@ -407,12 +407,12 @@ function init() {
   bus.on("worldMap:travel", (locId) => travelToLocation(locId));
   bus.on("tab:changed", (tabId) => {
     if (!bootComplete) return;
-    const lbl = tabId === "browse" ? "Browse" : (tabId === "bids" ? "Bids" : "Analytics");
-    addChatMessage(`Switched Auction House tab to ${lbl}.`, "info");
+    const lbl = tabId === "browse" ? t("AH_TAB_BROWSE") : (tabId === "bids" ? t("AH_TAB_BIDS") : t("AH_TAB_ANALYTICS"));
+    addChatMessage(t("ACC_SWITCHED_AH_TAB", { tab: lbl }), "info");
   });
   bus.on("ms:openTab", (tabKey) => {
     if (!bootComplete || !tabKey) return;
-    addChatMessage(`Navigated to MarketSync (${String(tabKey)}).`, "info");
+    addChatMessage(t("ACC_NAVIGATED_MARKETSYNC", { tab: String(tabKey) }), "info");
   });
 
   bus.on("flavor:change", (id) => selectGameFlavor(id));
@@ -435,7 +435,7 @@ function init() {
     void queryLiveAuctions(true);
     if (state.windows.prof || state.windows.deals) void loadCraftData();
     if (state.windows.deals) void loadMarketAnalytics(true);
-    addChatMessage(`Switched to ${label} (${marketLabel(state.market)}).`, "info");
+    addChatMessage(t("ACC_SWITCHED_REALM", { realm: label, market: marketLabel(state.market) }), "info");
   });
   bus.on("zoom:delta", (delta) => {
     state.uiZoom = Math.max(-0.22, Math.min(0.24, state.uiZoom + delta));
@@ -452,8 +452,8 @@ function init() {
     const key = state.bags[bagKey] ? bagKey : "backpack";
     if (key !== "backpack" && isGuest()) {
       playSfx("click");
-      addChatMessage("Log in with Battle.net to unlock custom bag slots.", "info");
-      promptLoginModal("Custom Bag Slots (Bags 1–4)");
+      addChatMessage(t("ACC_LOG_IN_BAG_SLOTS"), "info");
+      promptLoginModal(t("ACC_CUSTOM_BAG_SLOTS"));
       return;
     }
     const nextOpen = !state.openBags[key];
@@ -537,7 +537,7 @@ function init() {
 
   window.addEventListener("resize", layoutHUD);
 
-  addChatMessage("Welcome to The Azeroth Experience — connected to live MarketSync datasets.", "info");
+  addChatMessage(t("ACC_WELCOME"), "info");
   bootComplete = true;
 
   document.getElementById("npcNameplate").addEventListener("click", () => {

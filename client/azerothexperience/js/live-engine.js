@@ -46,6 +46,7 @@ import {
 } from "../../src/lib/moneyMakers.js";
 import { ICON } from "./data.js";
 import { bus, state } from "./state.js";
+import { t } from "./i18n.js";
 
 export {
   auctionToVendorFlips,
@@ -98,14 +99,14 @@ export function resolveItemIconSrc(item) {
 }
 
 export function formatCaptureFreshness(timestampSec) {
-  if (!timestampSec) return "Loading...";
+  if (!timestampSec) return t("ACC_LOADING_ELLIPSIS");
   const diffMin = Math.max(0, Math.round((Date.now() - timestampSec * 1000) / 60000));
-  if (diffMin < 1) return "Synced just now";
-  if (diffMin < 60) return `Synced ${diffMin}m ago`;
+  if (diffMin < 1) return t("ACC_SYNCED_JUST_NOW");
+  if (diffMin < 60) return t("ACC_SYNCED_MINUTES", { count: diffMin });
   const hrs = Math.floor(diffMin / 60);
-  if (hrs < 24) return `Synced ${hrs}h ${diffMin % 60}m ago`;
+  if (hrs < 24) return t("ACC_SYNCED_HOURS", { hours: hrs, minutes: diffMin % 60 });
   const days = Math.floor(hrs / 24);
-  return `Synced ${days}d ago`;
+  return t("ACC_SYNCED_DAYS", { count: days });
 }
 
 export function syncPartitionsAndMarkets() {
@@ -166,7 +167,7 @@ export async function loadDatasetIndex() {
   const res = await fetchDatasetIndexRaw();
   if (!res.ok || !res.data) {
     state.snapshotLoading = false;
-    state.snapshotError = res.error || "Failed to load MarketSync dataset index.";
+    state.snapshotError = res.error || t("ACC_DATASET_INDEX_FAILED");
     bus.emit("snapshot:error", state.snapshotError);
     return;
   }
@@ -175,7 +176,7 @@ export async function loadDatasetIndex() {
     state.datasetIndex = parseDatasetIndex(res.data, { includeSimulated: true });
   } catch (err) {
     state.snapshotLoading = false;
-    state.snapshotError = err instanceof Error ? err.message : "Invalid dataset index format.";
+    state.snapshotError = err instanceof Error ? err.message : t("ACC_DATASET_INDEX_INVALID");
     bus.emit("snapshot:error", state.snapshotError);
     return;
   }
@@ -216,7 +217,7 @@ export async function loadFlavorSnapshot(flavor = state.flavor) {
   if (!block) {
     state.snapshotSummary = null;
     state.snapshotLoading = false;
-    state.snapshotError = "No dataset capture published yet for this game flavor.";
+    state.snapshotError = t("ACC_NO_CAPTURE");
     syncPartitionsAndMarkets();
     bus.emit("snapshot:ready");
     bus.emit("auctions:updated");
@@ -243,7 +244,7 @@ export async function loadFlavorSnapshot(flavor = state.flavor) {
     if (reqId !== snapshotReqSeq) return;
     state.snapshotSummary = null;
     state.snapshotLoading = false;
-    state.snapshotError = err instanceof Error ? err.message : "Failed to load snapshot.";
+    state.snapshotError = err instanceof Error ? err.message : t("ACC_SNAPSHOT_FAILED");
     syncPartitionsAndMarkets();
     bus.emit("snapshot:error", state.snapshotError);
   }
@@ -497,7 +498,7 @@ export async function loadCraftData() {
     state.craftCatalog = null;
     state.craftQuotes = null;
     state.craftLoading = false;
-    state.craftError = err instanceof Error ? err.message : "Could not load crafting data.";
+    state.craftError = err instanceof Error ? err.message : t("ACC_CRAFT_DATA_FAILED");
     bus.emit("craft:updated");
   }
 }
@@ -571,7 +572,7 @@ export async function loadMarketAnalytics(force = false) {
   } catch (err) {
     if (controller.signal.aborted) return;
     ms.loading = false;
-    ms.error = err instanceof Error ? err.message : "Could not load market analytics.";
+    ms.error = err instanceof Error ? err.message : t("ACC_ANALYTICS_FAILED");
     bus.emit("marketAnalytics:updated");
   }
 }

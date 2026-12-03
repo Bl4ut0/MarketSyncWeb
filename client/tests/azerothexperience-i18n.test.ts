@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../src/i18n/core.js';
@@ -36,6 +37,20 @@ describe('Azeroth Experience page translations', () => {
       checked += 1;
     }
     expect(checked).toBeGreaterThan(40);
+  });
+
+  it('every key the page scripts pass to t() exists in the English locale', () => {
+    const jsDir = fileURLToPath(new URL('../azerothexperience/js/', import.meta.url));
+    const files = readdirSync(jsDir).filter((name) => name.endsWith('.js'));
+    let used = 0;
+    for (const file of files) {
+      const source = readFileSync(path.join(jsDir, file), 'utf8');
+      for (const match of source.matchAll(/(?<![\w.])t\(\s*["']([A-Z][A-Z0-9_]*)["']/g)) {
+        used += 1;
+        expect(enUS, `${file} uses missing key ${match[1]}`).toHaveProperty(match[1] ?? '');
+      }
+    }
+    expect(used).toBeGreaterThan(0);
   });
 
   it('HTML fallbacks match the English locale', () => {

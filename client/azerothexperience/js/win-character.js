@@ -6,6 +6,7 @@ import { bringToFront, layoutHUD, makeDraggable } from "./layout.js";
 import { bus, getFlavorObj, isPunished, state } from "./state.js";
 import { bindArmoryItemTooltip, getArmoryItemQualityColor, hideTooltip, renderArmoryItemDetails } from "./tooltip.js";
 import { bindTabKeys, playSfx, skinWowButton } from "./utils.js";
+import { t } from "./i18n.js";
 
 const BUTTON_TEXTURES = "/azerothexperience/assets/classic/Buttons";
 const EMPTY_BUTTON = `${BUTTON_TEXTURES}/UI-MicroButtonCharacter-Up.PNG`;
@@ -26,19 +27,20 @@ const SLOT_ALIASES = new Map([
   ["secondaryhand", "offhand"], ["rangedright", "ranged"], ["relic", "ranged"],
   ["ammunition", "ammo"], ["projectile", "ammo"], ["projectiles", "ammo"],
 ]);
+// Labels are translation keys, resolved with t() at render time.
 const STAT_GROUPS = [
-  ["Base Stats", [
-    ["health", "Health"], ["power", "Power"], ["strength", "Strength"], ["agility", "Agility"],
-    ["stamina", "Stamina"], ["intellect", "Intellect"], ["spirit", "Spirit"],
+  ["CHR_STAT_BASE_STATS", [
+    ["health", "CHR_STAT_HEALTH"], ["power", "CHR_STAT_POWER"], ["strength", "CHR_STAT_STRENGTH"], ["agility", "CHR_STAT_AGILITY"],
+    ["stamina", "CHR_STAT_STAMINA"], ["intellect", "CHR_STAT_INTELLECT"], ["spirit", "CHR_STAT_SPIRIT"],
   ]],
-  ["Melee", [["attackPower", "Attack Power"], ["meleeHit", "Hit", "%"], ["meleeCrit", "Crit", "%"], ["meleeHaste", "Haste", "%"]]],
-  ["Ranged", [["rangedAttackPower", "Attack Power"], ["rangedHit", "Hit", "%"], ["rangedCrit", "Crit", "%"], ["rangedHaste", "Haste", "%"]]],
-  ["Spell", [["spellPower", "Spell Power"], ["spellHealing", "Healing Power"], ["spellHit", "Hit", "%"],
-    ["spellCrit", "Crit", "%"], ["spellHaste", "Haste", "%"]]],
-  ["Defense", [["armor", "Armor"], ["defense", "Defense"], ["dodge", "Dodge", "%"], ["parry", "Parry", "%"], ["block", "Block", "%"]]],
-  ["Resistances", [["arcaneResistance", "Arcane"], ["fireResistance", "Fire"], ["frostResistance", "Frost"],
-    ["natureResistance", "Nature"], ["shadowResistance", "Shadow"]]],
-  ["Other", [["mastery", "Mastery", "%"], ["versatility", "Versatility"]]],
+  ["CHR_STAT_MELEE", [["attackPower", "CHR_STAT_ATTACK_POWER"], ["meleeHit", "CHR_STAT_HIT", "%"], ["meleeCrit", "CHR_STAT_CRIT", "%"], ["meleeHaste", "CHR_STAT_HASTE", "%"]]],
+  ["CHR_STAT_RANGED", [["rangedAttackPower", "CHR_STAT_ATTACK_POWER"], ["rangedHit", "CHR_STAT_HIT", "%"], ["rangedCrit", "CHR_STAT_CRIT", "%"], ["rangedHaste", "CHR_STAT_HASTE", "%"]]],
+  ["CHR_STAT_SPELL", [["spellPower", "CHR_STAT_SPELL_POWER"], ["spellHealing", "CHR_STAT_HEALING_POWER"], ["spellHit", "CHR_STAT_HIT", "%"],
+    ["spellCrit", "CHR_STAT_CRIT", "%"], ["spellHaste", "CHR_STAT_HASTE", "%"]]],
+  ["CHR_DEFENSE", [["armor", "CHR_STAT_ARMOR"], ["defense", "CHR_DEFENSE"], ["dodge", "CHR_STAT_DODGE", "%"], ["parry", "CHR_STAT_PARRY", "%"], ["block", "CHR_STAT_BLOCK", "%"]]],
+  ["CHR_STAT_RESISTANCES", [["arcaneResistance", "CHR_STAT_ARCANE"], ["fireResistance", "CHR_STAT_FIRE"], ["frostResistance", "CHR_STAT_FROST"],
+    ["natureResistance", "CHR_STAT_NATURE"], ["shadowResistance", "CHR_STAT_SHADOW"]]],
+  ["CHR_STAT_OTHER", [["mastery", "CHR_STAT_MASTERY", "%"], ["versatility", "CHR_STAT_VERSATILITY"]]],
 ];
 const formatNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 
@@ -93,7 +95,7 @@ function readout(entries) {
 }
 
 function unavailable(section, sections) {
-  return sections?.[section] === "error" ? "Blizzard’s Armory could not load this section." : "No data published for this section.";
+  return sections?.[section] === "error" ? t("CHR_ARMORY_SECTION_ERROR") : t("CHR_NO_SECTION_DATA");
 }
 
 function slotKey(label) {
@@ -104,8 +106,8 @@ function slotKey(label) {
 function gearSlot(label, index) {
   const key = slotKey(label);
   const item = index >= 0 ? sheet.equipment[index] : null;
-  if (!item) return `<span class="character-gear-slot is-empty" data-gear-slot="${key}" data-wow-tooltip="${escapeHtml(label)}" data-wow-tooltip-detail="Empty slot"></span>`;
-  const name = item.name || `Item #${item.itemId ?? "?"}`;
+  if (!item) return `<span class="character-gear-slot is-empty" data-gear-slot="${key}" data-wow-tooltip="${escapeHtml(label)}" data-wow-tooltip-detail="${escapeHtml(t("CHR_EMPTY_SLOT"))}"></span>`;
+  const name = item.name || t("CHR_ITEM_NUMBER", { id: item.itemId ?? "?" });
   const title = `${label} — ${name}`;
   const color = getArmoryItemQualityColor(item.quality);
   const initials = name.split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
@@ -129,50 +131,50 @@ function renderGear(character) {
   const left = slots(GEAR_SLOTS.left);
   const right = slots(GEAR_SLOTS.right);
   const weapons = slots(GEAR_SLOTS.weapons);
-  const extras = equipment.map((item, i) => seen.has(i) ? "" : gearSlot(item.slot || "Equipment", i)).join("");
+  const extras = equipment.map((item, i) => seen.has(i) ? "" : gearSlot(item.slot || t("CHR_EQUIPMENT"), i)).join("");
   const render = sheet?.media?.renderUrl;
 
-  return `<section class="character-gear" aria-label="Equipped items">
-    <h4>Equipment</h4>
+  return `<section class="character-gear" aria-label="${t("CHR_EQUIPPED_ITEMS")}">
+    <h4>${t("CHR_EQUIPMENT")}</h4>
     <div class="character-paper-doll">
       <div class="character-gear-column character-gear-left">${left}</div>
       <div class="character-preview">
-        ${gameStream ? '<video class="character-live-preview" aria-label="Shared game window" autoplay muted playsinline></video>' : `
+        ${gameStream ? '<video class="character-live-preview" aria-label="${t("CHR_SHARED_GAME_WINDOW")}" autoplay muted playsinline></video>' : `
           <img data-character-portrait class="character-preview-portrait" src="${escapeHtml(characterPortrait(character))}" alt="" draggable="false"${render ? " hidden" : ""} />
-          ${render ? `<img class="character-armory-render" src="${escapeHtml(render)}" alt="${escapeHtml(formatCharacterDisplayName(character))} in the Armory" draggable="false" />` : ""}`}
+          ${render ? `<img class="character-armory-render" src="${escapeHtml(render)}" alt="${escapeHtml(t("CHR_IN_THE_ARMORY", { name: formatCharacterDisplayName(character) }))}" draggable="false" />` : ""}`}
       </div>
       <div class="character-gear-column character-gear-right">${right}</div>
-      <div class="character-gear-row character-weapon-row" role="group" aria-label="Weapons and ammunition">${weapons}</div>
+      <div class="character-gear-row character-weapon-row" role="group" aria-label="${t("CHR_WEAPONS_AND_AMMO")}">${weapons}</div>
     </div>
-    ${extras ? `<div class="character-gear-row character-extra-gear" role="group" aria-label="Additional equipped items">${extras}</div>` : ""}
+    ${extras ? `<div class="character-gear-row character-extra-gear" role="group" aria-label="${t("CHR_ADDITIONAL_EQUIPPED_ITEMS")}">${extras}</div>` : ""}
     ${equipment.length || (!sheet && status) ? "" : `<p class="character-equipment-status">${sheet
-      ? unavailable("equipment", sheet.sections) : "Armory equipment is available for Forever characters."}</p>`}
+      ? unavailable("equipment", sheet.sections) : t("CHR_ARMORY_EQUIPMENT_FOREVER_ONLY")}</p>`}
   </section>`;
 }
 
 function renderProfile(character) {
-  const groups = STAT_GROUPS.map(([group, rows]) => [group, rows.map(([key, label, suffix]) => [
-    key === "power" ? sheet?.powerType || label : label, sheet?.stats?.[key], suffix,
+  const groups = STAT_GROUPS.map(([group, rows]) => [t(group), rows.map(([key, label, suffix]) => [
+    key === "power" ? sheet?.powerType || t(label) : t(label), sheet?.stats?.[key], suffix,
   ])]);
-  groups.push(["Equipment", [["Equipped Item Level", sheet?.identity?.equippedItemLevel], ["Average Item Level", sheet?.identity?.averageItemLevel]]]);
+  groups.push([t("CHR_EQUIPMENT"), [[t("CHR_EQUIPPED_ITEM_LEVEL"), sheet?.identity?.equippedItemLevel], [t("CHR_AVERAGE_ITEM_LEVEL"), sheet?.identity?.averageItemLevel]]]);
   const stats = groups.map(([group, rows]) => {
     const entries = rows.filter(([, value]) => Number.isFinite(value));
     return entries.length ? `<section class="character-stat-group"><h5>${group}</h5>${readout(entries)}</section>` : "";
   }).join("");
-  const emptyStats = sheet ? unavailable("statistics", sheet.sections) : status ? "" : "Armory attributes are available for Forever characters.";
+  const emptyStats = sheet ? unavailable("statistics", sheet.sections) : status ? "" : t("CHR_ARMORY_ATTRIBUTES_FOREVER_ONLY");
   return `<div class="character-profile">
     ${renderGear(character)}
     <div class="character-side-panel">
       <section class="character-attributes">
-        <h4 id="characterAttributesTitle">Attributes</h4>
+        <h4 id="characterAttributesTitle">${t("CHR_ATTRIBUTES")}</h4>
         <div class="character-attributes-scroll" role="region" aria-labelledby="characterAttributesTitle"${stats ? ' tabindex="0"' : ""}>
           ${stats || (emptyStats ? `<p>${emptyStats}</p>` : "")}
         </div>
       </section>
       <section id="characterItemInspector" class="character-item-inspector" aria-labelledby="characterItemInspectorTitle" hidden>
         <div class="character-inspector-heading">
-          <h4 id="characterItemInspectorTitle">Item Details</h4>
-          <button type="button" class="ah-close-btn" data-character-action="close-item" aria-label="Close item details"></button>
+          <h4 id="characterItemInspectorTitle">${t("CHR_ITEM_DETAILS")}</h4>
+          <button type="button" class="ah-close-btn" data-character-action="close-item" aria-label="${t("CHR_CLOSE_ITEM_DETAILS")}"></button>
         </div>
         <div id="characterItemInspectorBody" class="character-attributes-scroll character-inspector-scroll" tabindex="0"></div>
       </section>
@@ -199,10 +201,10 @@ function inspectEquipment(panel, button) {
 
 function renderProfessions() {
   const { primaries = [], secondaries = [] } = sheet?.professions || {};
-  const groups = [["Primary", primaries], ["Secondary", secondaries]];
+  const groups = [[t("CHR_PRIMARY_PROFESSIONS"), primaries], [t("CHR_SECONDARY_PROFESSIONS"), secondaries]];
   if (!primaries.length && !secondaries.length) return `<p>${unavailable("professions", sheet?.sections)}</p>`;
   return groups.filter(([, rows]) => rows.length).map(([type, rows]) => `<section>
-    <h4>${type} Professions</h4><ul class="character-section-list">${rows.map((row) => {
+    <h4>${type}</h4><ul class="character-section-list">${rows.map((row) => {
       const ranks = row.skillPoints == null ? "" : ` · ${formatNumber.format(row.skillPoints)}${row.maxSkillPoints == null ? "" : `/${formatNumber.format(row.maxSkillPoints)}`}`;
       return `<li><strong>${escapeHtml(row.name)}</strong>${ranks}${row.specialization ? ` · ${escapeHtml(row.specialization)}` : ""}</li>`;
     }).join("")}</ul></section>`).join("");
@@ -212,9 +214,9 @@ function renderTalents() {
   const groups = sheet?.talents?.groups || [];
   if (!groups.length) return `<p>${unavailable("specializations", sheet?.sections)}</p>`;
   return groups.map((group, i) => `<section>
-    <h4>Talent Set ${i + 1}${group.isActive ? " · Active" : ""}</h4>
+    <h4>${t(group.isActive ? "CHR_TALENT_SET_ACTIVE" : "CHR_TALENT_SET", { number: i + 1 })}</h4>
     <ul class="character-section-list">${group.specializations.map((spec) =>
-      `<li><strong>${escapeHtml(spec.name)}</strong> · ${formatNumber.format(spec.spentPoints)} points</li>`).join("")}</ul>
+      `<li><strong>${escapeHtml(spec.name)}</strong> · ${t("CHR_POINTS", { count: formatNumber.format(spec.spentPoints) })}</li>`).join("")}</ul>
   </section>`).join("");
 }
 
@@ -222,11 +224,11 @@ function renderPvp() {
   const pvp = sheet?.pvp;
   if (!pvp) return `<p>${unavailable("pvp", sheet?.sections)}</p>`;
   const battlegrounds = pvp.battlegrounds || [];
-  const totals = [["Honorable Kills", pvp.honorableKills], ["Rank", pvp.pvpRank]].filter(([, value]) => Number.isFinite(value));
-  if (!totals.length && !battlegrounds.length) return "<p>No PvP statistics published.</p>";
+  const totals = [[t("CHR_HONORABLE_KILLS"), pvp.honorableKills], [t("CHR_RANK"), pvp.pvpRank]].filter(([, value]) => Number.isFinite(value));
+  if (!totals.length && !battlegrounds.length) return `<p>${t("CHR_NO_PVP_STATS")}</p>`;
   return `${totals.length ? readout(totals) : ""}
-    ${battlegrounds.length ? `<h4>Battlegrounds</h4><ul class="character-section-list">${battlegrounds.map((bg) =>
-      `<li><strong>${escapeHtml(bg.name)}</strong> · ${formatNumber.format(bg.played)} played · ${formatNumber.format(bg.won)} won</li>`).join("")}</ul>` : ""}`;
+    ${battlegrounds.length ? `<h4>${t("CHR_BATTLEGROUNDS")}</h4><ul class="character-section-list">${battlegrounds.map((bg) =>
+      `<li><strong>${escapeHtml(bg.name)}</strong> · ${t("CHR_PLAYED_WON", { played: formatNumber.format(bg.played), won: formatNumber.format(bg.won) })}</li>`).join("")}</ul>` : ""}`;
 }
 
 function stopGameShare() {
@@ -256,7 +258,7 @@ async function startGameShare() {
     }, { once: true });
   } catch (error) {
     if (captureSequence !== sequence) return;
-    captureStatus = error?.name === "NotAllowedError" ? "Game window was not shared." : "The game window could not be shared.";
+    captureStatus = error?.name === "NotAllowedError" ? t("CHR_GAME_WINDOW_NOT_SHARED") : t("CHR_GAME_WINDOW_FAILED");
   } finally {
     if (captureSequence === sequence) {
       capturePending = false;
@@ -295,25 +297,25 @@ function renderCharacterWindow() {
   if (!character) {
     summary.replaceChildren();
     panel.innerHTML = isOAuth()
-      ? `<p>Select a character to view their sheet.</p>${action("switch", "Choose Character")}`
-      : `<p>Sign in with Battle.net to view your character and Armory equipment.</p>${action("login", "Log In with Battle.net")}`;
+      ? `<p>${t("CHR_SELECT_CHARACTER_SHEET")}</p>${action("switch", t("CHR_CHOOSE_CHARACTER"))}`
+      : `<p>${t("CHR_SIGN_IN_CHARACTER_ARMORY")}</p>${action("login", t("CHR_LOG_IN_BATTLENET"))}`;
   } else {
     const identity = sheet?.identity;
     const title = formatCharacterDisplayName(character);
     const level = identity?.level ?? character.level;
-    const labels = [level ? `Level ${level}` : "", identity?.raceName || character.race, identity?.className || character.className]
+    const labels = [level ? t("CHR_LEVEL", { level }) : "", identity?.raceName || character.race, identity?.className || character.className]
       .filter(Boolean).join(" ");
     const realm = identity?.ruleset || character.ruleset || character.realmSlug;
     const realmLabels = [getFlavorObj(character.flavor).short, identity?.faction || character.faction, realm].filter(Boolean);
     const renderers = { professions: renderProfessions, talents: renderTalents, pvp: renderPvp };
     const canShare = currentTab === "profile" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
-    const shareAction = gameStream ? action("stop-share", "Stop Sharing", "Return to the Armory view.") :
-      action("share", capturePending ? "Choose a Window…" : "Share Game Window",
-        "Choose your game window to see it live here.\nThe feed is only shown in this browser tab.", capturePending);
+    const shareAction = gameStream ? action("stop-share", t("CHR_STOP_SHARING"), t("CHR_RETURN_ARMORY_VIEW")) :
+      action("share", capturePending ? t("CHR_CHOOSE_WINDOW") : t("CHR_SHARE_GAME_WINDOW"),
+        `${t("CHR_SHARE_GAME_WINDOW_DETAIL_1")}\n${t("CHR_SHARE_GAME_WINDOW_DETAIL_2")}`, capturePending);
     summary.innerHTML = `<div class="character-identity"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(labels)}</p>
       <p class="character-realm">${escapeHtml(realmLabels.join(" · "))}${sheet?.guild?.name ? ` · ${escapeHtml(sheet.guild.name)}` : ""}</p></div>
-      <div class="character-actions">${action("switch", "Switch Character")}
-        ${needsSignIn ? action("login", "Log In with Battle.net") : armoryAvailable(character) && !request ? action("refresh", "Refresh Armory") : ""}
+      <div class="character-actions">${action("switch", t("CHR_SWITCH_CHARACTER"))}
+        ${needsSignIn ? action("login", t("CHR_LOG_IN_BATTLENET")) : armoryAvailable(character) && !request ? action("refresh", t("CHR_REFRESH_ARMORY")) : ""}
         ${canShare ? shareAction : ""}</div>`;
     panel.innerHTML = `${status || captureStatus ? `<p class="character-armory-status" role="status">${escapeHtml([status, captureStatus].filter(Boolean).join(" "))}</p>` : ""}
     ${currentTab === "profile" ? renderProfile(character) : `<div class="character-section-scroll">${renderers[currentTab]()}</div>`}`;
@@ -340,14 +342,14 @@ async function loadActiveCharacter() {
   status = "";
   needsSignIn = false;
   if (!armoryAvailable(character)) {
-    if (character?.flavor === "forever") status = "A Forever Armory lookup requires the selected character’s first name and surname.";
+    if (character?.flavor === "forever") status = t("CHR_ARMORY_NAME_REQUIRED");
     renderCharacterWindow();
     return;
   }
 
   const controller = new AbortController();
   request = controller;
-  status = "Loading Armory…";
+  status = t("CHR_LOADING_ARMORY");
   renderCharacterWindow();
   const params = new URLSearchParams({ name: character.name, surname: character.surname, region: character.region || state.account.region });
   const result = await apiRequest(`/api/armory/forever/character?${params}`, { signal: controller.signal });
@@ -355,8 +357,8 @@ async function loadActiveCharacter() {
   request = null;
   sheet = result.ok ? result.data?.sheet || null : null;
   needsSignIn = result.status === 401;
-  status = needsSignIn ? "Your MarketSync session expired. Sign in with Battle.net to load Armory data."
-    : sheet ? "" : result.error || "No Armory profile is available for this character.";
+  status = needsSignIn ? t("CHR_SESSION_EXPIRED_ARMORY")
+    : sheet ? "" : result.error || t("CHR_NO_ARMORY_PROFILE");
   renderCharacterWindow();
 }
 
@@ -431,7 +433,7 @@ export function initCharacterWindow() {
     }
     const button = event.target.closest("[data-character-action], [data-character-gear]");
     if (!button || isPunished()) return;
-    if (button.dataset.characterAction === "login") promptLoginModal("Character and Armory");
+    if (button.dataset.characterAction === "login") promptLoginModal(t("CHR_CHARACTER_AND_ARMORY"));
     else if (button.dataset.characterAction === "switch") {
       closeCharacterWindow();
       openGlueScreen("char-select");

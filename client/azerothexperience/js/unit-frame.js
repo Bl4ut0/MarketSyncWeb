@@ -16,6 +16,7 @@ import {
 import { formatCaptureFreshness, marketLabel } from "./live-engine.js";
 import { bus, getActiveHallMeta, state } from "./state.js";
 import { playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 export function syncUnitFrameAccount() {
   const hall = getActiveHallMeta();
@@ -51,15 +52,20 @@ export function syncUnitFrameAccount() {
       const displayName = formatCharacterDisplayName(activeChar);
       nameEl.textContent = displayName;
       nameEl.style.color = getClassColor(activeChar.className);
-      nameEl.title = `${displayName} · Level ${activeChar.level || 60} ${[activeChar.race, activeChar.className].filter(Boolean).join(" ")} (${state.account.user?.battletag || "Battle.net"})`;
+      nameEl.title = t("MSG_CHAR_TITLE", {
+        name: displayName,
+        level: activeChar.level || 60,
+        details: [activeChar.race, activeChar.className].filter(Boolean).join(" "),
+        account: state.account.user?.battletag || "Battle.net",
+      });
     } else if (oauth) {
-      nameEl.textContent = state.account.user?.battletag || "Adventurer";
+      nameEl.textContent = state.account.user?.battletag || t("MSG_ADVENTURER");
       nameEl.style.color = "#ffd100";
-      nameEl.title = "Select or create a character";
+      nameEl.title = t("MSG_SELECT_OR_CREATE_CHAR");
     } else {
-      nameEl.textContent = "Guest Traveler";
+      nameEl.textContent = t("MSG_GUEST_TRAVELER");
       nameEl.style.color = "#d8c796";
-      nameEl.title = "Guest Mode — Log in with Battle.net to unlock characters, extra bags, favorites & alerts";
+      nameEl.title = t("MSG_GUEST_MODE_TITLE");
     }
   }
 
@@ -68,7 +74,7 @@ export function syncUnitFrameAccount() {
   if (logoutBtn) logoutBtn.hidden = !oauth;
   if (badgeEl) {
     badgeEl.hidden = oauth;
-    badgeEl.textContent = "Guest";
+    badgeEl.textContent = t("MSG_GUEST");
   }
 }
 
@@ -85,7 +91,7 @@ export function syncUnitFrameFaction() {
     if (tagEl && facScene?.shortTag) {
       tagEl.textContent = facScene.shortTag;
     }
-    b.title = `Travel to ${facScene.city}`;
+    b.title = t("MSG_TRAVEL_TO", { city: facScene.city });
   });
 }
 
@@ -94,9 +100,9 @@ export function updateUnitFrameStats() {
   const countEl = document.getElementById("hudCountText");
   if (syncEl) {
     if (state.snapshotLoading) {
-      syncEl.textContent = "Loading snapshot...";
+      syncEl.textContent = t("MSG_LOADING_SNAPSHOT");
     } else if (state.snapshotError) {
-      syncEl.textContent = "Snapshot offline";
+      syncEl.textContent = t("MSG_SNAPSHOT_OFFLINE");
     } else {
       syncEl.textContent = formatCaptureFreshness(state.activeBlockMeta?.timestamp);
     }
@@ -110,11 +116,11 @@ export function updateUnitFrameStats() {
     }
     const displayCount = uniqueTotal || state.totalCount || totalAll;
     if (state.snapshotLoading) {
-      countEl.textContent = "Indexing market...";
+      countEl.textContent = t("MSG_INDEXING_MARKET");
     } else if (displayCount > 0) {
-      countEl.textContent = `${displayCount.toLocaleString()} items · ${marketLabel(state.market).replace(" AH", "")}`;
+      countEl.textContent = t("MSG_ITEMS_COUNT", { count: displayCount.toLocaleString(), market: marketLabel(state.market).replace(" AH", "") });
     } else {
-      countEl.textContent = `0 items · ${marketLabel(state.market).replace(" AH", "")}`;
+      countEl.textContent = t("MSG_ITEMS_COUNT", { count: 0, market: marketLabel(state.market).replace(" AH", "") });
     }
   }
 }

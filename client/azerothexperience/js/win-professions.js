@@ -16,6 +16,7 @@ import {
 } from "./live-engine.js";
 import { bus, state } from "./state.js";
 import { formatMoneyHTML, formatMoneyText, playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 let profHydrateReqSeq = 0;
 
@@ -64,29 +65,29 @@ export function renderProfessionsWindow() {
   const modeBtn = document.getElementById("profSaleModeBtn");
   const strategyBtn = document.getElementById("profStrategyBtn");
 
-  modeBtn.textContent = state.prof.saleMode === "vendor" ? "Vendor (0%)" : "AH Sale (-5%)";
+  modeBtn.textContent = state.prof.saleMode === "vendor" ? t("CHR_VENDOR_MODE") : t("CHR_AH_SALE_MODE");
   const strategy = state.prof.strategy === "lowest" ? "lowest" : "buy";
   if (strategyBtn) {
-    strategyBtn.textContent = strategy === "lowest" ? "Sub-Craft" : "Buy AH";
+    strategyBtn.textContent = strategy === "lowest" ? t("CHR_SUB_CRAFT") : t("CHR_BUY_AH");
     strategyBtn.classList.toggle("subcraft", strategy === "lowest");
     strategyBtn.title =
       strategy === "lowest"
-        ? "Sub-Craft mode: uses cheapest recursive craft/smelt/transmute path when cheaper than buying on AH. Click to switch back to direct AH prices."
-        : "Buy AH mode: prices every reagent directly from the active Auction House or Vendor. Click to allow recursive sub-crafting.";
+        ? t("CHR_SUBCRAFT_MODE_TIP")
+        : t("CHR_BUY_AH_MODE_TIP");
   }
 
   if (state.craftLoading) {
-    titleEl.textContent = "Professions — Loading...";
-    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#ffd100;font-size:11px;">Loading live recipe catalog &amp; market quotes...</div>`;
-    detName.textContent = "Loading recipes...";
+    titleEl.textContent = t("CHR_PROF_LOADING_TITLE");
+    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#ffd100;font-size:11px;">${t("CHR_LOADING_RECIPES")}</div>`;
+    detName.textContent = t("CHR_LOADING_RECIPES_SHORT");
     detMetrics.innerHTML = "";
     grid.innerHTML = "";
     return;
   }
 
   if (state.craftError || !state.craftCatalog || !state.craftQuotes) {
-    titleEl.textContent = "Professions — Unavailable";
-    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">${state.craftError || "No live recipe catalog available for this edition yet."}</div>`;
+    titleEl.textContent = t("CHR_PROF_UNAVAILABLE_TITLE");
+    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">${state.craftError || t("CHR_NO_RECIPE_CATALOG")}</div>`;
     detName.textContent = "—";
     detMetrics.innerHTML = "";
     grid.innerHTML = "";
@@ -97,7 +98,7 @@ export function renderProfessionsWindow() {
   const quotes = state.craftQuotes;
   const profs = visibleProfessions(catalog).filter((p) => p.recipeCount > 0);
   if (profs.length === 0) {
-    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">No priced recipes found in this catalog.</div>`;
+    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">${t("CHR_NO_PRICED_RECIPES")}</div>`;
     return;
   }
 
@@ -107,7 +108,7 @@ export function renderProfessionsWindow() {
   const activeProf = profs.find((p) => p.id === state.prof.activeId) || profs[0];
   const profSlug = PROFESSION_ICONS[activeProf.id] || DEFAULT_ITEM_ICON;
   document.getElementById("profEmblemImg").src = getItemIconUrl(profSlug);
-  titleEl.textContent = `${activeProf.name} — Craft Profit`;
+  titleEl.textContent = t("CHR_CRAFT_PROFIT_TITLE", { name: activeProf.name });
 
   // Rebuild live profession pills while keeping the AH/Vendor toggle button intact
   pillsEl.querySelectorAll(".ts-prof-pill").forEach((el) => el.remove());
@@ -115,7 +116,7 @@ export function renderProfessionsWindow() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `ts-prof-pill${p.id === activeProf.id ? " active" : ""}`;
-    btn.title = `${p.name} (${p.recipeCount} recipes)`;
+    btn.title = t("CHR_PROF_RECIPE_COUNT", { name: p.name, count: p.recipeCount });
     btn.innerHTML = `<img src="${getItemIconUrl(PROFESSION_ICONS[p.id] || DEFAULT_ITEM_ICON)}" alt="${p.name}" />`;
     btn.addEventListener("click", () => {
       state.prof.activeId = p.id;
@@ -141,7 +142,7 @@ export function renderProfessionsWindow() {
     .slice(0, 40);
 
   if (evaluated.length === 0) {
-    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">No priced ${activeProf.name} recipes on this market right now.</div>`;
+    listEl.innerHTML = `<div style="padding:18px 8px;text-align:center;color:#b8b09c;font-size:11px;">${t("CHR_NO_PRICED_PROF_RECIPES", { name: activeProf.name })}</div>`;
     detName.textContent = activeProf.name;
     detMetrics.innerHTML = "";
     grid.innerHTML = "";
@@ -183,15 +184,21 @@ export function renderProfessionsWindow() {
 
   const ahColor = (sel.profit ?? -1) >= 0 ? "#1eff00" : "#ff4a4a";
   const venColor = (sel.vendorProfit ?? -1) >= 0 ? "#1eff00" : "#ff4a4a";
-  const yieldSuffix = sel.output > 1 ? ` ea (×${sel.output})` : "";
+  const yieldSuffix = sel.output > 1 ? ` ${t("CHR_EACH_YIELD", { count: sel.output })}` : "";
   detMetrics.innerHTML = `
-    <div>Cost: ${sel.cost !== null ? formatMoneyHTML(sel.cost, true) : "—"} · AH: ${sel.unitSalePrice !== null ? `${formatMoneyHTML(sel.unitSalePrice, true)}${yieldSuffix}` : "—"}</div>
-    <div>AH Profit: <b style="color:${ahColor}">${sel.profit !== null ? formatMoneyHTML(sel.profit, true, true) : "—"}</b> · Vendor: <b style="color:${venColor}">${sel.vendorProfit !== null ? formatMoneyHTML(sel.vendorProfit, true, true) : "—"}</b></div>
+    <div>${t("CHR_COST_AH_LINE", {
+      cost: sel.cost !== null ? formatMoneyHTML(sel.cost, true) : "—",
+      ah: sel.unitSalePrice !== null ? `${formatMoneyHTML(sel.unitSalePrice, true)}${yieldSuffix}` : "—",
+    })}</div>
+    <div>${t("CHR_PROFIT_LINE", {
+      ah: `<b style="color:${ahColor}">${sel.profit !== null ? formatMoneyHTML(sel.profit, true, true) : "—"}</b>`,
+      vendor: `<b style="color:${venColor}">${sel.vendorProfit !== null ? formatMoneyHTML(sel.vendorProfit, true, true) : "—"}</b>`,
+    })}</div>
   `;
 
   grid.innerHTML = "";
   sel.materials.forEach((m) => {
-    const rName = catalog.items[m.itemId] || quotes[m.itemId]?.name || `Item #${m.itemId}`;
+    const rName = catalog.items[m.itemId] || quotes[m.itemId]?.name || t("CHR_ITEM_NUMBER", { id: m.itemId });
     const rIcon = resolveProfIcon(m.itemId, quotes);
     const chip = document.createElement("button");
     chip.type = "button";
@@ -199,41 +206,41 @@ export function renderProfessionsWindow() {
     const isVendor = m.source === "vendor";
     const isCraft = m.source === "craft";
     const isSurplus = m.source === "surplus";
-    const costTxt = m.cost !== null ? formatMoneyText(m.cost) : "Unpriced";
+    const costTxt = m.cost !== null ? formatMoneyText(m.cost) : t("CHR_UNPRICED");
     const srcLabel = isVendor
-      ? "Vendor"
+      ? t("CHR_SRC_VENDOR")
       : isCraft
-        ? "Craft"
+        ? t("CHR_SRC_CRAFT")
         : isSurplus
-          ? "Surplus"
+          ? t("CHR_SRC_SURPLUS")
           : m.source === "missing"
-            ? "Unpriced"
+            ? t("CHR_UNPRICED")
             : "AH";
     const srcClass = isVendor ? "vendor" : isCraft ? "craft" : "";
     const directAh = quotes[m.itemId]?.price;
     if (isCraft && m.craft) {
-      const ahNote = directAh ? ` · Direct AH: ${formatMoneyText(directAh * m.quantity)}` : "";
-      chip.title = `Sub-crafted via ${m.craft.name} (${costTxt})${ahNote}. Tap to search ${rName} on AH.`;
+      const ahNote = directAh ? ` · ${t("CHR_DIRECT_AH", { cost: formatMoneyText(directAh * m.quantity) })}` : "";
+      chip.title = t("CHR_SUBCRAFTED_TITLE", { craft: m.craft.name, cost: costTxt, note: ahNote, item: rName });
     } else if (isVendor) {
-      chip.title = `Available from vendors (${costTxt} for ${m.quantity}x).`;
+      chip.title = t("CHR_VENDOR_AVAILABLE_TITLE", { cost: costTxt, qty: m.quantity });
     } else {
-      chip.title = `Tap to search ${rName} on AH.`;
+      chip.title = t("CHR_TAP_SEARCH", { item: rName });
     }
     chip.innerHTML = `
       <img src="${rIcon}" alt="" />
       <div class="ts-reagent-info">
         <span class="ts-reagent-name">${m.quantity}x ${rName}</span>
-        <span class="ts-reagent-src ${srcClass}">${m.source === "missing" ? "Unpriced" : `${srcLabel}: ${costTxt}`}</span>
+        <span class="ts-reagent-src ${srcClass}">${m.source === "missing" ? t("CHR_UNPRICED") : t("CHR_SOURCE_COST", { source: srcLabel, cost: costTxt })}</span>
       </div>
     `;
     chip.addEventListener("click", () => {
       playSfx("click");
       if (isVendor) {
-        addChatMessage(`${rName} is available from vendors (${costTxt} for ${m.quantity}x).`, "info");
+        addChatMessage(t("CHR_VENDOR_AVAILABLE_CHAT", { item: rName, cost: costTxt, qty: m.quantity }), "info");
       } else {
         if (isCraft && m.craft) {
-          const ahNote = directAh ? ` (Direct AH: ${formatMoneyText(directAh * m.quantity)})` : "";
-          addChatMessage(`${rName} priced via sub-craft "${m.craft.name}" at ${costTxt}${ahNote}.`, "info");
+          const ahNote = directAh ? ` (${t("CHR_DIRECT_AH", { cost: formatMoneyText(directAh * m.quantity) })})` : "";
+          addChatMessage(t("CHR_SUBCRAFT_PRICED_CHAT", { item: rName, craft: m.craft.name, cost: costTxt, note: ahNote }), "info");
         }
         bus.emit("ah:search", rName);
       }

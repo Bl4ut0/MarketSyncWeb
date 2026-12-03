@@ -5,6 +5,7 @@ import { QUALITY_COLOR, QUALITY_NAME } from "./data.js";
 import { marketLabel } from "./live-engine.js";
 import { getActivePartitionObj, getFlavorObj, state } from "./state.js";
 import { formatMoneyHTML } from "./utils.js";
+import { t } from "./i18n.js";
 
 const CONTROL_SELECTOR = "button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=menuitem]";
 const TOOLTIP_SELECTOR = `${CONTROL_SELECTOR}, [data-wow-tooltip], [data-native-wow-tooltip]`;
@@ -69,25 +70,25 @@ export function showItemTooltip(item, event, footerHint) {
   if (item.slot || item.subCategory || item.category) {
     lines.push(`<div class="tt-row tt-white"><span>${escapeHtml(item.slot || item.category)}</span><span>${escapeHtml(item.subCategory)}</span></div>`);
   }
-  if (item.itemLevel > 0) lines.push(`<div class="tt-gold">Item Level ${escapeHtml(item.itemLevel)}</div>`);
-  if (item.reqLevel > 1) lines.push(`<div class="tt-white">Requires Level ${escapeHtml(item.reqLevel)}</div>`);
+  if (item.itemLevel > 0) lines.push(`<div class="tt-gold">${t("AHJ_TT_ITEM_LEVEL", { level: escapeHtml(item.itemLevel) })}</div>`);
+  if (item.reqLevel > 1) lines.push(`<div class="tt-white">${t("AHJ_TT_REQ_LEVEL", { level: escapeHtml(item.reqLevel) })}</div>`);
   if (item.variants && item.variants.length > 1) {
-    lines.push(`<div class="tt-cyan">${item.variants.length} suffix variants grouped</div>`);
+    lines.push(`<div class="tt-cyan">${t("AHJ_SUFFIX_VARIANTS_GROUPED", { count: item.variants.length })}</div>`);
   }
 
   lines.push(`<div class="tt-divider"></div>`);
-  lines.push(`<div class="tt-ms-head">MarketSync · ${getFlavorObj().short} · ${getActivePartitionObj().label} (${marketLabel(state.market)})</div>`);
+  lines.push(`<div class="tt-ms-head">${t("AHJ_TT_MARKET_HEAD", { flavor: getFlavorObj().short, partition: getActivePartitionObj().label, market: marketLabel(state.market) })}</div>`);
   if (minPrice > 0) {
-    lines.push(`<div class="tt-row"><span class="tt-muted">Lowest Unit Price:</span><span>${formatMoneyHTML(minPrice)}</span></div>`);
+    lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_TT_LOWEST")}</span><span>${formatMoneyHTML(minPrice)}</span></div>`);
   }
   if (maxPrice > minPrice) {
-    lines.push(`<div class="tt-row"><span class="tt-muted">Highest Listed:</span><span>${formatMoneyHTML(maxPrice)}</span></div>`);
+    lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_TT_HIGHEST")}</span><span>${formatMoneyHTML(maxPrice)}</span></div>`);
   }
-  lines.push(`<div class="tt-row"><span class="tt-muted">Available / Lots:</span><span class="tt-white">${qty.toLocaleString()} qty · ${listings.toLocaleString()} listings</span></div>`);
+  lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_TT_AVAILABLE")}</span><span class="tt-white">${t("AHJ_QTY_LISTINGS", { qty: qty.toLocaleString(), listings: listings.toLocaleString() })}</span></div>`);
   if (item.itemId) {
-    lines.push(`<div class="tt-row"><span class="tt-muted">Item ID:</span><span class="tt-muted">#${escapeHtml(item.itemId)}</span></div>`);
+    lines.push(`<div class="tt-row"><span class="tt-muted">${t("AHJ_ITEM_ID_LABEL")}</span><span class="tt-muted">#${escapeHtml(item.itemId)}</span></div>`);
   }
-  lines.push(`<div class="tt-cyan" style="margin-top:4px; font-size:10px;">${escapeHtml(footerHint || "Right-click: Add to open bag · Double-click: Price history")}</div>`);
+  lines.push(`<div class="tt-cyan" style="margin-top:4px; font-size:10px;">${escapeHtml(footerHint || t("AHJ_HINT_BAG_HISTORY"))}</div>`);
 
   inner.innerHTML = lines.join("");
   el.hidden = false;
@@ -99,7 +100,7 @@ export function showSpellTooltip(sp, hotkey, event) {
   const { el, inner } = els();
   inner.innerHTML = `
     <div class="tt-title tt-white">${escapeHtml(sp.name)}</div>
-    <div class="tt-row"><span class="tt-gold">${escapeHtml(sp.cast)}</span><span class="tt-muted">Key [${escapeHtml(hotkey)}]</span></div>
+    <div class="tt-row"><span class="tt-gold">${escapeHtml(sp.cast)}</span><span class="tt-muted">${t("AHJ_TT_KEY", { key: escapeHtml(hotkey) })}</span></div>
     <div class="tt-divider"></div>
     <div class="tt-gold" style="font-size:11px;">${escapeHtml(sp.desc)}</div>
   `;
@@ -124,7 +125,7 @@ export function getArmoryItemQualityColor(quality) {
 }
 
 export function renderArmoryItemDetails(item, slotLabel = item.slot) {
-  const title = item.name || (item.itemId ? `Item #${item.itemId}` : "Unknown item");
+  const title = item.name || (item.itemId ? t("AHJ_TT_ITEM_NUMBER", { id: item.itemId }) : t("AHJ_TT_UNKNOWN_ITEM"));
   const quality = typeof item.quality === "string" ? item.quality : "";
   const color = getArmoryItemQualityColor(quality);
   const { subclass, lines } = item.tooltip ?? {};

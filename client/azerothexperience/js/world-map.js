@@ -10,13 +10,14 @@ import {
 import { marketLabel } from "./live-engine.js";
 import { bus, canTravelToScene, isPunished, state } from "./state.js";
 import { playSfx } from "./utils.js";
+import { t } from "./i18n.js";
 
 const FACTION_FILTERS = [
-  { id: "all", label: "All" },
-  { id: "alliance", label: "Alliance" },
-  { id: "horde", label: "Horde" },
-  { id: "neutral", label: "Neutral Goblin" },
-  { id: "universal", label: "Universal" },
+  { id: "all", label: "AH_ALL" },
+  { id: "alliance", label: "HELP_FACTION_ALLIANCE" },
+  { id: "horde", label: "HELP_FACTION_HORDE" },
+  { id: "neutral", label: "MAP_FILTER_NEUTRAL_GOBLIN" },
+  { id: "universal", label: "MAP_FILTER_UNIVERSAL" },
 ];
 
 const FACTION_ICON_URL = {
@@ -54,7 +55,7 @@ function renderScopeTabs() {
     btn.type = "button";
     const active = state.worldMap.view === mapDef.id;
     btn.className = `wm-scope-tab${active ? " active" : ""}${mapDef.comingSoon ? " coming-soon" : ""}`;
-    btn.textContent = mapDef.comingSoon ? `${mapDef.label} · Soon` : mapDef.label;
+    btn.textContent = mapDef.comingSoon ? t("MAP_COMING_SOON", { label: mapDef.label }) : mapDef.label;
     btn.title = mapDef.subtitle;
     btn.disabled = Boolean(mapDef.comingSoon);
     if (!mapDef.comingSoon) {
@@ -83,7 +84,7 @@ function renderFilterBar() {
       flt.id === "all"
         ? locations.length
         : locations.filter((s) => s.faction === flt.id).length;
-    btn.textContent = `${flt.label} (${count})`;
+    btn.textContent = t("MAP_FILTER_COUNT", { label: t(flt.label), count });
     btn.addEventListener("click", () => {
       playSfx("click");
       state.worldMap.filter = flt.id;
@@ -155,10 +156,10 @@ function renderMapTilesAndStage() {
     pin.style.top = `${coords.y}%`;
     pin.dataset.locId = loc.id;
     pin.dataset.labelPos = loc.labelPos || "bottom";
-    pin.setAttribute("aria-label", `${loc.city} (${loc.badge})`);
+    pin.setAttribute("aria-label", t("MAP_PIN_ARIA", { city: loc.city, badge: loc.badge }));
     pin.title = unlocked
-      ? `${loc.city} — Click to inspect · Double-click to travel`
-      : `${loc.city} — ${loc.unlockRequirement || "Locked"}`;
+      ? t("MAP_PIN_OPEN_TITLE", { city: loc.city })
+      : t("MAP_PIN_LOCKED_TITLE", { city: loc.city, requirement: loc.unlockRequirement || t("MAP_LOCKED") });
 
     const iconSrc = loc.ownerOnly || loc.adminOnly ? GM_ICON : FACTION_ICON_URL[loc.faction] || FACTION_ICON_URL.neutral;
     pin.innerHTML = `
@@ -198,9 +199,9 @@ function renderMapTilesAndStage() {
 function describeTravel(loc) {
   if (loc.ownerOnly || loc.adminOnly) return loc.zone;
   if (!canTravelToScene(loc)) {
-    return loc.unlockRequirement || "Achievement System Coming Soon.";
+    return loc.unlockRequirement || t("MAP_ACHIEVEMENT_SOON");
   }
-  return `Current market stays on ${marketLabel(state.market)}.`;
+  return t("MAP_MARKET_STAYS", { market: marketLabel(state.market) });
 }
 
 function renderInspector() {
@@ -215,16 +216,16 @@ function renderInspector() {
       ? `<img src="${esc(loc.src)}" alt="${esc(loc.city)}" draggable="false" />`
       : `<div class="wm-preview-locked">
            <span>${unlocked ? "" : "★ "}${esc(loc.city)}</span>
-           <small>${esc(unlocked ? "No map preview available" : loc.unlockRequirement || "Unlocked via Future Achievement System")}</small>
+           <small>${esc(unlocked ? t("MAP_NO_PREVIEW") : loc.unlockRequirement || t("MAP_UNLOCK_FALLBACK"))}</small>
          </div>`;
 
-  let actionBtnText = `Travel to ${loc.label}`;
+  let actionBtnText = t("MAP_TRAVEL_TO", { location: loc.label });
   let actionDisabled = false;
   if (!unlocked) {
-    actionBtnText = "Locked · Achievement Coming Soon";
+    actionBtnText = t("MAP_LOCKED_SOON");
     actionDisabled = true;
   } else if (isCurrent) {
-    actionBtnText = `Current Location · ${loc.label}`;
+    actionBtnText = t("MAP_CURRENT_LOCATION", { location: loc.label });
     actionDisabled = true;
   }
 
@@ -269,10 +270,10 @@ function renderDirectory() {
     btn.type = "button";
     btn.className = `wm-dir-item${isSelected ? " selected" : ""}${unlocked ? "" : " locked"}`;
     const statusText = isCurrent
-      ? "Here"
+      ? t("MAP_HERE")
       : unlocked
         ? loc.shortTag
-        : "Locked";
+        : t("MAP_LOCKED");
 
     btn.innerHTML = `
       <span class="wm-dir-left">
@@ -305,7 +306,7 @@ export function renderWorldMap() {
   const curLoc = SCENES.find((s) => s.id === state.sceneId) || SCENES[0];
   const badge = document.getElementById("wmCurrentBadge");
   if (badge) {
-    badge.textContent = `Current: ${curLoc.city}`;
+    badge.textContent = t("MAP_CURRENT_BADGE", { city: curLoc.city });
   }
   renderScopeTabs();
   renderFilterBar();
