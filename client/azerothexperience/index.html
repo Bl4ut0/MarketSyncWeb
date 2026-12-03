@@ -354,8 +354,8 @@
             <!-- Left Inset: Recent Scans / Favorites + Search/Drop + Scrollable Item List -->
             <div class="an-left-inset" id="anLeftInset">
               <div class="an-mode-row">
-                <button type="button" class="an-mini-btn active" id="anModeRecentBtn">Recent Scans</button>
-                <button type="button" class="an-mini-btn" id="anModeFavBtn">Favorites <span id="anFavCount"></span></button>
+                <button type="button" class="an-mini-btn active" id="anModeRecentBtn" data-i18n="AN_RECENT_SCANS">Recent Scans</button>
+                <button type="button" class="an-mini-btn" id="anModeFavBtn"><span data-i18n="AN_FAVORITES">Favorites</span> <span id="anFavCount"></span></button>
               </div>
               <div class="an-search-wrap">
                 <input
@@ -376,9 +376,9 @@
                   <img src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Book_09.PNG" alt="" />
                   <img class="an-empty-frame" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/Buttons/UI-Quickslot2.PNG" alt="" />
                 </div>
-                <div class="an-empty-title">Price Analytics &amp; Historiography</div>
-                <div class="an-empty-sub">No Item Selected</div>
-                <div class="an-empty-desc">Select an item from the list on the left, click any Auction House listing, or drop an item from your bags here to inspect historical price trendlines, data confidence, and intraday purchase timing.</div>
+                <div class="an-empty-title" data-i18n="AN_TITLE">Price Analytics &amp; Historiography</div>
+                <div class="an-empty-sub" data-i18n="AN_NO_ITEM">No Item Selected</div>
+                <div class="an-empty-desc" data-i18n="AN_EMPTY_DESC">Select an item from the list on the left, click any Auction House listing, or drop an item from your bags here to inspect historical price trendlines, data confidence, and intraday purchase timing.</div>
               </div>
 
               <div class="an-detail-wrap" id="anDetailWrap">
@@ -394,9 +394,9 @@
                   </div>
                   <div class="an-banner-actions">
                     <div class="an-banner-btns">
-                      <button type="button" class="an-action-btn" id="anFavToggleBtn" title="Add or remove this item from your Favorites list">+ Favorite</button>
-                      <button type="button" class="an-action-btn alert-btn" id="anAlertQuickBtn" title="Create a stock-style price alert for this item">+ Alert</button>
-                      <button type="button" class="an-action-btn" id="anSearchAhBtn" title="Switch to Browse and search this item on the Auction House">Search in AH</button>
+                      <button type="button" class="an-action-btn" id="anFavToggleBtn" data-i18n-title="AN_FAV_TITLE" title="Add or remove this item from your Favorites list" data-i18n="AN_FAV_ADD">+ Favorite</button>
+                      <button type="button" class="an-action-btn alert-btn" id="anAlertQuickBtn" data-i18n-title="AN_ALERT_TITLE" title="Create a stock-style price alert for this item" data-i18n="AN_ALERT_ADD">+ Alert</button>
+                      <button type="button" class="an-action-btn" id="anSearchAhBtn" data-i18n-title="AN_SEARCH_AH_TITLE" title="Switch to Browse and search this item on the Auction House" data-i18n="AN_SEARCH_AH">Search in AH</button>
                     </div>
                     <div class="an-horizon-row" role="group" aria-label="History Snapshot Window">
                       <button type="button" class="an-seg-btn" data-an-hours="24">24h</button>
@@ -410,10 +410,10 @@
                 <div class="an-graph-card">
                   <div class="an-graph-top">
                     <div class="an-graph-head-left">
-                      <div class="an-section-title">Historical Price Trend</div>
+                      <div class="an-section-title" data-i18n="AN_HIST_TREND">Historical Price Trend</div>
                       <div class="an-graph-legend">
-                        <span class="an-leg-daily">— Daily Price</span>
-                        <span class="an-leg-snap"><i class="an-sq"></i>Granular Snapshot</span>
+                        <span class="an-leg-daily" data-i18n="AN_LEG_DAILY">— Daily Price</span>
+                        <span class="an-leg-snap"><i class="an-sq"></i><span data-i18n="AN_LEG_SNAP">Granular Snapshot</span></span>
                         <span class="an-hover-readout" id="anChartHoverReadout"></span>
                       </div>
                     </div>
@@ -425,7 +425,7 @@
                         <button type="button" class="an-flt-btn" data-an-limit="24">24</button>
                         <button type="button" class="an-flt-btn active" data-an-limit="48">48</button>
                         <button type="button" class="an-flt-btn" data-an-limit="96">96</button>
-                        <button type="button" class="an-flt-btn" data-an-limit="0">All</button>
+                        <button type="button" class="an-flt-btn" data-an-limit="0" data-i18n="AH_ALL">All</button>
                       </div>
                       <div class="an-filter-group" id="anFilterGroupDate" hidden>
                         <button type="button" class="an-flt-btn" id="anDate7dBtn">7d</button>
@@ -433,27 +433,27 @@
                         <input id="anDateFromInput" type="text" class="an-flt-input" placeholder="YYYY-MM-DD" title="From UTC date (YYYY-MM-DD)" />
                         <span class="an-flt-sep">-</span>
                         <input id="anDateToInput" type="text" class="an-flt-input" placeholder="YYYY-MM-DD" title="To UTC date (YYYY-MM-DD)" />
-                        <button type="button" class="an-flt-btn" id="anDateAllBtn">All</button>
+                        <button type="button" class="an-flt-btn" id="anDateAllBtn" data-i18n="AH_ALL">All</button>
                       </div>
                       <div class="an-filter-group" id="anFilterGroupWeek" hidden>
-                        <button type="button" class="an-flt-btn" id="anWeekPrevBtn" title="Previous week with data">&lt;</button>
+                        <button type="button" class="an-flt-btn" id="anWeekPrevBtn" data-i18n-title="AN_PREV_WEEK" title="Previous week with data">&lt;</button>
                         <span class="an-flt-label" id="anWeekLabel">Week of —</span>
-                        <button type="button" class="an-flt-btn" id="anWeekNextBtn" title="Next week with data">&gt;</button>
+                        <button type="button" class="an-flt-btn" id="anWeekNextBtn" data-i18n-title="AN_NEXT_WEEK" title="Next week with data">&gt;</button>
                       </div>
                       <div class="an-filter-group" id="anFilterGroupTime" hidden>
-                        <button type="button" class="an-flt-btn" id="anTimePrevBtn" title="Previous hour/bucket">&lt;</button>
+                        <button type="button" class="an-flt-btn" id="anTimePrevBtn" data-i18n-title="AN_PREV_BUCKET" title="Previous hour/bucket">&lt;</button>
                         <input id="anTimeInput" type="text" class="an-flt-input sm" value="12:00" title="UTC Time (HH:MM)" />
-                        <button type="button" class="an-flt-btn" id="anTimeNextBtn" title="Next hour/bucket">&gt;</button>
+                        <button type="button" class="an-flt-btn" id="anTimeNextBtn" data-i18n-title="AN_NEXT_BUCKET" title="Next hour/bucket">&gt;</button>
                         <span class="an-flt-note">UTC</span>
                       </div>
                     </div>
                   </div>
 
                   <div class="an-filter-modes" role="group" aria-label="Chart Observation Filter Mode">
-                    <button type="button" class="an-mode-pill active" data-an-fmode="events" title="Show the newest observations">Events</button>
-                    <button type="button" class="an-mode-pill" data-an-fmode="date" title="Show observations between two UTC dates">Date</button>
-                    <button type="button" class="an-mode-pill" data-an-fmode="week" title="Show one Monday-to-Sunday week at a time">Week</button>
-                    <button type="button" class="an-mode-pill" data-an-fmode="time" title="Show one UTC time of day across days">Time</button>
+                    <button type="button" class="an-mode-pill active" data-an-fmode="events" data-i18n-title="AN_MODE_EVENTS_TITLE" title="Show the newest observations" data-i18n="AN_MODE_EVENTS">Events</button>
+                    <button type="button" class="an-mode-pill" data-an-fmode="date" data-i18n-title="AN_MODE_DATE_TITLE" title="Show observations between two UTC dates" data-i18n="AN_MODE_DATE">Date</button>
+                    <button type="button" class="an-mode-pill" data-an-fmode="week" data-i18n-title="AN_MODE_WEEK_TITLE" title="Show one Monday-to-Sunday week at a time" data-i18n="AN_MODE_WEEK">Week</button>
+                    <button type="button" class="an-mode-pill" data-an-fmode="time" data-i18n-title="AN_MODE_TIME_TITLE" title="Show one UTC time of day across days" data-i18n="AN_MODE_TIME">Time</button>
                     <span class="an-chart-sub-inline" id="chartSubtitle"></span>
                   </div>
 
@@ -466,31 +466,31 @@
                 <div class="an-metrics-card">
                   <div class="an-metrics-cols">
                     <div class="an-metrics-col">
-                      <div class="an-section-title sm">Market Value &amp; Freshness</div>
-                      <div class="an-metric-row"><span>Market Value</span><strong id="anMetricValue">—</strong></div>
-                      <div class="an-metric-row"><span>Data Confidence</span><strong id="anMetricConfidence">—</strong></div>
-                      <div class="an-metric-row"><span>Last Scanned</span><strong id="anMetricAge">—</strong></div>
-                      <div class="an-metric-row"><span>Sources</span><strong id="anMetricSource">—</strong></div>
+                      <div class="an-section-title sm" data-i18n="AN_SECTION_VALUE">Market Value &amp; Freshness</div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_VALUE">Market Value</span><strong id="anMetricValue">—</strong></div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_CONFIDENCE">Data Confidence</span><strong id="anMetricConfidence">—</strong></div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_LAST_SCANNED">Last Scanned</span><strong id="anMetricAge">—</strong></div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_SOURCES">Sources</span><strong id="anMetricSource">—</strong></div>
                     </div>
                     <div class="an-metrics-divider" aria-hidden="true"></div>
                     <div class="an-metrics-col">
-                      <div class="an-section-title sm">Intraday Analytics (30-min Buckets)</div>
-                      <div class="an-metric-row"><span>Best Buy Time</span><strong id="anMetricBestTime">—</strong></div>
-                      <div class="an-metric-row"><span>Price Volatility</span><strong id="anMetricVolatility">—</strong></div>
-                      <div class="an-metric-row"><span>Snapshots</span><strong id="anMetricSnapshots">—</strong></div>
-                      <div class="an-metric-row"><span>Visible Range</span><strong id="anMetricRange">—</strong></div>
+                      <div class="an-section-title sm" data-i18n="AN_SECTION_INTRADAY">Intraday Analytics (30-min Buckets)</div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_BEST_TIME">Best Buy Time</span><strong id="anMetricBestTime">—</strong></div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_VOLATILITY">Price Volatility</span><strong id="anMetricVolatility">—</strong></div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_SNAPSHOTS">Snapshots</span><strong id="anMetricSnapshots">—</strong></div>
+                      <div class="an-metric-row"><span data-i18n="AN_M_RANGE">Visible Range</span><strong id="anMetricRange">—</strong></div>
                     </div>
                   </div>
-                  <div class="an-metrics-note">Intraday analytics compute cyclical price dips based on snapshot captures across sessions.</div>
+                  <div class="an-metrics-note" data-i18n="AN_INTRADAY_NOTE">Intraday analytics compute cyclical price dips based on snapshot captures across sessions.</div>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="ah-bid-controls bids-footer">
-            <button type="button" class="wow-btn" id="openMarketSyncWinBtn" style="width:136px; height:22px;"><span class="wow-btn-text">MarketSync Intel ↗</span></button>
-            <button type="button" class="wow-btn" id="auctionsReturnBrowseBtn" style="width:110px; height:22px;"><span class="wow-btn-text">Back to Browse</span></button>
-            <button type="button" class="wow-btn" id="auctionsCloseBtn" style="width:74px; height:22px;"><span class="wow-btn-text">Close</span></button>
+            <button type="button" class="wow-btn" id="openMarketSyncWinBtn" style="width:136px; height:22px;"><span class="wow-btn-text" data-i18n="MS_INTEL_BTN">MarketSync Intel ↗</span></button>
+            <button type="button" class="wow-btn" id="auctionsReturnBrowseBtn" style="width:110px; height:22px;"><span class="wow-btn-text" data-i18n="AH_BACK_TO_BROWSE">Back to Browse</span></button>
+            <button type="button" class="wow-btn" id="auctionsCloseBtn" style="width:74px; height:22px;"><span class="wow-btn-text" data-i18n="AH_CLOSE">Close</span></button>
           </div>
         </div>
 
@@ -548,15 +548,15 @@
             </div>
           </div>
           <div class="ts-reagents-row">
-            <div class="ts-reagents-label">Reagents <span class="ts-reagents-hint">(tap to search AH)</span></div>
+            <div class="ts-reagents-label"><span data-i18n="PROF_REAGENTS">Reagents</span> <span class="ts-reagents-hint" data-i18n="PROF_TAP_SEARCH">(tap to search AH)</span></div>
             <button type="button" class="ts-strategy-toggle" id="profStrategyBtn" title="Toggle Buy All Reagents (exact AH/Vendor prices) vs Sub-Craft (recursive cheapest craft/transmute path)">Buy AH</button>
           </div>
           <div class="ts-reagents-grid" id="profReagentsGrid"></div>
         </div>
 
         <div class="ts-footer-actions">
-          <button type="button" class="wow-btn" id="profSearchOutputBtn" style="width:128px; height:22px;"><span class="wow-btn-text">Find Output on AH</span></button>
-          <button type="button" class="wow-btn" id="profCloseFooterBtn" style="width:76px; height:22px;"><span class="wow-btn-text">Exit</span></button>
+          <button type="button" class="wow-btn" id="profSearchOutputBtn" style="width:128px; height:22px;"><span class="wow-btn-text" data-i18n="PROF_FIND_OUTPUT">Find Output on AH</span></button>
+          <button type="button" class="wow-btn" id="profCloseFooterBtn" style="width:76px; height:22px;"><span class="wow-btn-text" data-i18n="PROF_EXIT">Exit</span></button>
         </div>
       </section>
     </div>
@@ -567,7 +567,7 @@
         <div class="deals-drag-handle ms-win-header" id="dealsDragHandle" title="Drag to move MarketSync Window">
           <img class="ms-win-crest" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/ICONS/INV_Misc_Coin_02.PNG" width="20" height="20" alt="" />
           <div class="ms-win-title-col">
-            <h2>MarketSync — Advanced Market Analytics</h2>
+            <h2 data-i18n="MS_TITLE">MarketSync — Advanced Market Analytics</h2>
             <span class="ms-win-sub" id="msWinSubtitle">Forever · PvP · Alliance AH</span>
           </div>
         </div>
@@ -582,12 +582,12 @@
 
         <!-- MarketSync Window Tabs (matches website MarketAnalyticsPanel + Money Makers + Lists & Alerts) -->
         <div class="ms-win-tabs" role="tablist" aria-label="MarketSync Analytics Sections">
-          <button type="button" class="ms-tab-btn active" role="tab" aria-selected="true" data-ms-tab="overview">Overview &amp; Block Map</button>
-          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="movers">Deals &amp; Surges</button>
-          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="stable">Stable &amp; Volume</button>
-          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="money">Money Makers</button>
-          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="lists">Shopping Lists</button>
-          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="alerts">Alerts &amp; Notifications <span class="ms-tab-badge" id="msAlertsTabBadge" hidden>0</span></button>
+          <button type="button" class="ms-tab-btn active" role="tab" aria-selected="true" data-ms-tab="overview" data-i18n="MS_TAB_OVERVIEW">Overview &amp; Block Map</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="movers" data-i18n="MS_TAB_MOVERS">Deals &amp; Surges</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="stable" data-i18n="MS_TAB_STABLE">Stable &amp; Volume</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="money" data-i18n="MS_TAB_MONEY">Money Makers</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="lists" data-i18n="NAV_SHOPPING_LISTS">Shopping Lists</button>
+          <button type="button" class="ms-tab-btn" role="tab" aria-selected="false" data-ms-tab="alerts"><span data-i18n="NAV_ALERTS">Alerts &amp; Notifications</span> <span class="ms-tab-badge" id="msAlertsTabBadge" hidden>0</span></button>
         </div>
 
         <!-- Macro KPI Strip -->
@@ -598,17 +598,17 @@
             <span class="ms-kpi-sub" id="msKpiOutliers"></span>
           </div>
           <div class="ms-kpi-card">
-            <span class="ms-kpi-lbl">Active Commodity Supply</span>
+            <span class="ms-kpi-lbl" data-i18n="MS_KPI_SUPPLY">Active Commodity Supply</span>
             <strong class="ms-kpi-val" id="msKpiSupplyVal">—</strong>
             <span class="ms-kpi-sub" id="msKpiSupplySub">—</span>
           </div>
           <div class="ms-kpi-card">
             <span class="ms-kpi-lbl" id="msKpiBreadthLbl">Market Breadth (7d)</span>
             <strong class="ms-kpi-val" id="msKpiBreadthVal">—</strong>
-            <span class="ms-kpi-sub">Rising · Stable · Below-Median</span>
+            <span class="ms-kpi-sub" data-i18n="MS_KPI_BREADTH_SUB">Rising · Stable · Below-Median</span>
           </div>
           <div class="ms-kpi-card">
-            <span class="ms-kpi-lbl">Historical Window</span>
+            <span class="ms-kpi-lbl" data-i18n="MS_KPI_WINDOW">Historical Window</span>
             <strong class="ms-kpi-val" id="msKpiCapturesVal">—</strong>
             <span class="ms-kpi-sub" id="msKpiCapturesSub">Rolling snapshot horizon</span>
           </div>
@@ -617,7 +617,7 @@
         <!-- 2-Column Workspace: Sector Gold Share Sidebar + Active Tab View -->
         <div class="ms-win-workspace">
           <aside class="ms-sector-sidebar" id="msSectorSidebar" aria-label="Market Sectors">
-            <div class="ms-sector-head"><span>Sectors</span><span>Share</span></div>
+            <div class="ms-sector-head"><span data-i18n="MS_SECTORS">Sectors</span><span data-i18n="MS_SHARE">Share</span></div>
             <div class="ms-sector-list" id="msSectorList"></div>
           </aside>
           <div class="ms-win-content" id="msWinContent"></div>
