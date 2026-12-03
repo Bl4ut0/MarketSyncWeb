@@ -1,3 +1,4 @@
+import { t } from '../i18n/core.js';
 import type { FlavorId } from '@marketsync/shared';
 
 export interface CraftRecipe {
@@ -227,12 +228,12 @@ export function loadRecipeCatalog(flavor: FlavorId): Promise<RecipeCatalog> {
   const path = encodeURIComponent(`datasets/${flavor}/recipes.json`);
   const request = fetch(`/api/datasets/snapshot?path=${path}&v=2`, { signal: AbortSignal.timeout(12000) })
     .then(async (response) => {
-      if (response.status === 404) throw new Error('No recipe catalog has been published for this edition.');
-      if (!response.ok) throw new Error('Could not load the recipe catalog.');
+      if (response.status === 404) throw new Error(t('WEB_MISC_ERR_NO_RECIPE_CATALOG'));
+      if (!response.ok) throw new Error(t('WEB_MISC_ERR_RECIPE_CATALOG_LOAD'));
       const value = await response.json() as RecipeCatalog;
       if (value?.version !== 1 || value.flavor !== flavor || !Array.isArray(value.recipes) ||
           !Array.isArray(value.professions) || !value.items || !value.vendorPrices) {
-        throw new Error('The recipe catalog has an unsupported format.');
+        throw new Error(t('WEB_MISC_ERR_RECIPE_CATALOG_FORMAT'));
       }
       return value;
     }).catch((error) => {

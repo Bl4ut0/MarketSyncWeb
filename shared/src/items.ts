@@ -742,12 +742,13 @@ export function getWowheadItemUrl(
 ): string {
   const { domainPath } = getWowheadEnvForFlavor(flavor);
   const randParam = !petSpeciesId && suffixId && suffixId !== 0 ? `&rand=${suffixId}` : '';
-  const whLocale = locale ? toWowheadLocale(locale) : '';
-  const localeParam = whLocale
-    ? `${petSpeciesId || !randParam ? (petSpeciesId ? '?' : '&') : '&'}locale=${encodeURIComponent(whLocale)}`
-    : '';
+  // Wowhead puts the language in the path, after the flavor: /de/item=ID, /classic/de/item=ID.
+  // Pet links stay in English. Retail uses es for Latin American Spanish; flavor paths use mx.
+  const localeCode = !petSpeciesId && locale ? toWowheadLocale(locale) : '';
+  const pathLocale = localeCode === 'mx' && !domainPath ? 'es' : localeCode;
+  const localePath = pathLocale ? `${pathLocale}/` : '';
   const itemPath = petSpeciesId ? `battle-pet/${petSpeciesId}` : `item=${itemId}${randParam}`;
-  return `https://www.wowhead.com/${domainPath}${itemPath}${localeParam}`;
+  return `https://www.wowhead.com/${domainPath}${localePath}${itemPath}`;
 }
 
 export const ITEM_SUFFIX_NAMES: Readonly<Record<number, string>> = {

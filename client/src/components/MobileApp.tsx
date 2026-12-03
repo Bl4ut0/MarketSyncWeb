@@ -193,7 +193,7 @@ export function MobileApp({
             type="button"
             className="ms-m-brand"
             onClick={() => setFlavorMenuOpen((open) => !open)}
-            title={`Edition: ${eraLabel}`}
+            title={fmt('WEB_MISC_EDITION_TITLE', { era: eraLabel })}
             aria-expanded={flavorMenuOpen}
           >
             <div className="ms-m-emblem">
@@ -222,7 +222,7 @@ export function MobileApp({
                   >
                     <FlavorIcon flavor={e.id} />
                     <span>{e.label}</span>
-                    {isWip && <span className="ms-wip-tag">In Dev</span>}
+                    {isWip && <span className="ms-wip-tag">{t('WEB_MISC_IN_DEV')}</span>}
                   </button>
                 );
               })}
@@ -257,20 +257,20 @@ export function MobileApp({
             className={`ms-m-pill-btn ${factionClass}`}
             onClick={() => onSelectHomeFaction(otherFaction)}
             disabled={!factionMarketsAvailable}
-            title={factionMarketsAvailable ? `Faction: ${homeFaction}` : 'This market is shared by both factions'}
-            aria-label={`Switch faction to ${otherFaction} (current: ${homeFaction})`}
+            title={factionMarketsAvailable ? fmt('WEB_MISC_FACTION_LINE', { faction: localizeFactionName(homeFaction) }) : t('WEB_MISC_SHARED_MARKET_TITLE')}
+            aria-label={fmt('WEB_MISC_SWITCH_FACTION_ARIA', { other: localizeFactionName(otherFaction), current: localizeFactionName(homeFaction) })}
             data-testid="mobile-faction-switch"
           >
             <FactionIcon faction={homeFaction} />
-            <span>{homeFaction}</span>
+            <span>{localizeFactionName(homeFaction)}</span>
           </button>
           {nextMarket && (
             <button
               type="button"
               className={`ms-m-pill-btn ${activeMarket?.kind === 'shared' ? 'is-neutral' : ''}`}
               onClick={() => onSelectMarket(nextMarket.market)}
-              title={`Market: ${activeMarket?.label ?? market}`}
-              aria-label={`Switch market to ${nextMarket.label} (current: ${activeMarket?.label ?? market})`}
+              title={fmt('MSG_MARKET_LINE', { value: activeMarket?.label ?? market })}
+              aria-label={fmt('WEB_MISC_SWITCH_MARKET_ARIA', { next: nextMarket.label, current: activeMarket?.label ?? market })}
               data-testid="mobile-market-switch"
             >
               {activeMarket?.kind === 'shared' && <FactionIcon faction="Neutral" />}
@@ -540,18 +540,18 @@ export function MobileApp({
         >
           <div className="ms-m-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="ms-m-sheet-header">
-              <strong style={{ color: '#f3d078' }}>Era, Faction &amp; {partitionLabel}</strong>
+              <strong style={{ color: '#f3d078' }}>{fmt('WEB_MISC_SHEET_TITLE', { partition: partitionLabel })}</strong>
               <button
                 type="button"
                 className="ms-m-pill-btn"
                 onClick={() => setRealmPickerOpen(false)}
               >
-                Done
+                {t('WEB_MISC_DONE')}
               </button>
             </div>
             <div className="ms-m-sheet-body">
               <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600 }}>
-                Era
+                {t('WEB_MISC_ERA')}
               </div>
               <div className="ms-m-chips" style={{ flexWrap: 'wrap' }}>
                 {eras.map((e) => {
@@ -572,9 +572,9 @@ export function MobileApp({
               </div>
 
               <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600, marginTop: '4px' }}>
-                Faction
+                {t('WEB_MISC_FACTION')}
               </div>
-              <div className="ms-m-chips" role="group" aria-label="Your faction">
+              <div className="ms-m-chips" role="group" aria-label={t('WEB_MISC_YOUR_FACTION_ARIA')}>
                 {(['Alliance', 'Horde'] as const).map((f) => (
                   <button
                     key={f}
@@ -586,20 +586,20 @@ export function MobileApp({
                     onClick={() => onSelectHomeFaction(f)}
                   >
                     <FactionIcon faction={f} />
-                    <span>{f}</span>
+                    <span>{localizeFactionName(f)}</span>
                   </button>
                 ))}
               </div>
               {!factionMarketsAvailable && (
                 <div style={{ fontSize: '11px', color: '#8b9bb4' }}>
-                  This {partitionLabel.toLowerCase()} has one auction house shared by both factions.
+                  {fmt('WEB_MISC_SHARED_HOUSE_NOTE', { partition: partitionLabel })}
                 </div>
               )}
 
               <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600, marginTop: '4px' }}>
-                Market
+                {t('MSG_CAT_MARKET')}
               </div>
-              <div className="ms-m-chips" role="group" aria-label="Market" style={{ flexWrap: 'wrap' }}>
+              <div className="ms-m-chips" role="group" aria-label={t('MSG_CAT_MARKET')} style={{ flexWrap: 'wrap' }}>
                 {markets.map((m) => (
                   <button
                     key={m.market}

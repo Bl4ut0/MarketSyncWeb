@@ -42,6 +42,7 @@ import {
   t,
   useLanguage,
   type LanguagePreference,
+  getActiveLanguage,
 } from './i18n/index.js';
 import {
   formatCaptureDate,
@@ -370,7 +371,7 @@ export function App() {
     setIndexCheckedAt(Date.now());
     setRefreshingIndex(false);
     if (!res.ok || !res.data) {
-      setIndexError(res.error ?? 'Failed to load dataset index');
+      setIndexError(res.error ?? t('WEB_AH_ERR_LOAD_INDEX'));
       return;
     }
     try {
@@ -378,7 +379,7 @@ export function App() {
       setDatasetIndex(parsed);
     } catch (err) {
       setIndexError(
-        err instanceof Error ? err.message : 'Invalid dataset index format',
+        err instanceof Error ? err.message : t('WEB_AH_ERR_INVALID_INDEX'),
       );
     }
   }, []);
@@ -565,7 +566,7 @@ export function App() {
         setSnapshotSummary(null);
         setSnapshotLoading(false);
         setSnapshotError(
-          err instanceof Error ? err.message : 'Failed to load snapshot',
+          err instanceof Error ? err.message : t('WEB_AH_ERR_LOAD_SNAPSHOT'),
         );
       });
 
@@ -908,7 +909,7 @@ export function App() {
       .catch((err) => {
         if (controller.signal.aborted) return;
         setAnalyticsError(
-          err instanceof Error ? err.message : 'Analytics computation failed.',
+          err instanceof Error ? err.message : t('WEB_AH_ERR_ANALYTICS'),
         );
         setAnalyticsLoading(false);
       });
@@ -1034,9 +1035,9 @@ export function App() {
     const res = await updateNotificationSettings(email, true);
     if (res.ok) {
       setNotificationEmail(email);
-      setAlertsStatus('Notification email updated.');
+      setAlertsStatus(t('WEB_AH_EMAIL_UPDATED'));
     } else {
-      setAlertsStatus(res.error ?? 'Failed to update notification settings.');
+      setAlertsStatus(res.error ?? t('WEB_AH_ERR_UPDATE_NOTIFICATIONS'));
     }
   };
 
@@ -1047,14 +1048,14 @@ export function App() {
   }): Promise<TestEmailResult> => {
     const res = await sendTestEmail(input);
     if (res.sent) {
-      setAlertsStatus(res.message ?? `Test email sent via ${res.provider}.`);
+      setAlertsStatus(res.message ?? fmt('WEB_AH_TEST_EMAIL_SENT', { provider: res.provider }));
     } else if (!res.configured) {
       setAlertsStatus(
         res.message ??
-          'Email delivery provider awaits domain setup; preview template is active.',
+          t('WEB_AH_EMAIL_PROVIDER_PENDING'),
       );
     } else if (!res.ok) {
-      setAlertsStatus(res.error ?? res.message ?? 'Failed to send test email.');
+      setAlertsStatus(res.error ?? res.message ?? t('ACC_FAILED_TEST_EMAIL'));
     }
     return res;
   };
@@ -1098,14 +1099,19 @@ export function App() {
         setAlertsStatus(
           err instanceof Error
             ? err.message
-            : 'Switched market, but failed to persist active character.',
+            : t('WEB_AH_PERSIST_CHARACTER_FAILED'),
         );
         return;
       }
     }
 
     setAlertsStatus(
-      `Selected ${character.name} (${FLAVORS[nextFlavor].shortLabel} / ${nextPartition} / ${candidateFaction}).`,
+      fmt('WEB_AH_CHARACTER_SELECTED', {
+        name: character.name,
+        flavor: localizeFlavorShort(nextFlavor),
+        partition: nextPartition,
+        faction: localizeFactionName(candidateFaction),
+      }),
     );
   };
 
@@ -1115,7 +1121,7 @@ export function App() {
       ...prev,
       characters: [...(prev.characters ?? []), character],
     }));
-    setAlertsStatus(`Added custom character ${character.name}.`);
+    setAlertsStatus(fmt('WEB_AH_CUSTOM_CHARACTER_ADDED', { name: character.name }));
   };
 
   const handleDeleteCharacter = async (id: string) => {
@@ -1131,10 +1137,10 @@ export function App() {
         });
         setPreferences(updated);
       }
-      setAlertsStatus('Custom character deleted.');
+      setAlertsStatus(t('WEB_AH_CUSTOM_CHARACTER_DELETED'));
     } catch (err) {
       setAlertsStatus(
-        err instanceof Error ? err.message : 'Failed to delete custom character.',
+        err instanceof Error ? err.message : t('WEB_AH_ERR_DELETE_CHARACTER'),
       );
     }
   };
@@ -1143,12 +1149,14 @@ export function App() {
     const res = await createAlertRule(payload);
     if (res.ok) {
       setAlertsStatus(
-        `Created ${payload.urgent ? 'urgent ' : ''}alert for ${resolveItemMetadata(payload.itemKey, payload.flavor).name}.`,
+        fmt(payload.urgent ? 'WEB_AH_ALERT_CREATED_URGENT' : 'WEB_AH_ALERT_CREATED', {
+          name: resolveItemMetadata(payload.itemKey, payload.flavor).name,
+        }),
       );
       const refreshed = await fetchAlerts();
       if (refreshed.ok && refreshed.data) setAlerts(refreshed.data);
     } else {
-      setAlertsStatus(res.error ?? 'Failed to create alert.');
+      setAlertsStatus(res.error ?? t('WEB_AH_ERR_CREATE_ALERT'));
     }
   };
 
@@ -1178,14 +1186,14 @@ export function App() {
   };
 
   const handleEvaluateNow = async () => {
-    setAlertsStatus('Evaluating snapshots against alert rules…');
+    setAlertsStatus(t('WEB_AH_EVALUATING'));
     const res = await evaluateNotificationsNow();
     if (res.ok) {
       const notifRes = await fetchNotifications();
       if (notifRes.ok && notifRes.data) setNotifications(notifRes.data);
-      setAlertsStatus('Alert evaluation complete.');
+      setAlertsStatus(t('WEB_AH_EVALUATION_COMPLETE'));
     } else {
-      setAlertsStatus(res.error ?? 'Evaluation failed.');
+      setAlertsStatus(res.error ?? t('WEB_AH_ERR_EVALUATION'));
     }
   };
 
@@ -1212,10 +1220,10 @@ export function App() {
   );
   const marketCapture = snapshotSummary?.partitions.find((partition) => partition.key === partitionKey)?.marketStates?.[faction];
   const marketEmptyMessage = marketCapture?.status === 'unavailable'
-    ? 'The Blizzard request for this market failed during this capture.'
+    ? t('WEB_AH_EMPTY_MARKET_FAILED')
     : marketCapture?.status === 'empty'
-      ? 'Blizzard returned zero listings for this market.'
-      : 'The published capture contains no auction records for this market.';
+      ? t('WEB_AH_EMPTY_MARKET_ZERO')
+      : t('WEB_AH_EMPTY_MARKET_NONE');
   const activeListItemCount =
     lists.find((l) => l.id === activeListId)?.list.i.length ?? 0;
   const unreadNotifCount = notifications.filter((n) => !n.read).length;
@@ -1554,10 +1562,10 @@ export function App() {
   );
 
   const itemReturnLabel = inspected?.comparison?.source === 'block'
-    ? 'Back to block map'
+    ? t('WEB_AH_BACK_TO_BLOCK_MAP')
     : isAnalyticsVisible
-      ? 'Back to analytics'
-      : 'Back to search';
+      ? t('WEB_AH_BACK_TO_ANALYTICS')
+      : t('WEB_AH_BACK_TO_SEARCH');
 
   const currentItemDirectLink = selectedItem
     ? buildItemLink(selectedItem.itemKey, inspected?.viewMode === 'page')
@@ -1874,7 +1882,7 @@ export function App() {
               <div className="ms-era-logo-box">
                 <img
                   src={flavorConfig.localLogoFallback}
-                  alt={`${flavorConfig.label} logo`}
+                  alt={fmt('WEB_AH_LOGO_ALT', { name: flavorConfig.label })}
                   className="ms-era-logo"
                   data-testid="era-logo"
                   onError={(e) => {
@@ -2264,7 +2272,7 @@ export function App() {
                       {flavorBlocks.map((block) => (
                         <option key={block.path} value={block.path}>
                           {formatCheckedDate(block.timestamp * 1000, lang)}{block.simulated ? ` · ${t('SIMULATED')}` : ''}
-                          {block.isLegacyPath ? ' · Legacy' : ''}
+                          {block.isLegacyPath ? ` · ${t('WEB_AH_LEGACY_TAG')}` : ''}
                         </option>
                       ))}
                     </select>
@@ -2503,7 +2511,7 @@ export function App() {
                       <tbody>
                         {(rowsReadyPath === selectedBlockPath ? rows : []).map((row) => {
                           const displayLvl = flavor === 'retail' ? row.itemLevel : row.reqLevel ?? row.itemLevel;
-                          const wowheadUrl = getWowheadItemUrl(row.itemId, flavor, row.petSpeciesId);
+                          const wowheadUrl = getWowheadItemUrl(row.itemId, flavor, row.petSpeciesId, undefined, getActiveLanguage());
 
   return (
                             <tr
@@ -2696,22 +2704,18 @@ export function App() {
 
       {!harborAuction && <footer className="ms-footer" data-testid="trademark-footer">
         <p>
-          <strong>MarketSyncWeb</strong> — Open-source community Auction House
-          browser &amp; shopping list companion (GPL-3.0) ·{' '}
+          <strong>MarketSyncWeb</strong> — {t('WEB_AH_FOOTER_TAGLINE')} ·{' '}
           <a
             href={CURSEFORGE_ADDON_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="ms-footer-link"
           >
-            Download MarketSync on CurseForge ↗
+            {t('WEB_AH_FOOTER_DOWNLOAD')} ↗
           </a>
         </p>
         <p>
-          Not affiliated with, endorsed by, or sponsored by Blizzard
-          Entertainment, Inc. World of Warcraft, Battle.net, and related logos
-          are trademarks or registered trademarks of Blizzard Entertainment,
-          Inc. in the U.S. and/or other countries.
+          {t('WEB_AH_FOOTER_DISCLAIMER')}
         </p>
       </footer>}
     </div>

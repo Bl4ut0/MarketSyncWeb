@@ -59,14 +59,14 @@ function MaxPriceCell({
     try {
       const parsed = parseCopper(trimmed);
       if (parsed > MAX_COPPER) {
-        setError(`Max ${MAX_COPPER}`);
+        setError(fmt('WEB_SHOP_ERR_MAX', { max: MAX_COPPER }));
         return;
       }
       setError(null);
       setEditing(false);
       onChange(parsed > 0 ? parsed : undefined);
     } catch {
-      setError('Invalid price (e.g. 50000 or 5g 00s)');
+      setError(t('WEB_SHOP_ERR_PRICE_INVALID'));
     }
   };
 
@@ -81,9 +81,9 @@ function MaxPriceCell({
             setError(null);
             setEditing(true);
           }}
-          title="Click to edit max target price (copper or 10g 50s)"
+          title={t('WEB_SHOP_TITLE_EDIT_PRICE')}
         >
-          {copper && copper > 0 ? <CopperDisplay copper={copper} /> : 'No limit'}
+          {copper && copper > 0 ? <CopperDisplay copper={copper} /> : t('DEAL_NO_LIMIT')}
         </button>
       </div>
     );
@@ -95,8 +95,8 @@ function MaxPriceCell({
         type="text"
         className="ms-input ms-input-sm"
         value={draft}
-        placeholder="e.g. 5g or 50000"
-        aria-label="Max target price"
+        placeholder={t('WEB_SHOP_PH_PRICE_SHORT')}
+        aria-label={t('WEB_SHOP_ARIA_MAX_PRICE')}
         autoFocus
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -168,7 +168,7 @@ export function ShoppingListsPanel({
       itemId = parsed.itemId;
       suffix = parsed.suffix;
     } catch {
-      setManualError('Enter a valid Item ID (e.g. 13444) or Pet Cage (82800:1125)');
+      setManualError(t('WEB_SHOP_ERR_ITEM_KEY'));
       return;
     }
 
@@ -177,12 +177,12 @@ export function ShoppingListsPanel({
       try {
         const c = parseCopper(manualMaxPrice.trim());
         if (c > MAX_COPPER) {
-          setManualError(`Max price cannot exceed ${formatCopper(MAX_COPPER)}`);
+          setManualError(fmt('WEB_SHOP_ERR_MAX_EXCEEDS', { max: formatCopper(MAX_COPPER) }));
           return;
         }
         if (c > 0) maxPrice = c;
       } catch {
-        setManualError('Invalid max price (use copper integer or 10g 50s)');
+        setManualError(t('WEB_SHOP_ERR_MAX_INVALID'));
         return;
       }
     }
@@ -239,7 +239,7 @@ export function ShoppingListsPanel({
       setExportModalText(encoded);
     } catch (err) {
       setExportError(
-        err instanceof Error ? err.message : 'Failed to encode !MS1! string.',
+        err instanceof Error ? err.message : t('DEAL_ERR_ENCODE'),
       );
     }
   };
@@ -370,20 +370,20 @@ export function ShoppingListsPanel({
               onClick={() => activeStored && onDeleteList(activeStored.id)}
               disabled={!activeStored}
             >
-              Delete List
+              {t('WEB_SHOP_DELETE_LIST')}
             </button>
           </div>
         </div>
 
         <form className="ms-field-group" onSubmit={handleCreate}>
-          <label htmlFor="create-list-input">Create New List</label>
+          <label htmlFor="create-list-input">{t('WEB_SHOP_CREATE_LIST_LABEL')}</label>
           <div className="ms-inline-row">
             <input
               id="create-list-input"
               data-testid="create-list-input"
               type="text"
               className="ms-input"
-              placeholder="e.g. BWL Raid Prep"
+              placeholder={t('WEB_SHOP_PH_LIST_NAME')}
               maxLength={64}
               value={newListName}
               onChange={(e) => setNewListName(e.target.value)}
@@ -393,7 +393,7 @@ export function ShoppingListsPanel({
               className="ms-btn ms-btn-primary"
               data-testid="create-list-btn"
             >
-              Create List
+              {t('WEB_SHOP_BTN_CREATE_LIST')}
             </button>
           </div>
         </form>
@@ -403,7 +403,7 @@ export function ShoppingListsPanel({
         <>
           <form className="ms-add-item-form" onSubmit={handleAddManualItem}>
             <div className="ms-field-group">
-              <label htmlFor="manual-item-key">Item ID or Pet Key</label>
+              <label htmlFor="manual-item-key">{t('WEB_SHOP_LABEL_ITEM_KEY')}</label>
               <input
                 id="manual-item-key"
                 type="text"
@@ -414,7 +414,7 @@ export function ShoppingListsPanel({
               />
             </div>
             <div className="ms-field-group">
-              <label htmlFor="manual-item-qty">Qty</label>
+              <label htmlFor="manual-item-qty">{t('DEAL_COL_QTY')}</label>
               <input
                 id="manual-item-qty"
                 type="number"
@@ -429,23 +429,23 @@ export function ShoppingListsPanel({
               />
             </div>
             <div className="ms-field-group">
-              <label htmlFor="manual-item-price">Max Unit Price</label>
+              <label htmlFor="manual-item-price">{t('WEB_SHOP_LABEL_MAX_UNIT_PRICE')}</label>
               <input
                 id="manual-item-price"
                 type="text"
                 className="ms-input"
-                placeholder="e.g. 5g 00s or 50000"
+                placeholder={t('WEB_SHOP_PH_PRICE')}
                 value={manualMaxPrice}
                 onChange={(e) => setManualMaxPrice(e.target.value)}
               />
             </div>
             <div className="ms-field-group">
-              <label htmlFor="manual-item-note">Note</label>
+              <label htmlFor="manual-item-note">{t('WEB_SHOP_LABEL_NOTE')}</label>
               <input
                 id="manual-item-note"
                 type="text"
                 className="ms-input"
-                placeholder="Optional note"
+                placeholder={t('WEB_SHOP_PH_NOTE_OPTIONAL')}
                 maxLength={256}
                 value={manualNote}
                 onChange={(e) => setManualNote(e.target.value)}
@@ -453,7 +453,7 @@ export function ShoppingListsPanel({
             </div>
             <div className="ms-field-group ms-field-submit">
               <button type="submit" className="ms-btn ms-btn-secondary">
-                Add Item
+                {t('WEB_SHOP_BTN_ADD_ITEM')}
               </button>
             </div>
           </form>
@@ -502,7 +502,7 @@ export function ShoppingListsPanel({
                         <td>
                           <input
                             type="checkbox"
-                            aria-label={`Mark ${displayName} done`}
+                            aria-label={fmt('WEB_SHOP_ARIA_MARK_DONE', { name: displayName ?? '' })}
                             checked={item.d === 1}
                             onChange={(e) =>
                               updateItemAt(idx, {
@@ -535,7 +535,7 @@ export function ShoppingListsPanel({
                           <input
                             type="number"
                             min={1}
-                            aria-label={`Quantity for ${displayName}`}
+                            aria-label={fmt('WEB_SHOP_ARIA_QTY_FOR', { name: displayName ?? '' })}
                             className="ms-input ms-input-xs"
                             value={item.q}
                             onChange={(e) =>
@@ -559,9 +559,9 @@ export function ShoppingListsPanel({
                         <td>
                           <input
                             type="text"
-                            aria-label={`Note for ${displayName}`}
+                            aria-label={fmt('WEB_SHOP_ARIA_NOTE_FOR', { name: displayName ?? '' })}
                             className="ms-input ms-input-note"
-                            placeholder="Add note..."
+                            placeholder={t('WEB_SHOP_PH_ADD_NOTE')}
                             maxLength={256}
                             value={item.nt ?? ''}
                             onChange={(e) =>
@@ -572,7 +572,7 @@ export function ShoppingListsPanel({
                         <td>
                           <input
                             type="checkbox"
-                            aria-label={`Alert for ${displayName}`}
+                            aria-label={fmt('WEB_SHOP_ARIA_ALERT_FOR', { name: displayName ?? '' })}
                             checked={item.a === 1}
                             onChange={(e) =>
                               updateItemAt(idx, {
@@ -586,9 +586,9 @@ export function ShoppingListsPanel({
                             type="button"
                             className="ms-btn ms-btn-ghost ms-btn-xs"
                             onClick={() => removeItemAt(idx)}
-                            aria-label={`Remove ${displayName}`}
+                            aria-label={fmt('WEB_SHOP_ARIA_REMOVE', { name: displayName ?? '' })}
                           >
-                            Remove
+                            {t('DEAL_TIP_REMOVE')}
                           </button>
                         </td>
                       </tr>
@@ -606,7 +606,7 @@ export function ShoppingListsPanel({
           className="ms-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Export MarketSync !MS1! String"
+          aria-label={t('SL_EXPORT_ARIA')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setExportModalText(null);
           }}

@@ -1,3 +1,4 @@
+import { fmt, t } from '../i18n/core.js';
 import type { FlavorId } from '@marketsync/shared';
 import {
   chanceOfAtLeast,
@@ -217,7 +218,7 @@ export function auctionToVendorFlips(catalog: RecipeCatalog, quotes: CraftQuotes
       kind: 'vendorFlip',
       key: `vendorFlip:${itemId}`,
       itemId,
-      name: catalog.items[itemId] ?? quote.name ?? `Item #${itemId}`,
+      name: catalog.items[itemId] ?? quote.name ?? fmt('CHR_ITEM_NUMBER', { id: itemId }),
       icon: quote.icon,
       quality: quote.quality,
       cost: quote.price,
@@ -268,7 +269,7 @@ export function disenchantFlips(flavor: FlavorId, quotes: CraftQuotes): Opportun
       kind: 'disenchant',
       key: `disenchant:${itemId}`,
       itemId,
-      name: quote.name ?? `Item #${itemId}`,
+      name: quote.name ?? fmt('CHR_ITEM_NUMBER', { id: itemId }),
       icon: quote.icon,
       quality: quote.quality,
       cost: quote.price,
@@ -378,13 +379,13 @@ export function marketSignals(analytics: MarketAnalyticsPayload | null): MarketS
     let reason = '';
     if (item.volatilityCv >= ERRATIC_SPREAD) {
       kind = 'avoid';
-      reason = 'Prices swing widely; no reliable normal price.';
+      reason = t('WEB_MISC_MM_VOLATILE');
     } else if (pct <= BUY_LOW_MAX_PCT_OF_MEDIAN && item.volatilityCv < STEADY_SPREAD) {
       kind = 'buy';
-      reason = 'Usually steady, now well under its normal price.';
+      reason = t('WEB_MISC_MM_BELOW');
     } else if (pct >= 120 && item.priceChangePct >= 10) {
       kind = 'sell';
-      reason = 'Rising and well above its normal price.';
+      reason = t('WEB_MISC_MM_ABOVE');
     }
     if (!kind) continue;
     out.push({ kind, item, normalPrice: normal, pctOfNormal: pct, moveToNormalPct: move, reason });

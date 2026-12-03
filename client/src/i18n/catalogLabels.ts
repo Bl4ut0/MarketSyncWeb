@@ -42,6 +42,49 @@ const SUBCATEGORY_KEY_BY_ID: Record<string, MessageKey> = {
   parts: 'AH_SUB_PARTS',
 };
 
+// Blizzard item class IDs (as the catalog and snapshots carry them) mapped to the category keys.
+const ITEM_CLASS_KEY_BY_ID: Record<number, MessageKey> = {
+  0: 'AH_CAT_CONSUMABLES',
+  1: 'AH_CAT_CONTAINERS',
+  2: 'AH_CAT_WEAPONS',
+  3: 'AH_CAT_GEMS',
+  4: 'AH_CAT_ARMOR',
+  5: 'AH_CAT_REAGENT',
+  6: 'AH_CAT_PROJECTILE',
+  7: 'AH_CAT_TRADE_GOODS',
+  8: 'AH_CAT_ITEM_ENHANCEMENT',
+  9: 'AH_CAT_RECIPES',
+  10: 'AH_CAT_MONEY',
+  11: 'AH_CAT_QUIVER',
+  12: 'AH_CAT_QUEST',
+  13: 'AH_CAT_KEY',
+  14: 'AH_CAT_PERMANENT',
+  15: 'AH_CAT_MISCELLANEOUS',
+  16: 'AH_CAT_GLYPHS',
+  17: 'AH_CAT_BATTLE_PETS',
+  18: 'AH_CAT_WOW_TOKEN',
+  19: 'AH_CAT_PROFESSION',
+};
+
+// 'classId:subclassId' pairs whose names have keys of their own.
+const ITEM_SUBCLASS_KEY_BY_ID: Record<string, MessageKey> = {
+  '0:5': 'AH_SUB_FOOD_DRINK',
+  '6:2': 'AH_SUB_ARROW',
+  '6:3': 'AH_SUB_BULLET',
+};
+
+/** Category name for a Blizzard item class ID, in the active language. */
+export function localizeItemClassId(classId: number, fallbackLabel: string): string {
+  const key = ITEM_CLASS_KEY_BY_ID[classId];
+  return key ? t(key) : fallbackLabel;
+}
+
+/** Subcategory name for a Blizzard item class and subclass ID pair, in the active language. */
+export function localizeItemSubclassId(classId: number, subclassId: number, fallbackLabel: string): string {
+  const key = ITEM_SUBCLASS_KEY_BY_ID[`${classId}:${subclassId}`];
+  return key ? t(key) : fallbackLabel;
+}
+
 export function localizeCategoryId(categoryId: string, fallbackLabel?: string): string {
   if (categoryId === 'unclassified') return t('UNCLASSIFIED');
   const key = CATEGORY_KEY_BY_ID[categoryId as AhCategoryId];
@@ -511,7 +554,7 @@ const SUBCLASS_TRANSLATIONS: Record<string, LocaleLabelMap> = {
     ruRU: 'Доспехи', koKR: '방어구', zhCN: '护甲', zhTW: '護甲', jaJP: '防具', plPL: 'Pancerz', trTR: 'Zırh',
   },
   Quest: {
-    deDE: 'Quest', frFR: 'Quête', esES: 'Misión', esMX: 'Misión', itIT: 'Missione', ptBR: 'Missão',
+    deDE: 'Auftrag', frFR: 'Quête', esES: 'Misión', esMX: 'Misión', itIT: 'Missione', ptBR: 'Missão',
     ruRU: 'Задание', koKR: '퀘스트', zhCN: '任务', zhTW: '任務', jaJP: 'クエスト', plPL: 'Zadanie', trTR: 'Görev',
   },
   'Trade Goods (OBSOLETE)': {
@@ -620,6 +663,18 @@ const SUBCLASS_TRANSLATIONS: Record<string, LocaleLabelMap> = {
 const LOWERCASE_INDEX = new Map<string, LocaleLabelMap>();
 for (const [key, map] of Object.entries(SUBCLASS_TRANSLATIONS)) {
   LOWERCASE_INDEX.set(key.toLowerCase(), map);
+}
+
+// Singular names Blizzard uses for some classes; they share the plural's translations.
+const SINGULAR_ALIASES: Record<string, string> = {
+  Gem: 'Gems',
+  Recipe: 'Recipes',
+  Glyph: 'Glyphs',
+  'Battle Pet': 'Battle Pets',
+  Container: 'Containers',
+};
+for (const [alias, target] of Object.entries(SINGULAR_ALIASES)) {
+  LOWERCASE_INDEX.set(alias.toLowerCase(), SUBCLASS_TRANSLATIONS[target]!);
 }
 
 /**

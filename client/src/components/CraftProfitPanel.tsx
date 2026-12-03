@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   DEFAULT_ITEM_ICON,
   getCachedWowheadTooltipMeta,
@@ -9,7 +9,7 @@ import {
   type FlavorId,
   type WowheadTooltipMeta,
 } from '@marketsync/shared';
-import { fmt, t, useLanguage } from '../i18n/index.js';
+import { fmt, getActiveLanguage, t, useLanguage } from '../i18n/index.js';
 import { formatInt, formatPercent } from '../i18n/format.js';
 import {
   createCraftEvaluator,
@@ -48,26 +48,19 @@ const QUALITY_COLORS: Record<number, string> = {
   7: '#00ccff',
 };
 
-const SOURCE_LABELS: Record<CraftMaterial['source'], string> = {
-  auction: 'Buy AH',
-  vendor: 'Vendor',
-  craft: 'Craft Sub-Recipe',
-  surplus: 'Surplus',
-  missing: 'Unpriced',
-};
-
-const STRATEGIES: Record<CraftStrategy, string> = {
-  lowest: 'Optimal (Lowest Cost)',
-  buy: 'Buy All Reagents',
-  craft: 'Craft Sub-Components',
-};
-
 type CraftSortKey = 'profit_desc' | 'profit_day_desc' | 'roi_desc' | 'cost_asc' | 'name_asc';
 type CraftPriceMode = 'lowest' | 'typical';
 type CraftSaleTarget = 'ah' | 'vendor';
 
+/** Translated sentence with React nodes in place of {name} placeholders. */
+function Rich({ id, values }: { id: Parameters<typeof fmt>[0]; values: Record<string, ReactNode> }) {
+  const names = Object.keys(values);
+  const marked = fmt(id, Object.fromEntries(names.map((name, i) => [name, `\u0000${i}\u0000`])));
+  return <>{marked.split(/\u0000(\d+)\u0000/).map((part, i) => (i % 2 ? <Fragment key={i}>{values[names[Number(part)] ?? '']}</Fragment> : part))}</>;
+}
+
 function Amount({ value }: { value: number | null }) {
-  if (value === null) return <span className="ms-muted" aria-label="Unavailable">—</span>;
+  if (value === null) return <span className="ms-muted" aria-label={t('GM_UNAVAILABLE')}>—</span>;
   return (
     <span>
       {value < 0 ? '−' : ''}
@@ -105,7 +98,7 @@ function RoutesList({
         <li key={route.recipe ? `r${route.recipe.id}` : `${route.kind}${index}`}
           className={`ms-craft-route ${route.best ? 'is-best' : ''}`}>
           <span className="ms-craft-route-name">
-            {route.best && <span className="ms-craft-route-badge">Cheapest</span>}
+            {route.best && <span className="ms-craft-route-badge">{t('WEB_PRO_CHEAPEST')}</span>}
             {route.kind === 'craft' && onOpenRecipe ? (
               <button type="button" className="ms-craft-jump-link"
                 onClick={() => onOpenRecipe(route.recipe!.id)}>
@@ -113,15 +106,19 @@ function RoutesList({
               </button>
             ) : routeLabel(route, professionName)}
             {!compact && route.kind === 'craft' && (
-              <small> · {route.batches!.toLocaleString()} craft{route.batches === 1 ? '' : 's'}, makes {route.output!.toLocaleString()}</small>
+              <small> {fmt('WEB_PRO_ROUTE_BATCHES', {
+                batches: formatInt(route.batches!),
+                unit: route.batches === 1 ? t('WEB_PRO_CRAFT_SINGULAR') : t('WEB_PRO_CRAFT_PLURAL'),
+                output: formatInt(route.output!),
+              })}</small>
             )}
             {route.limited && (
-              <small> · only {route.available!.toLocaleString()} listed</small>
+              <small> {fmt('WEB_PRO_ROUTE_LIMITED', { count: formatInt(route.available!) })}</small>
             )}
           </span>
           <span className="ms-craft-route-cost">
             <Amount value={route.unitCost === null ? null : Math.round(route.unitCost)} />
-            <small> each</small>
+            <small> {t('WEB_PRO_EACH')}</small>
             {!compact && <> · <Amount value={route.cost} /></>}
           </span>
         </li>
@@ -196,7 +193,7 @@ function MaterialsTree({
                 <img src={vis.iconUrl} alt="" className="ms-craft-mini-icon" style={{ borderColor: qColor }} />
                 <div>
                   <a
-                    href={getWowheadItemUrl(material.itemId, catalog.flavor)}
+                    href={getWowheadItemUrl(material.itemId, catalog.flavor, undefined, undefined, getActiveLanguage())}
                     target="_blank"
                     rel="noreferrer"
                     style={{ color: qColor }}
@@ -621,7 +618,7 @@ export function CraftProfitPanel({
               >
                 <option value="profit_desc">{t('AH_COL_ACTIONS')} ({t('CHR_AH_SALE_MODE')})</option>
                 <option value="profit_day_desc" disabled={!marketStats}>{t('DETAIL_THROUGHPUT_HEAD')}</option>
-                <option value="roi_desc">ROI %</option>
+                <option value="roi_desc">{t('WEB_PRO_ROI_PCT')}</option>
                 <option value="cost_asc">{t('PROF_REAGENTS')}</option>
                 <option value="name_asc">{t('SORT_NAME')}</option>
               </select>
@@ -738,7 +735,7 @@ export function CraftProfitPanel({
                             >
                               <Amount value={rowProfit} />
                               {rowRoi !== null && (
-                                <small>{formatPercent(Math.round(rowRoi), 0, true, lang)} {saleTarget === 'vendor' ? t('CHR_SRC_VENDOR') : 'ROI'}</small>
+                                <small>{formatPercent(Math.round(rowRoi), 0, true, lang)} {saleTarget === 'vendor' ? t('CHR_SRC_VENDOR') : t('WEB_PRO_ROI')}</small>
                               )}
                               {describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null) && (
                                 <small>{describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null)}</small>
@@ -787,11 +784,11 @@ export function CraftProfitPanel({
                       </div>
                       <div className="ms-forever-hero-meta">
                         <span className="ms-forever-prof-kicker">
-                          {profession?.name} · Yields{' '}
-                          {selectedEntry.recipe.yieldMin !== undefined && selectedEntry.recipe.yieldMax !== undefined
-                            ? `${selectedEntry.recipe.yieldMin}–${selectedEntry.recipe.yieldMax} (random, avg ${selectedEntry.recipe.yield})`
-                            : selectedEntry.recipe.yield}{' '}
-                          per craft
+                          {profession?.name} · {fmt('WEB_PRO_YIELDS', {
+                            amount: selectedEntry.recipe.yieldMin !== undefined && selectedEntry.recipe.yieldMax !== undefined
+                              ? fmt('WEB_PRO_YIELD_RANDOM', { min: selectedEntry.recipe.yieldMin, max: selectedEntry.recipe.yieldMax, avg: selectedEntry.recipe.yield })
+                              : selectedEntry.recipe.yield,
+                          })}
                         </span>
                         <h3
                           className="ms-forever-hero-name"
@@ -813,7 +810,7 @@ export function CraftProfitPanel({
                             </span>
                           )}
                           <a
-                            href={getWowheadItemUrl(selectedEntry.recipe.itemId, flavor)}
+                            href={getWowheadItemUrl(selectedEntry.recipe.itemId, flavor, undefined, undefined, getActiveLanguage())}
                             target="_blank"
                             rel="noreferrer"
                             data-disable-wowhead-touch-tooltip="true"
@@ -826,13 +823,13 @@ export function CraftProfitPanel({
 
                     {/* Quantity Stepper (Forever Craft Count) */}
                     <div className="ms-forever-qty-box">
-                      <span className="ms-forever-qty-label">Craft Batches</span>
+                      <span className="ms-forever-qty-label">{t('WEB_PRO_CRAFT_BATCHES')}</span>
                       <div className="ms-forever-qty-stepper">
                         <button
                           type="button"
                           className="ms-btn ms-btn-secondary ms-btn-xs"
                           onClick={() => setBatches((b) => Math.max(1, b - 1))}
-                          aria-label="Decrease craft batches"
+                          aria-label={t('WEB_PRO_DECREASE_BATCHES')}
                         >
                           −
                         </button>
@@ -841,7 +838,7 @@ export function CraftProfitPanel({
                           type="number"
                           min={1}
                           max={999}
-                          aria-label="Craft batches"
+                          aria-label={t('WEB_PRO_BATCHES_LABEL')}
                           value={batches}
                           onChange={(e) =>
                             setBatches(Math.max(1, Math.min(999, Math.trunc(Number(e.target.value)) || 1)))
@@ -851,15 +848,19 @@ export function CraftProfitPanel({
                           type="button"
                           className="ms-btn ms-btn-secondary ms-btn-xs"
                           onClick={() => setBatches((b) => Math.min(999, b + 1))}
-                          aria-label="Increase craft batches"
+                          aria-label={t('WEB_PRO_INCREASE_BATCHES')}
                         >
                           +
                         </button>
                       </div>
                       <small>
                         {selectedEntry.range
-                          ? `${selectedEntry.range.outputMin.toLocaleString()}–${selectedEntry.range.outputMax.toLocaleString()} items (avg ${selectedEntry.output.toLocaleString()})`
-                          : `${selectedEntry.output.toLocaleString()} total items`}
+                          ? fmt('WEB_PRO_ITEMS_RANGE', {
+                            min: formatInt(selectedEntry.range.outputMin, lang),
+                            max: formatInt(selectedEntry.range.outputMax, lang),
+                            avg: formatInt(selectedEntry.output, lang),
+                          })
+                          : fmt('WEB_PRO_ITEMS_TOTAL', { count: formatInt(selectedEntry.output, lang) })}
                       </small>
                     </div>
                   </div>
@@ -867,20 +868,20 @@ export function CraftProfitPanel({
                   {/* Economics KPI Strip */}
                   <div className="ms-forever-kpi-grid">
                     <div className="ms-forever-kpi">
-                      <small>Unit AH Buyout</small>
+                      <small>{t('WEB_PRO_KPI_UNIT_BUYOUT')}</small>
                       <strong><Amount value={selectedEntry.unitSalePrice} /></strong>
                     </div>
                     <div className="ms-forever-kpi">
-                      <small>Optimal Craft Cost</small>
+                      <small>{t('WEB_PRO_KPI_OPTIMAL_COST')}</small>
                       <strong><Amount value={selectedEntry.cost} /></strong>
                       {optimalSavings > 0 && (
                         <span className="ms-forever-savings-tag">
-                          Saves <CopperDisplay copper={optimalSavings} /> vs direct buy
+                          <Rich id="WEB_PRO_SAVES" values={{ amount: <CopperDisplay copper={optimalSavings} /> }} />
                         </span>
                       )}
                     </div>
                     <div className="ms-forever-kpi">
-                      <small>Net Sale (−{CRAFT_SALE_FEE}% AH Cut)</small>
+                      <small>{fmt('WEB_PRO_KPI_NET_SALE', { fee: CRAFT_SALE_FEE })}</small>
                       <strong><Amount value={selectedEntry.netSale} /></strong>
                     </div>
                     {(() => {
@@ -916,7 +917,7 @@ export function CraftProfitPanel({
                       <strong><Amount value={selectedEntry.profit} /></strong>
                       {selectedEntry.roi !== null && (
                         <span className="ms-forever-roi-tag">
-                          {formatPercent(Math.round(selectedEntry.roi), 0, true, lang)} ROI
+                          {formatPercent(Math.round(selectedEntry.roi), 0, true, lang)} {t('WEB_PRO_ROI')}
                         </span>
                       )}
                       {selectedEntry.range && selectedEntry.range.profitMin !== null && (
@@ -999,7 +1000,7 @@ export function CraftProfitPanel({
                               </div>
                               <div className="ms-forever-reagent-info">
                                 <a
-                                  href={getWowheadItemUrl(mat.itemId, flavor)}
+                                  href={getWowheadItemUrl(mat.itemId, flavor, undefined, undefined, getActiveLanguage())}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="ms-forever-reagent-name"

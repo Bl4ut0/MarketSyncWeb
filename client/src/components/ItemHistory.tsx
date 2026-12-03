@@ -137,7 +137,7 @@ export function ItemHistory({ points, loading, failedCaptures, hours, onHoursCha
           {failedCaptures > 0 && <span>{fmt('HISTORY_FAILED_CAPTURES', { count: formatInt(failedCaptures, lang) })}</span>}
         </div>
         <div ref={plotRef}>
-          <svg viewBox={`0 0 ${width} ${height}`} className="ms-history-svg" role="img" aria-label={`${seriesA} and ${seriesB} by capture date`}
+          <svg viewBox={`0 0 ${width} ${height}`} className="ms-history-svg" role="img" aria-label={fmt('WEB_ITEM_HISTORY_CHART_ARIA', { a: seriesA, b: seriesB })}
             onPointerDown={selectNearest} onPointerMove={selectNearest}>
             {tickValues.map((value) => (
               <g key={value}>

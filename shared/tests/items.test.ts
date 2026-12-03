@@ -5,6 +5,7 @@ import {
   fromAddonDbKey,
   getBlizzardRenderIconUrl,
   getItemIconUrl,
+  getWowheadItemUrl,
   getWowheadTooltipApiUrl,
   normalizeItemKey,
   parseWowheadTooltipPayload,
@@ -149,5 +150,28 @@ describe('Item metadata resolution & icon CDN builders', () => {
       'https://render.worldofwarcraft.com/us/icons/56/inv_misc_herb_17.jpg',
     );
     expect(getBlizzardRenderIconUrl('')).toBeNull();
+  });
+});
+
+describe('getWowheadItemUrl locale paths', () => {
+  it('puts the language after the flavor path, as Wowhead serves it', () => {
+    expect(getWowheadItemUrl(2589, 'retail', undefined, undefined, 'deDE')).toBe('https://www.wowhead.com/de/item=2589');
+    expect(getWowheadItemUrl(2589, 'forever', undefined, undefined, 'deDE')).toBe('https://www.wowhead.com/forever/de/item=2589');
+    expect(getWowheadItemUrl(2589, 'classicEra', undefined, undefined, 'koKR')).toBe('https://www.wowhead.com/classic/ko/item=2589');
+    expect(getWowheadItemUrl(2589, 'anniversary', undefined, undefined, 'zhCN')).toBe('https://www.wowhead.com/tbc/cn/item=2589');
+    expect(getWowheadItemUrl(2589, 'classic', undefined, undefined, 'zhTW')).toBe('https://www.wowhead.com/mop-classic/tw/item=2589');
+  });
+
+  it('uses Wowhead codes for Spanish and falls back to English when there is no locale', () => {
+    expect(getWowheadItemUrl(2589, 'retail', undefined, undefined, 'esMX')).toBe('https://www.wowhead.com/es/item=2589');
+    expect(getWowheadItemUrl(2589, 'forever', undefined, undefined, 'esMX')).toBe('https://www.wowhead.com/forever/mx/item=2589');
+    expect(getWowheadItemUrl(2589, 'forever', undefined, undefined, 'enUS')).toBe('https://www.wowhead.com/forever/item=2589');
+    expect(getWowheadItemUrl(2589, 'forever', undefined, undefined, 'jaJP')).toBe('https://www.wowhead.com/forever/item=2589');
+    expect(getWowheadItemUrl(2589, 'retail')).toBe('https://www.wowhead.com/item=2589');
+  });
+
+  it('keeps random-suffix items and pets on the English path', () => {
+    expect(getWowheadItemUrl(2589, 'retail', undefined, 1234, 'deDE')).toBe('https://www.wowhead.com/de/item=2589&rand=1234');
+    expect(getWowheadItemUrl(0, 'retail', 42, undefined, 'deDE')).toBe('https://www.wowhead.com/battle-pet/42');
   });
 });

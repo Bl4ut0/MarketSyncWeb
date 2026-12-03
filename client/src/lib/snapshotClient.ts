@@ -5,7 +5,7 @@ import {
   type WowheadItemMatch,
   type WowheadTooltipMeta,
 } from '@marketsync/shared';
-import { getActiveLanguage } from '../i18n/core.js';
+import { getActiveLanguage, t } from '../i18n/core.js';
 import type {
   EnrichedAuctionRow,
   MarketAnalyticsCategory,
@@ -48,7 +48,7 @@ class SnapshotWorkerClient {
         }
       };
       this.worker.onerror = (ev) => {
-        const err = new Error(ev.message || 'Snapshot worker error');
+        const err = new Error(ev.message || t('WEB_MISC_ERR_SNAPSHOT_WORKER'));
         for (const [, pending] of this.pending) {
           pending.reject(err);
         }

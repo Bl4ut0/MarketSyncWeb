@@ -12,7 +12,7 @@ import type {
   WowheadItemMatch,
 } from '@marketsync/shared';
 
-import { getActiveLanguage } from '../i18n/core.js';
+import { fmt, getActiveLanguage, t } from '../i18n/core.js';
 
 export interface AuthUser {
   id?: string;
@@ -106,7 +106,7 @@ async function requestJson<T>(
         error:
           errObj?.error ??
           errObj?.message ??
-          `Request failed with status ${res.status}`,
+          fmt('WEB_MISC_ERR_HTTP_STATUS', { status: res.status }),
       };
     }
     return {
@@ -118,7 +118,7 @@ async function requestJson<T>(
     return {
       ok: false,
       status: 0,
-      error: err instanceof Error ? err.message : 'Network error',
+      error: err instanceof Error ? err.message : t('WEB_MISC_ERR_NETWORK'),
     };
   }
 }
@@ -151,7 +151,7 @@ export async function fetchItemMatches(
 ): Promise<WowheadItemMatch[]> {
   const params = new URLSearchParams({ q: name, flavor, locale });
   const res = await requestJson<{ items: WowheadItemMatch[] }>(`/api/items/search?${params}`, { signal });
-  if (!res.ok) throw new Error('Wowhead name lookup is unavailable.');
+  if (!res.ok) throw new Error(t('WEB_MISC_ERR_WOWHEAD_LOOKUP'));
   return res.data?.items ?? [];
 }
 
@@ -269,7 +269,7 @@ export async function createCustomCharacter(
       body: JSON.stringify(input),
     },
   );
-  return requireData(res, 'Failed to create custom character.');
+  return requireData(res, t('WEB_MISC_ERR_CREATE_CHARACTER'));
 }
 
 export async function deleteCustomCharacter(
@@ -282,7 +282,7 @@ export async function deleteCustomCharacter(
     },
   );
   if (!res.ok) {
-    throw new Error(res.error ?? 'Failed to delete custom character.');
+    throw new Error(res.error ?? t('WEB_MISC_ERR_DELETE_CHARACTER'));
   }
   return { ok: res.data?.ok ?? true };
 }
@@ -293,7 +293,7 @@ export async function fetchPreferences(): Promise<{
   const res = await requestJson<{ preferences: UserPreferences }>(
     '/api/preferences',
   );
-  return requireData(res, 'Failed to fetch preferences.');
+  return requireData(res, t('WEB_MISC_ERR_FETCH_PREFERENCES'));
 }
 
 export async function savePreferences(
@@ -306,7 +306,7 @@ export async function savePreferences(
       body: JSON.stringify(input),
     },
   );
-  return requireData(res, 'Failed to save preferences.');
+  return requireData(res, t('WEB_MISC_ERR_SAVE_PREFERENCES'));
 }
 
 export async function fetchNotifications(): Promise<
@@ -376,7 +376,7 @@ export async function sendTestEmail(input?: {
       typeof parsed?.error === 'string'
         ? parsed.error
         : !res.ok
-          ? (message ?? `Request failed with status ${res.status}`)
+          ? (message ?? fmt('WEB_MISC_ERR_HTTP_STATUS', { status: res.status }))
           : undefined;
     return {
       ok: typeof parsed?.ok === 'boolean' ? parsed.ok : res.ok,
@@ -392,7 +392,7 @@ export async function sendTestEmail(input?: {
       sent: false,
       configured: false,
       provider: 'unknown',
-      error: err instanceof Error ? err.message : 'Network error',
+      error: err instanceof Error ? err.message : t('WEB_MISC_ERR_NETWORK'),
     };
   }
 }

@@ -1,3 +1,4 @@
+import { t } from '../i18n/core.js';
 import type { FactionPartition, FlavorConfig } from '@marketsync/shared';
 
 // Market selection model shared by the desktop and mobile layouts.
@@ -64,9 +65,9 @@ export function initialHomeFaction(
 
 /** Label for the partition selector under the faction switch. */
 export function partitionSelectorLabel(partitionType: FlavorConfig['partitionType']): string {
-  if (partitionType === 'ruleset') return 'Playstyle';
-  if (partitionType === 'region') return 'Region';
-  return 'Realm';
+  if (partitionType === 'ruleset') return t('WEB_MISC_PARTITION_PLAYSTYLE');
+  if (partitionType === 'region') return t('THEME_PARTITION_REGION');
+  return t('THEME_PARTITION_REALM');
 }
 
 export interface MarketChoice {
@@ -76,15 +77,16 @@ export interface MarketChoice {
   label: string;
 }
 
-const SHARED_LABELS: Record<string, string> = {
-  Neutral: 'Neutral AH',
-  CrossFaction: 'Cross-faction AH',
-  Commodities: 'Region commodities',
-};
+function sharedLabel(market: string): string | undefined {
+  if (market === 'Neutral') return t('MARKET_NEUTRAL_AH');
+  if (market === 'CrossFaction') return t('WEB_MISC_MARKET_CROSS_FACTION_SHORT');
+  if (market === 'Commodities') return t('MARKET_REGION_COMMODITIES');
+  return undefined;
+}
 
 export function marketLabel(market: FactionPartition): string {
-  if (isHomeFaction(market)) return `${market} AH`;
-  return SHARED_LABELS[market] ?? market;
+  if (isHomeFaction(market)) return market === 'Alliance' ? t('MARKET_ALLIANCE_AH') : t('MARKET_HORDE_AH');
+  return sharedLabel(market) ?? market;
 }
 
 /**

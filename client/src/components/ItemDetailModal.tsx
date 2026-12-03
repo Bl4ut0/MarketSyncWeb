@@ -16,7 +16,7 @@ import type { MarketStats } from '../lib/marketStats.js';
 import { ItemTooltip, useItemTooltip } from './ItemTooltip.js';
 import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
 import { describeVolatility, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
-import { fmt, t, useLanguage } from '../i18n/index.js';
+import { fmt, getActiveLanguage, t, useLanguage } from '../i18n/index.js';
 import {
   formatInt,
   formatPercent,
@@ -165,7 +165,7 @@ export function ItemDetailModal({
             size="lg"
           />
           <div>
-            {showAnalyticsTitle && <div id="item-analytics-label" className="ms-detail-analytics-label">MarketSync analytics</div>}
+            {showAnalyticsTitle && <div id="item-analytics-label" className="ms-detail-analytics-label">{t('DETAIL_MS_ANALYTICS')}</div>}
             <h2
               id="item-detail-title"
               className={`ms-detail-title ms-quality-text-${item.quality}`}
@@ -195,7 +195,7 @@ export function ItemDetailModal({
               <span>
                 {localizeFlavorShort(flavor)} / {localizePartitionLabel(partitionLabel || partitionKey)} / {localizeFactionName(faction)}
               </span>
-              <a className="ms-wowhead-link" href={getWowheadItemUrl(item.itemId, flavor, item.petSpeciesId, item.suffixId)}
+              <a className="ms-wowhead-link" href={getWowheadItemUrl(item.itemId, flavor, item.petSpeciesId, item.suffixId, getActiveLanguage())}
                 target="_blank" rel="noreferrer" data-disable-wowhead-tooltip="true">
                 {t('DETAIL_WOWHEAD_LINK')}
               </a>
@@ -306,7 +306,7 @@ export function ItemDetailModal({
             )}
           </dl>
           <p>{comparison.observations > 1
-            ? `${comparison.source === 'block' ? 'The block map percentage' : 'Price change'} compares the latest lowest unit price with the median of earlier observations.`
+            ? t(comparison.source === 'block' ? 'WEB_ITEM_BLOCK_COMPARE' : 'WEB_ITEM_PRICE_COMPARE')
             : t('AHJ_NEED_3_POINTS')}</p>
           {comparison.source === 'deals' && (
             <p><strong>{formatPercent(comparison.dealPctOfMedian, 0, false, lang)}</strong></p>
@@ -365,7 +365,7 @@ export function ItemDetailModal({
 
       {mobile && (
         <section ref={tooltipSection} className="ms-detail-tooltip" aria-labelledby="item-tooltip-heading">
-          <h3 id="item-tooltip-heading">Item tooltip</h3>
+          <h3 id="item-tooltip-heading">{t('WEB_ITEM_TOOLTIP_HEAD')}</h3>
           <ItemTooltip html={tooltip.html} loading={tooltip.loading} />
         </section>
       )}

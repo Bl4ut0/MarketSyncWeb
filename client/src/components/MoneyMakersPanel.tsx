@@ -8,7 +8,7 @@ import {
   toWowheadLocale,
   type FlavorId,
 } from '@marketsync/shared';
-import { fmt, t, useLanguage } from '../i18n/index.js';
+import { fmt, getActiveLanguage, t, useLanguage } from '../i18n/index.js';
 import { formatInt, formatPercent } from '../i18n/format.js';
 import {
   CRAFT_SALE_FEE,
@@ -40,46 +40,32 @@ import { CopperDisplay } from './CopperDisplay.js';
 
 type Section = 'best' | 'craft' | 'vendorCraft' | 'vendorFlip' | 'disenchant' | 'buyLow' | 'signals';
 
-const SECTIONS: { id: Section; label: string; blurb: string }[] = [
-  { id: 'best', label: 'Best Overall',
-    blurb: 'The most profitable single actions right now, across every method below.' },
-  { id: 'craft', label: 'Craft & Sell',
-    blurb: `Crafts that sell on the Auction House for more than their reagents cost, after the ${CRAFT_SALE_FEE}% cut. Reagents are bought at their lowest listing or from a vendor.` },
-  { id: 'vendorCraft', label: 'Vendor Crafts',
-    blurb: 'Crafts whose vendor sell price beats their bought reagent cost. Merchants pay instantly with no cut.' },
-  { id: 'vendorFlip', label: 'AH → Vendor',
-    blurb: 'Auctions listed below what a merchant pays for the item. Only items with a known vendor price (the recipe catalog) are checked.' },
-  { id: 'disenchant', label: 'Disenchant',
-    blurb: `Weapons and armor worth more as disenchanted materials, sold after the ${CRAFT_SALE_FEE}% cut. Each disenchant gives one result: every card lists each possible result with its chance and profit, the worst and best case, and the chance of any profit; the headline is the expected profit. Uses the addon's disenchant tables (Classic and TBC; Forever uses the Classic table); unlisted materials count as zero.` },
-  { id: 'buyLow', label: 'Buy Low',
-    blurb: `Steady items listed well under their normal (median) price for this window. Resale is assumed at the median after the ${CRAFT_SALE_FEE}% cut.` },
-  { id: 'signals', label: 'Market Signals',
-    blurb: 'Buy, sell or avoid, judged against each item\'s normal (median) price. This is a return-to-normal estimate, not a demand forecast.' },
-];
+/** Revenue and cost captions for an opportunity card. Read at render time so they follow the language. */
+function revenueLabel(kind: OpportunityKind): string {
+  switch (kind) {
+    case 'craft': return fmt('WEB_MM_REV_CRAFT', { fee: CRAFT_SALE_FEE });
+    case 'vendorCraft':
+    case 'vendorFlip': return t('WEB_MM_REV_VENDOR');
+    case 'disenchant': return fmt('WEB_MM_REV_DISENCHANT', { fee: CRAFT_SALE_FEE });
+    case 'buyLow': return fmt('WEB_MM_REV_BUY_LOW', { fee: CRAFT_SALE_FEE });
+  }
+}
 
-const KIND_LABELS: Record<OpportunityKind, string> = {
-  craft: 'Craft & Sell',
-  vendorCraft: 'Vendor Craft',
-  vendorFlip: 'AH → Vendor',
-  disenchant: 'Disenchant',
-  buyLow: 'Buy Low',
-};
+function costLabel(kind: OpportunityKind): string {
+  switch (kind) {
+    case 'craft':
+    case 'vendorCraft': return t('PROF_REAGENTS');
+    case 'vendorFlip':
+    case 'buyLow': return t('WEB_MM_COST_BUY');
+    case 'disenchant': return t('WEB_MM_COST_BUY_ITEM');
+  }
+}
 
-const REVENUE_LABELS: Record<OpportunityKind, string> = {
-  craft: `Sells for (−${CRAFT_SALE_FEE}%)`,
-  vendorCraft: 'Vendor pays',
-  vendorFlip: 'Vendor pays',
-  disenchant: `Materials (−${CRAFT_SALE_FEE}%)`,
-  buyLow: `Resell at median (−${CRAFT_SALE_FEE}%)`,
-};
-
-const COST_LABELS: Record<OpportunityKind, string> = {
-  craft: 'Reagents',
-  vendorCraft: 'Reagents',
-  vendorFlip: 'Buy',
-  disenchant: 'Buy item',
-  buyLow: 'Buy',
-};
+function signalLabel(kind: MarketSignal['kind']): string {
+  if (kind === 'buy') return t('WEB_MM_SIGNAL_BUY');
+  if (kind === 'sell') return t('WEB_MM_SIGNAL_SELL');
+  return t('WEB_MM_SIGNAL_AVOID');
+}
 
 const QUALITY_COLORS: Record<number, string> = {
   0: '#9d9d9d', 1: '#f0f4fa', 2: '#1eff00', 3: '#4da3ff', 4: '#c668ff', 5: '#ff9429', 6: '#e6cc80', 7: '#00ccff',
@@ -120,13 +106,13 @@ export function MoneyMakersPanel({
 }: MoneyMakersPanelProps) {
   const lang = useLanguage();
   const localizedSections = useMemo(() => ([
-    { id: 'best' as const, label: t('DEAL_ALL_SECTORS'), blurb: t('MS_TITLE') },
-    { id: 'craft' as const, label: t('DEAL_KIND_CRAFT'), blurb: t('CHR_AH_SALE_MODE') },
-    { id: 'vendorCraft' as const, label: t('DEAL_KIND_VENDOR_SHUFFLE'), blurb: t('CHR_VENDOR_MODE') },
-    { id: 'vendorFlip' as const, label: t('DEAL_KIND_VENDOR_FLIP'), blurb: t('CHR_VENDOR_MODE') },
-    { id: 'disenchant' as const, label: t('DEAL_KIND_DISENCHANT'), blurb: t('MM_SECTION_DISENCHANT') },
-    { id: 'buyLow' as const, label: t('DEAL_KIND_UNDERPRICED'), blurb: t('MM_SECTION_ARBITRAGE') },
-    { id: 'signals' as const, label: t('DEAL_COL_SIGNAL'), blurb: t('MM_SECTION_ARBITRAGE') },
+    { id: 'best' as const, label: t('DEAL_ALL_SECTORS'), blurb: t('WEB_MM_BLURB_BEST') },
+    { id: 'craft' as const, label: t('DEAL_KIND_CRAFT'), blurb: fmt('WEB_MM_BLURB_CRAFT', { fee: CRAFT_SALE_FEE }) },
+    { id: 'vendorCraft' as const, label: t('DEAL_KIND_VENDOR_SHUFFLE'), blurb: t('WEB_MM_BLURB_VENDOR_CRAFT') },
+    { id: 'vendorFlip' as const, label: t('DEAL_KIND_VENDOR_FLIP'), blurb: t('WEB_MM_BLURB_VENDOR_FLIP') },
+    { id: 'disenchant' as const, label: t('DEAL_KIND_DISENCHANT'), blurb: fmt('WEB_MM_BLURB_DISENCHANT', { fee: CRAFT_SALE_FEE }) },
+    { id: 'buyLow' as const, label: t('DEAL_KIND_UNDERPRICED'), blurb: fmt('WEB_MM_BLURB_BUY_LOW', { fee: CRAFT_SALE_FEE }) },
+    { id: 'signals' as const, label: t('DEAL_COL_SIGNAL'), blurb: t('WEB_MM_BLURB_SIGNALS') },
   ]), [lang]);
   const [section, setSection] = useState<Section>('best');
   const [profession, setProfession] = useState<number | 'all'>('all');
@@ -188,9 +174,9 @@ export function MoneyMakersPanel({
       if (o.profession !== undefined) counts.set(o.profession, (counts.get(o.profession) ?? 0) + 1);
     }
     return [...counts.entries()]
-      .map(([id, count]) => ({ id, count, name: professionNames.get(id) ?? `Profession ${id}` }))
+      .map(([id, count]) => ({ id, count, name: professionNames.get(id) ?? fmt('WEB_MM_PROFESSION_ID', { id }) }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [usesProfessions, lists, section, professionNames]);
+  }, [usesProfessions, lists, section, professionNames, lang]);
 
   const visible: Opportunity[] = useMemo(() => {
     if (section === 'signals') return [];
@@ -238,7 +224,6 @@ export function MoneyMakersPanel({
   const loadingPrices = Boolean(path) && !quotes && !quoteError;
   const needsCatalog = section === 'craft' || section === 'vendorCraft' || section === 'vendorFlip';
   const needsAnalytics = section === 'buyLow' || section === 'signals';
-  const active = SECTIONS.find((s) => s.id === section)!;
 
   const materialName = (id: number) =>
     (needsLocalizedName && getCachedWowheadTooltipMeta(id, flavor, lang)?.name)
@@ -261,7 +246,7 @@ export function MoneyMakersPanel({
                 {displayName}
               </button>
             ) : (
-              <a className="ms-mm-name" style={{ color }} href={getWowheadItemUrl(o.itemId, flavor)}
+              <a className="ms-mm-name" style={{ color }} href={getWowheadItemUrl(o.itemId, flavor, undefined, undefined, getActiveLanguage())}
                 target="_blank" rel="noopener noreferrer">
                 {displayName}
               </a>
@@ -314,8 +299,8 @@ export function MoneyMakersPanel({
           </span>
         )}
         <dl className="ms-mm-facts">
-          <div><dt>{COST_LABELS[o.kind]}</dt><dd><Money value={o.cost} /></dd></div>
-          <div><dt>{REVENUE_LABELS[o.kind]}</dt><dd><Money value={o.revenue} /></dd></div>
+          <div><dt>{costLabel(o.kind)}</dt><dd><Money value={o.cost} /></dd></div>
+          <div><dt>{revenueLabel(o.kind)}</dt><dd><Money value={o.revenue} /></dd></div>
           {o.supply !== undefined && <div><dt>{t('INSIGHTS_COL_LISTED')}</dt><dd>{formatInt(o.supply, lang)}</dd></div>}
           {(() => {
             const stat = marketStats?.[o.itemId];
@@ -332,9 +317,9 @@ export function MoneyMakersPanel({
             );
           })()}
           {o.estimate && o.estimate.output > 1 && (
-            <div><dt>Yield</dt><dd>
+            <div><dt>{t('WEB_MM_YIELD')}</dt><dd>
               {o.estimate.range
-                ? `${o.estimate.range.outputMin}–${o.estimate.range.outputMax} (avg ${o.estimate.output})`
+                ? fmt('WEB_MM_YIELD_RANGE', { min: o.estimate.range.outputMin, max: o.estimate.range.outputMax, avg: o.estimate.output })
                 : formatInt(o.estimate.output, lang)}
             </dd></div>
           )}
@@ -342,7 +327,7 @@ export function MoneyMakersPanel({
         {o.outcomes && o.outcomes.length > 0 ? (
           <table className="ms-mm-outcomes" data-testid="mm-disenchant-outcomes">
             <thead>
-              <tr><th>%</th><th>{t('AH_COL_ITEM')}</th><th>{t('DEAL_ALL_SECTORS')}</th></tr>
+              <tr><th>%</th><th>{t('AH_COL_ITEM')}</th><th>{t('WEB_MM_COL_PROFIT')}</th></tr>
             </thead>
             <tbody>
               {o.outcomes.map((x, i) => (
@@ -386,7 +371,7 @@ export function MoneyMakersPanel({
             <button type="button" className="ms-mm-name" style={{ color }} onClick={() => onSelectItem(row)}>
               {(needsLocalizedName && getCachedWowheadTooltipMeta(row.itemId, flavor, lang)?.name) || row.name}
             </button>
-            <span className={`ms-mm-signal is-${s.kind}`}>{s.kind.toUpperCase()}</span>
+            <span className={`ms-mm-signal is-${s.kind}`}>{signalLabel(s.kind).toUpperCase()}</span>
           </div>
         </header>
         <p className="ms-mm-reason">{s.reason}</p>
@@ -440,7 +425,7 @@ export function MoneyMakersPanel({
           );
         })}
       </div>
-      <p className="ms-mm-blurb">{localizedSections.find((s) => s.id === section)?.blurb ?? active.blurb}</p>
+      <p className="ms-mm-blurb">{localizedSections.find((s) => s.id === section)?.blurb}</p>
       {(section === 'disenchant' || section === 'best') && isDisenchantTableApproximate(flavor) && (
         <p className="ms-mm-warning" role="note" data-testid="mm-approx-disenchant">
           <strong>{t('MM_SECTION_DISENCHANT')}:</strong> {APPROXIMATE_DISENCHANT_NOTICE}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import {
   ALERT_CONDITIONS,
   FLAVORS,
@@ -58,67 +58,18 @@ interface AlertsPanelProps {
 }
 
 interface ConditionMeta {
-  label: string;
-  badge: string;
   operator: '≤' | '≥';
   kind: 'price' | 'qty' | 'velocity';
-  inputLabel: string;
-  placeholder: string;
-  helperText: string;
+  helperKey: Parameters<typeof t>[0];
   defaultInput: string;
 }
 
 const CONDITION_META: Record<AlertCondition, ConditionMeta> = {
-  below: {
-    label: 'Price Drop ≤ (Buy / Put)',
-    badge: 'Put',
-    operator: '≤',
-    kind: 'price',
-    inputLabel: 'Target Max Price',
-    placeholder: '4g 50s, 450s, or 4.5',
-    helperText: 'Supports copper/gold strings (4g 50s, 450s) or decimal gold (4.5 = 4g 50s).',
-    defaultInput: '10g 00s',
-  },
-  above: {
-    label: 'Price Spike ≥ (Sell / Call)',
-    badge: 'Call',
-    operator: '≥',
-    kind: 'price',
-    inputLabel: 'Target Min Price',
-    placeholder: '25g, 4g 50s, or 25.5',
-    helperText: 'Supports copper/gold strings (25g, 4g 50s) or decimal gold (25.5 = 25g 50s).',
-    defaultInput: '25g 00s',
-  },
-  qty_below: {
-    label: 'Supply Squeeze ≤ (Qty)',
-    badge: 'Supply-',
-    operator: '≤',
-    kind: 'qty',
-    inputLabel: 'Max Supply (Qty)',
-    placeholder: 'e.g. 25',
-    helperText: 'Triggers when total auction quantity falls at or below this unit count.',
-    defaultInput: '25',
-  },
-  qty_above: {
-    label: 'Supply Flood ≥ (Qty)',
-    badge: 'Supply+',
-    operator: '≥',
-    kind: 'qty',
-    inputLabel: 'Min Supply (Qty)',
-    placeholder: 'e.g. 500',
-    helperText: 'Triggers when total auction quantity reaches or exceeds this unit count.',
-    defaultInput: '500',
-  },
-  sales_above: {
-    label: 'Sales Velocity ≥ (Units/Day)',
-    badge: 'Velocity+',
-    operator: '≥',
-    kind: 'velocity',
-    inputLabel: 'Min Velocity (Units/Day)',
-    placeholder: 'e.g. 12.5',
-    helperText: 'Triggers when estimated units sold per day reaches or exceeds this rate.',
-    defaultInput: '10',
-  },
+  below: { operator: '≤', kind: 'price', helperKey: 'WEB_ALERT_HELP_BELOW', defaultInput: '10g 00s' },
+  above: { operator: '≥', kind: 'price', helperKey: 'WEB_ALERT_HELP_ABOVE', defaultInput: '25g 00s' },
+  qty_below: { operator: '≤', kind: 'qty', helperKey: 'WEB_ALERT_HELP_QTY_BELOW', defaultInput: '25' },
+  qty_above: { operator: '≥', kind: 'qty', helperKey: 'WEB_ALERT_HELP_QTY_ABOVE', defaultInput: '500' },
+  sales_above: { operator: '≥', kind: 'velocity', helperKey: 'WEB_ALERT_HELP_SALES', defaultInput: '10' },
 };
 
 const COND_SHORT_KEY: Record<AlertCondition, 'DEAL_COND_BELOW_SHORT' | 'DEAL_COND_ABOVE_SHORT' | 'DEAL_COND_QTY_BELOW_SHORT' | 'DEAL_COND_QTY_ABOVE_SHORT' | 'DEAL_COND_SALES_SHORT'> = {
@@ -185,6 +136,13 @@ function formatCharacterLabel(char: LinkedCharacter): string {
     return `${char.name} ${char.surname}`;
   }
   return char.realmSlug ? `${char.name} — ${char.realmSlug}` : char.name;
+}
+
+/** Translated sentence with React nodes in place of {name} placeholders. */
+function Rich({ id, values }: { id: Parameters<typeof fmt>[0]; values: Record<string, ReactNode> }) {
+  const names = Object.keys(values);
+  const marked = fmt(id, Object.fromEntries(names.map((name, i) => [name, `\u0000${i}\u0000`])));
+  return <>{marked.split(/\u0000(\d+)\u0000/).map((part, i) => (i % 2 ? <Fragment key={i}>{values[names[Number(part)] ?? '']}</Fragment> : part))}</>;
 }
 
 function formatMetric(value: number, lang?: Parameters<typeof formatInt>[1]): string {
@@ -366,30 +324,30 @@ export function AlertsPanel({
           tone: 'info',
           text:
             res.message ??
-            `Test email sent via ${res.provider}. Check your inbox.`,
+            fmt('WEB_ALERT_TEST_SENT', { provider: res.provider }),
         });
       } else if (!res.configured) {
         setTestEmailNotice({
           tone: 'info',
           text:
             res.message ??
-            'Email delivery provider is not configured yet (awaiting domain setup). Live emails are paused, while "Preview Email Template ↗" renders the live HTML template right now.',
+            fmt('WEB_ALERT_TEST_NOT_CONFIGURED', { preview: t('DEAL_PREVIEW_EMAIL') }),
         });
       } else if (!res.ok) {
         setTestEmailNotice({
           tone: 'error',
-          text: res.error ?? res.message ?? 'Failed to send test email.',
+          text: res.error ?? res.message ?? t('ACC_FAILED_TEST_EMAIL'),
         });
       } else {
         setTestEmailNotice({
           tone: 'info',
-          text: res.message ?? 'Test email request processed.',
+          text: res.message ?? t('WEB_ALERT_TEST_PROCESSED'),
         });
       }
     } catch (err) {
       setTestEmailNotice({
         tone: 'error',
-        text: err instanceof Error ? err.message : 'Failed to send test email.',
+        text: err instanceof Error ? err.message : t('ACC_FAILED_TEST_EMAIL'),
       });
     } finally {
       setSendingTestEmail(false);
@@ -417,7 +375,7 @@ export function AlertsPanel({
     try {
       canonicalKey = normalizeItemKey(itemKeyInput.trim()).canonicalKey;
     } catch {
-      setFormError('Invalid Item ID or key (e.g. 13468 or 82800:1125)');
+      setFormError(t('WEB_ALERT_ERR_ITEM_KEY'));
       return;
     }
 
@@ -471,7 +429,7 @@ export function AlertsPanel({
 
     const trimmedName = charName.trim();
     if (!trimmedName) {
-      setCustomCharError('Character name is required.');
+      setCustomCharError(t('WEB_ALERT_ERR_NAME_REQUIRED'));
       return;
     }
 
@@ -498,7 +456,7 @@ export function AlertsPanel({
       setShowCustomCharForm(false);
     } catch (err) {
       setCustomCharError(
-        err instanceof Error ? err.message : 'Failed to add custom character.',
+        err instanceof Error ? err.message : t('WEB_ALERT_ERR_ADD_CHAR'),
       );
     } finally {
       setSavingCustomChar(false);
@@ -512,15 +470,15 @@ export function AlertsPanel({
     <section
       className="ms-panel ms-alerts-panel"
       data-testid="alerts-panel"
-      aria-label="Alerts and Notifications"
+      aria-label={t('WEB_ALERT_ARIA_PANEL')}
     >
       <div className="ms-panel-header">
         <div>
-          <h2 className="ms-panel-title">Market Alerts &amp; Battle.net Account</h2>
+          <h2 className="ms-panel-title">{t('WEB_ALERT_TITLE')}</h2>
           <p className="ms-muted">
             {isPersistent
-              ? 'Select or add characters, configure price/supply/velocity triggers, and manage on-site + email notifications.'
-              : 'Running in Zero-DB / Cloudflare Worker mode. Auction browsing and !MS1! shopping lists remain fully active; OAuth and server-side alerts require self-hosted mode.'}
+              ? t('WEB_ALERT_SUB_PERSISTENT')
+              : t('WEB_ALERT_SUB_SERVERLESS')}
           </p>
         </div>
         {isPersistent && isLoggedIn && (
@@ -530,7 +488,7 @@ export function AlertsPanel({
             data-testid="alerts-evaluate-btn"
             onClick={() => void onEvaluateNow()}
           >
-            Evaluate Alerts Now
+            {t('WEB_ALERT_BTN_EVALUATE')}
           </button>
         )}
       </div>
@@ -544,10 +502,8 @@ export function AlertsPanel({
       {!isPersistent && (
         <div className="ms-empty-box">
           <p>
-            <strong>Serverless Mode ({capabilities.mode}):</strong> Server-side
-            OAuth, linked characters, and email notifications are disabled on
-            this deployment. Use local Shopping Lists &amp; <code>!MS1!</code>{' '}
-            export without any account required.
+            <strong>{fmt('WEB_ALERT_SERVERLESS_LABEL', { mode: capabilities.mode })}</strong>{' '}
+            <Rich id="WEB_ALERT_SERVERLESS_BODY" values={{ code: <code>!MS1!</code> }} />
           </p>
         </div>
       )}
@@ -556,7 +512,7 @@ export function AlertsPanel({
         {/* Linked & Custom Characters Card */}
         <div className="ms-subpanel">
           <div className="ms-panel-header" style={{ alignItems: 'center' }}>
-            <h3>Linked Battle.net Characters</h3>
+            <h3>{t('WEB_ALERT_LINKED_CHARS')}</h3>
             {isPersistent && isLoggedIn && (
               <button
                 type="button"
@@ -564,7 +520,7 @@ export function AlertsPanel({
                 data-testid="toggle-custom-char-form-btn"
                 onClick={handleToggleCustomCharForm}
               >
-                {showCustomCharForm ? 'Cancel' : '+ Add Custom Character'}
+                {showCustomCharForm ? t('WEB_ALERT_BTN_CANCEL') : t('WEB_ALERT_BTN_ADD_CUSTOM')}
               </button>
             )}
           </div>
@@ -576,7 +532,7 @@ export function AlertsPanel({
               data-testid="custom-char-form"
             >
               <div className="ms-field-group">
-                <label htmlFor="custom-char-flavor">Flavor</label>
+                <label htmlFor="custom-char-flavor">{t('WEB_ALERT_LABEL_FLAVOR')}</label>
                 <select
                   id="custom-char-flavor"
                   className="ms-select"
@@ -594,7 +550,7 @@ export function AlertsPanel({
               </div>
 
               <div className="ms-field-group">
-                <label htmlFor="custom-char-faction">Faction</label>
+                <label htmlFor="custom-char-faction">{t('WEB_ALERT_LABEL_FACTION')}</label>
                 <select
                   id="custom-char-faction"
                   className="ms-select"
@@ -605,19 +561,19 @@ export function AlertsPanel({
                     )
                   }
                 >
-                  <option value="Alliance">Alliance</option>
-                  <option value="Horde">Horde</option>
+                  <option value="Alliance">{t('HELP_FACTION_ALLIANCE')}</option>
+                  <option value="Horde">{t('HELP_FACTION_HORDE')}</option>
                 </select>
               </div>
 
               <div className="ms-field-group">
-                <label htmlFor="custom-char-partition">Realm / Ruleset</label>
+                <label htmlFor="custom-char-partition">{t('WEB_ALERT_LABEL_REALM_RULESET')}</label>
                 <input
                   id="custom-char-partition"
                   type="text"
                   list="ms-custom-char-partitions"
                   className="ms-input"
-                  placeholder="e.g. pvp or nightslayer"
+                  placeholder={t('WEB_ALERT_PH_PARTITION')}
                   value={charPartition}
                   onChange={(e) => setCharPartition(e.target.value)}
                 />
@@ -631,13 +587,13 @@ export function AlertsPanel({
               </div>
 
               <div className="ms-field-group">
-                <label htmlFor="custom-char-race">Race</label>
+                <label htmlFor="custom-char-race">{t('WEB_ALERT_LABEL_RACE')}</label>
                 <input
                   id="custom-char-race"
                   type="text"
                   list="ms-custom-char-races"
                   className="ms-input"
-                  placeholder="Optional"
+                  placeholder={t('WEB_ALERT_OPTIONAL')}
                   value={charRace}
                   onChange={(e) => setCharRace(e.target.value)}
                 />
@@ -649,14 +605,14 @@ export function AlertsPanel({
               </div>
 
               <div className="ms-field-group">
-                <label htmlFor="custom-char-class">Class</label>
+                <label htmlFor="custom-char-class">{t('WEB_ALERT_LABEL_CLASS')}</label>
                 <select
                   id="custom-char-class"
                   className="ms-select"
                   value={charClass}
                   onChange={(e) => setCharClass(e.target.value)}
                 >
-                  <option value="">Optional</option>
+                  <option value="">{t('WEB_ALERT_OPTIONAL')}</option>
                   {WOW_CLASSES.map((cls) => (
                     <option key={cls} value={cls}>
                       {cls}
@@ -666,12 +622,12 @@ export function AlertsPanel({
               </div>
 
               <div className="ms-field-group">
-                <label htmlFor="custom-char-name">Name</label>
+                <label htmlFor="custom-char-name">{t('AH_NAME')}</label>
                 <input
                   id="custom-char-name"
                   type="text"
                   className="ms-input"
-                  placeholder="Character name"
+                  placeholder={t('WEB_ALERT_PH_CHAR_NAME')}
                   value={charName}
                   onChange={(e) => setCharName(e.target.value)}
                   maxLength={24}
@@ -686,7 +642,7 @@ export function AlertsPanel({
                   data-testid="create-custom-char-btn"
                   disabled={savingCustomChar}
                 >
-                  {savingCustomChar ? 'Adding…' : 'Save Character'}
+                  {savingCustomChar ? t('WEB_ALERT_BTN_ADDING') : t('WEB_ALERT_BTN_SAVE_CHAR')}
                 </button>
               </div>
 
@@ -706,13 +662,12 @@ export function AlertsPanel({
             {!isLoggedIn ? (
               <p className="ms-muted">
                 {capabilities.oauth
-                  ? 'Sign in with Battle.net in the top bar to link Forever, Classic, and Retail characters.'
-                  : 'Battle.net OAuth is not configured on this server.'}
+                  ? t('WEB_ALERT_SIGN_IN_HINT')
+                  : t('WEB_ALERT_OAUTH_MISSING')}
               </p>
             ) : characters.length === 0 ? (
               <p className="ms-muted">
-                No WoW characters returned for this Battle.net account yet. Add a
-                custom character above to track your preferred market.
+                {t('WEB_ALERT_NO_CHARACTERS')}
               </p>
             ) : (
               <ul className="ms-char-list">
@@ -739,7 +694,7 @@ export function AlertsPanel({
                         type="button"
                         onClick={() => void onSelectCharacter(ch)}
                         aria-pressed={isActiveChar}
-                        title="Select character to switch Flavor, Partition, and Faction"
+                        title={t('WEB_ALERT_TITLE_SELECT_CHAR')}
                         style={{
                           background: 'transparent',
                           border: 0,
@@ -760,10 +715,10 @@ export function AlertsPanel({
                         </div>
                       </button>
                       <div className="ms-inline-row">
-                        {isActiveChar && <span className="ms-badge">Active</span>}
-                        {isCustom && <span className="ms-badge">Custom</span>}
+                        {isActiveChar && <span className="ms-badge">{t('AHJ_ACTIVE')}</span>}
+                        {isCustom && <span className="ms-badge">{t('GLS_BADGE_CUSTOM')}</span>}
                         <span className="ms-badge">
-                          {ch.level ? `Lv ${ch.level}` : ch.region.toUpperCase()}
+                          {ch.level ? fmt('WEB_ALERT_LEVEL', { level: ch.level }) : ch.region.toUpperCase()}
                           {ch.className ? ` ${ch.className}` : ''}
                         </span>
                         {isCustom && (
@@ -772,10 +727,10 @@ export function AlertsPanel({
                             className="ms-btn ms-btn-danger ms-btn-xs"
                             data-testid={`delete-custom-char-${ch.id}`}
                             disabled={!isPersistent || !isLoggedIn}
-                            aria-label={`Delete custom character ${ch.name}`}
+                            aria-label={fmt('WEB_ALERT_ARIA_DELETE_CHAR', { name: ch.name })}
                             onClick={() => void onDeleteCharacter(ch.id)}
                           >
-                            Delete
+                            {t('GM_BTN_DELETE')}
                           </button>
                         )}
                       </div>
@@ -1002,7 +957,7 @@ export function AlertsPanel({
             </button>
           </div>
         </form>
-        <p className="ms-muted">{condMeta.helperText}</p>
+        <p className="ms-muted">{t(condMeta.helperKey)}</p>
         {formError && (
           <p className="ms-alert-inline" role="alert">
             {formError}

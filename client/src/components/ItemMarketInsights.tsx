@@ -132,12 +132,12 @@ export function ItemMarketInsights({
 
       {recipes && recipes.making.length > 0 && (
         <div className="ms-item-insights-recipes">
-          <h3>Made by</h3>
+          <h3>{t('WEB_ITEM_MADE_BY')}</h3>
           <ul>
             {recipes.making.map((e) => (
               <li key={e.recipe.id}>
                 <span>{e.recipe.name} <small>({professionName(e.recipe.profession)})</small></span>
-                <span>{e.cost === null ? <span className="ms-muted">unpriced</span> : <>cost <Money value={e.cost} /></>}</span>
+                <span>{e.cost === null ? <span className="ms-muted">{t('WEB_ITEM_UNPRICED')}</span> : <>{t('WEB_ITEM_COST')} <Money value={e.cost} /></>}</span>
               </li>
             ))}
           </ul>
@@ -146,7 +146,7 @@ export function ItemMarketInsights({
 
       {recipes && recipes.using.length > 0 && (
         <div className="ms-item-insights-recipes">
-          <h3>Used in {recipes.using.length} recipe{recipes.using.length === 1 ? '' : 's'}</h3>
+          <h3>{recipes.using.length === 1 ? fmt('WEB_ITEM_USED_IN_ONE', { count: recipes.using.length }) : fmt('WEB_ITEM_USED_IN_MANY', { count: recipes.using.length })}</h3>
           <ul>
             {recipes.using.slice(0, USED_IN_SHOWN).map(({ amount, estimate }) => (
               <li key={estimate.recipe.id}>
@@ -155,14 +155,14 @@ export function ItemMarketInsights({
                   {' '}<small>({professionName(estimate.recipe.profession)})</small>
                 </span>
                 <span className={estimate.profit === null ? 'ms-muted' : estimate.profit >= 0 ? 'is-up' : 'is-down'}>
-                  {estimate.profit === null ? 'unpriced' : <>{estimate.profit >= 0 ? '+' : ''}<Money value={estimate.profit} /></>}
+                  {estimate.profit === null ? t('WEB_ITEM_UNPRICED') : <>{estimate.profit >= 0 ? '+' : ''}<Money value={estimate.profit} /></>}
                 </span>
               </li>
             ))}
           </ul>
           <p className="ms-muted ms-item-insights-note">
-            Margin per craft at the lowest listings, after the {CRAFT_SALE_FEE}% cut, buying every reagent.
-            {recipes.using.length > USED_IN_SHOWN && ` Best ${USED_IN_SHOWN} shown.`}
+            {fmt('WEB_ITEM_MARGIN_NOTE', { fee: CRAFT_SALE_FEE })}
+            {recipes.using.length > USED_IN_SHOWN && ` ${fmt('WEB_ITEM_BEST_SHOWN', { count: USED_IN_SHOWN })}`}
           </p>
         </div>
       )}

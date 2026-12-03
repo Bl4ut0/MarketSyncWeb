@@ -32,7 +32,7 @@ import { describeVolatility, type ItemAnalyticsDetails } from '../lib/marketAnal
 import { describeSales, describeShelfTime, type MarketStats } from '../lib/marketStats.js';
 import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
 import { snapshotClient, type EnrichedAuctionRow } from '../lib/snapshotClient.js';
-import { fmt, t, useLanguage } from '../i18n/index.js';
+import { fmt, getActiveLanguage, t, useLanguage } from '../i18n/index.js';
 import {
   formatCaptureDate,
   formatInt,
@@ -229,7 +229,7 @@ export function ItemAnalyticsPage({
   const shelfText = describeShelfTime(analytics.throughput.shelfDays);
   const professionName = (id: number) => recipeCatalog?.professions.find((p) => p.id === id)?.name ?? '';
   const reagentName = (id: number) =>
-    recipeCatalog?.items[id] ?? craftQuotes?.[id]?.name ?? `Item #${id}`;
+    recipeCatalog?.items[id] ?? craftQuotes?.[id]?.name ?? fmt('WEB_ITEM_ITEM_NUMBER', { id });
 
   const copyDirectLink = () => {
     const absolute = `${window.location.origin}${detailsUrl}`;
@@ -358,7 +358,7 @@ export function ItemAnalyticsPage({
               )}
               <a
                 className="ms-wowhead-link"
-                href={getWowheadItemUrl(item.itemId, flavor, item.petSpeciesId, item.suffixId)}
+                href={getWowheadItemUrl(item.itemId, flavor, item.petSpeciesId, item.suffixId, getActiveLanguage())}
                 target="_blank"
                 rel="noreferrer"
                 data-disable-wowhead-tooltip="true"
@@ -561,52 +561,52 @@ export function ItemAnalyticsPage({
                     <dd><CopperDisplay copper={analytics.throughput.totalListedValue} /></dd>
                   </div>
                   <div>
-                    <dt>Listing Spread (Low → High)</dt>
+                    <dt>{t('WEB_ITEM_LISTING_SPREAD')}</dt>
                     <dd>
                       <CopperDisplay copper={analytics.pricing.spreadCopper} />
                       {' '}({analytics.pricing.spreadPct}%)
                     </dd>
                   </div>
                   <div>
-                    <dt>24h Availability</dt>
+                    <dt>{t('WEB_ITEM_AVAILABILITY_24H')}</dt>
                     <dd>
                       {analytics.throughput.presencePct !== null
                         ? `${analytics.throughput.presencePct}% (${analytics.throughput.presenceLabel})`
-                        : marketStats ? '—' : 'Loading…'}
+                        : marketStats ? '—' : t('WEB_ITEM_LOADING_ELLIPSIS')}
                     </dd>
                   </div>
                 </dl>
                 <p className="ms-muted ms-item-insights-note">
-                  Sales and restocks are estimated from quantity changes between consecutive hourly scans; cancelled or expired auctions look like sales.
+                  {t('WEB_ITEM_SALES_ESTIMATE_NOTE')}
                 </p>
               </div>
 
               <div>
-                <h4 className="ms-subhead">Flipping, Fees &amp; Reset Targets</h4>
+                <h4 className="ms-subhead">{t('WEB_ITEM_FLIP_HEAD')}</h4>
                 <dl className="ms-metric-list">
                   <div>
-                    <dt>Net Proceeds at Current Lowest</dt>
+                    <dt>{t('WEB_ITEM_NET_PROCEEDS')}</dt>
                     <dd><CopperDisplay copper={analytics.trading.netProceedsPerUnit} /></dd>
                   </div>
                   <div>
-                    <dt>Break-Even Resale Price</dt>
+                    <dt>{t('WEB_ITEM_BREAK_EVEN')}</dt>
                     <dd><CopperDisplay copper={analytics.trading.breakEvenPrice} /></dd>
                   </div>
                   <div>
-                    <dt>Resell at Median (Net)</dt>
+                    <dt>{t('WEB_ITEM_RESELL_MEDIAN_NET')}</dt>
                     <dd><CopperDisplay copper={analytics.trading.resellAtMedianNet} /></dd>
                   </div>
                   <div>
-                    <dt>Mean-Reversion Profit / Unit</dt>
+                    <dt>{t('WEB_ITEM_MEAN_REVERSION')}</dt>
                     <dd>
                       <SignedMoney value={analytics.trading.resellAtMedianProfit} />
                       {analytics.trading.resellAtMedianRoi !== null && (
-                        <span className="ms-muted"> ({analytics.trading.resellAtMedianRoi > 0 ? '+' : ''}{analytics.trading.resellAtMedianRoi}% ROI)</span>
+                        <span className="ms-muted"> {fmt('WEB_ITEM_ROI', { roi: `${analytics.trading.resellAtMedianRoi > 0 ? '+' : ''}${analytics.trading.resellAtMedianRoi}` })}</span>
                       )}
                     </dd>
                   </div>
                   <div>
-                    <dt>Est. Daily Flip Potential</dt>
+                    <dt>{t('WEB_ITEM_DAILY_FLIP')}</dt>
                     <dd>
                       {analytics.trading.estDailyFlipProfit !== null
                         ? <SignedMoney value={analytics.trading.estDailyFlipProfit} />
@@ -615,12 +615,12 @@ export function ItemAnalyticsPage({
                   </div>
                   {analytics.trading.vendorSellPrice !== null && (
                     <div>
-                      <dt>Vendor Sell Value</dt>
+                      <dt>{t('WEB_ITEM_VENDOR_SELL')}</dt>
                       <dd>
                         <CopperDisplay copper={analytics.trading.vendorSellPrice} />
                         {analytics.trading.vendorFlipProfit !== null && analytics.trading.vendorFlipProfit > 0 && (
                           <span className="ms-vendor-flip-tag">
-                            {' '}Vendor Flip +<CopperDisplay copper={analytics.trading.vendorFlipProfit} />
+                            {' '}{t('DEAL_KIND_VENDOR_FLIP')} +<CopperDisplay copper={analytics.trading.vendorFlipProfit} />
                           </span>
                         )}
                       </dd>
@@ -634,24 +634,24 @@ export function ItemAnalyticsPage({
           {/* Cross-Market Comparison & Neutral Arbitrage */}
           <div className="ms-panel ms-item-section-card" data-testid="item-market-insights">
             <div className="ms-section-head">
-              <h3>Every Market Comparison</h3>
+              <h3>{t('WEB_ITEM_EVERY_MARKET_COMPARE')}</h3>
               {analytics.markets.cheapest && analytics.markets.priciest && analytics.markets.rows.length > 1 && (
                 <span className="ms-muted ms-item-section-sub">
-                  Cheapest: {analytics.markets.cheapest.label} · Highest: {analytics.markets.priciest.label}
+                  {fmt('WEB_ITEM_CHEAPEST_HIGHEST', { cheapest: analytics.markets.cheapest.label, highest: analytics.markets.priciest.label })}
                 </span>
               )}
             </div>
 
             {analytics.markets.rows.length === 0 ? (
-              <p className="ms-muted">Loading prices across all markets in this snapshot…</p>
+              <p className="ms-muted">{t('WEB_ITEM_LOADING_MARKETS')}</p>
             ) : (
               <div className="ms-table-wrap">
                 <table className="ms-insights-table ms-item-markets-table">
                   <thead>
                     <tr>
-                      <th>Market</th>
-                      <th>Lowest</th>
-                      <th>vs Current</th>
+                      <th>{t('INSIGHTS_COL_MARKET')}</th>
+                      <th>{t('INSIGHTS_COL_LOWEST')}</th>
+                      <th>{t('WEB_ITEM_VS_CURRENT')}</th>
                       <th>{t('INSIGHTS_COL_LISTED')}</th>
                       <th>{t('DETAIL_LISTED_VALUE')}</th>
                       {onSwitchMarket && <th>{t('AH_COL_ACTIONS')}</th>}
@@ -708,7 +708,7 @@ export function ItemAnalyticsPage({
                         <strong>{localizeMarketLabel(marketLabel(route.partitionKey, route.buyFaction))}</strong> (<Money value={route.buyPrice} />) → <strong>{localizeMarketLabel(route.sellFaction)}</strong> (<Money value={route.sellPrice} />)
                       </span>
                       <span className="is-up">
-                        <strong>+<Money value={route.profitPerUnit} /></strong> / unit ({route.roi}% ROI)
+                        <strong>+<Money value={route.profitPerUnit} /></strong> {fmt('WEB_ITEM_PER_UNIT_ROI', { roi: route.roi })}
                       </span>
                     </li>
                   ))}
@@ -719,11 +719,11 @@ export function ItemAnalyticsPage({
         </div>
 
         {/* Right Contextual Column */}
-        <aside className="ms-item-page-side" aria-label="Item reference and professions">
+        <aside className="ms-item-page-side" aria-label={t('WEB_ITEM_SIDE_ARIA')}>
           {/* In-Game Tooltip */}
           <div className="ms-panel ms-item-section-card">
             <div className="ms-section-head">
-              <h3>In-Game Tooltip</h3>
+              <h3>{t('WEB_ITEM_IN_GAME_TOOLTIP')}</h3>
             </div>
             <ItemTooltip html={tooltip.html} loading={tooltip.loading} />
           </div>
@@ -732,7 +732,7 @@ export function ItemAnalyticsPage({
           {analytics.disenchant && (
             <div className="ms-panel ms-item-section-card" data-testid="item-disenchant-card">
               <div className="ms-section-head">
-                <h3>Disenchant Value</h3>
+                <h3>{t('WEB_ITEM_DISENCHANT_VALUE')}</h3>
                 {analytics.disenchant.pricedMaterials > 0 && (
                   <span className={analytics.disenchant.expectedProfit >= 0 ? 'is-up' : 'is-down'}>
                     <SignedMoney value={analytics.disenchant.expectedProfit} />
@@ -749,23 +749,23 @@ export function ItemAnalyticsPage({
 
               <dl className="ms-metric-list ms-metric-list-compact">
                 <div>
-                  <dt>Expected DE Value (Gross)</dt>
+                  <dt>{t('WEB_ITEM_DE_GROSS')}</dt>
                   <dd><CopperDisplay copper={analytics.disenchant.expectedGross} /></dd>
                 </div>
                 <div>
-                  <dt>Expected DE Net ({CRAFT_SALE_FEE}% AH Cut)</dt>
+                  <dt>{fmt('WEB_ITEM_DE_NET', { fee: CRAFT_SALE_FEE })}</dt>
                   <dd><CopperDisplay copper={analytics.disenchant.expectedNet} /></dd>
                 </div>
                 {analytics.disenchant.range && (
                   <>
                     <div>
-                      <dt>Chance of Profit</dt>
+                      <dt>{t('WEB_ITEM_CHANCE_PROFIT')}</dt>
                       <dd>{Math.round(analytics.disenchant.range.chanceOfProfit * 100)}%</dd>
                     </div>
                     <div>
-                      <dt>Outcome Range</dt>
+                      <dt>{t('WEB_ITEM_OUTCOME_RANGE')}</dt>
                       <dd>
-                        <SignedMoney value={analytics.disenchant.range.min} /> to{' '}
+                        <SignedMoney value={analytics.disenchant.range.min} /> {t('WEB_ITEM_RANGE_TO')}{' '}
                         <SignedMoney value={analytics.disenchant.range.max} />
                       </dd>
                     </div>
@@ -776,10 +776,10 @@ export function ItemAnalyticsPage({
               <table className="ms-insights-table">
                 <thead>
                   <tr>
-                    <th>Material</th>
-                    <th>Chance</th>
-                    <th>Avg Qty</th>
-                    <th>Price</th>
+                    <th>{t('WEB_ITEM_MATERIAL')}</th>
+                    <th>{t('WEB_ITEM_CHANCE')}</th>
+                    <th>{t('WEB_ITEM_AVG_QTY')}</th>
+                    <th>{t('WEB_ITEM_PRICE')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -788,7 +788,7 @@ export function ItemAnalyticsPage({
                       <td>{drop.name}</td>
                       <td>{Math.round(drop.chance * 100)}%</td>
                       <td>{drop.expected.toFixed(2)}</td>
-                      <td>{drop.unitPrice !== null ? <Money value={drop.unitPrice} /> : <span className="ms-muted">unlisted</span>}</td>
+                      <td>{drop.unitPrice !== null ? <Money value={drop.unitPrice} /> : <span className="ms-muted">{t('WEB_ITEM_UNLISTED')}</span>}</td>
                     </tr>
                   ))}
                 </tbody>

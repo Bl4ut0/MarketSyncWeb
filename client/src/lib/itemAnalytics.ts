@@ -1,3 +1,4 @@
+import { fmt, t } from '../i18n/core.js';
 import {
   resolveItemMetadata,
   type FactionPartition,
@@ -319,34 +320,34 @@ export function computeItemAnalytics(input: ComputeItemAnalyticsInput): PerItemA
   if (observations < MIN_SIGNAL_OBSERVATIONS || windowMedian < MIN_SIGNAL_NORMAL_PRICE) {
     signal = {
       kind: 'insufficient',
-      label: 'Monitoring',
+      label: t('WEB_MISC_SIG_MONITORING'),
       reason: observations < MIN_SIGNAL_OBSERVATIONS
-        ? `Need at least ${MIN_SIGNAL_OBSERVATIONS} observations to classify price trend.`
-        : 'Low-copper item; small copper changes cause wide percentage swings.',
+        ? fmt('WEB_MISC_SIG_NEED_OBS', { min: MIN_SIGNAL_OBSERVATIONS })
+        : t('WEB_MISC_SIG_LOW_COPPER'),
     };
   } else if (volatilityCv >= ERRATIC_SPREAD) {
     signal = {
       kind: 'avoid',
-      label: 'High Volatility',
-      reason: 'Prices swing widely across recent scans; no dependable baseline price.',
+      label: t('WEB_MISC_SIG_HIGH_VOL'),
+      reason: t('WEB_MISC_SIG_VOLATILE_REASON'),
     };
   } else if (pctOfMedian <= BUY_LOW_MAX_PCT_OF_MEDIAN && volatilityCv < STEADY_SPREAD) {
     signal = {
       kind: 'buy',
-      label: 'Below Normal',
-      reason: `Listed at ${pctOfMedian}% of window median on a normally steady market.`,
+      label: t('WEB_MISC_SIG_BELOW'),
+      reason: fmt('WEB_MISC_SIG_BELOW_REASON', { pct: pctOfMedian }),
     };
   } else if (pctOfMedian >= 120 && (priceChangePct ?? 0) >= 10) {
     signal = {
       kind: 'sell',
-      label: 'Above Normal',
-      reason: `Trending up (${pctOfMedian}% of window median); favorable seller pricing.`,
+      label: t('WEB_MISC_SIG_ABOVE'),
+      reason: fmt('WEB_MISC_SIG_ABOVE_REASON', { pct: pctOfMedian }),
     };
   } else {
     signal = {
       kind: 'steady',
-      label: 'Fair Market',
-      reason: `Trading near its normal median (${pctOfMedian}% of window median).`,
+      label: t('WEB_MISC_SIG_FAIR'),
+      reason: fmt('WEB_MISC_SIG_FAIR_REASON', { pct: pctOfMedian }),
     };
   }
 

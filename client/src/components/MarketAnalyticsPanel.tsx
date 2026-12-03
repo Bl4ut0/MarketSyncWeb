@@ -8,7 +8,7 @@ import {
   toWowheadLocale,
   type FlavorId,
 } from '@marketsync/shared';
-import { fmt, t, useLanguage } from '../i18n/index.js';
+import { fmt, getActiveLanguage, t, useLanguage } from '../i18n/index.js';
 import {
   formatInt,
   formatPercent,
@@ -267,7 +267,7 @@ export function MarketAnalyticsPanel({
     };
   };
   const itemLink = (row: EnrichedAuctionRow, comparison: ItemAnalyticsDetails) => ({
-    href: getWowheadItemUrl(row.itemId, flavor, row.petSpeciesId, row.suffixId),
+    href: getWowheadItemUrl(row.itemId, flavor, row.petSpeciesId, row.suffixId, getActiveLanguage()),
     'data-disable-wowhead-touch-tooltip': 'true',
     onClick: (event: MouseEvent<HTMLAnchorElement>) => {
       event.stopPropagation();
@@ -363,7 +363,7 @@ export function MarketAnalyticsPanel({
     if (treemapRects.length === 0) {
       return (
         <div className="ms-an-empty">
-          No commodity block data available for this market slice.
+          {t('DEAL_EMPTY_BLOCK')}
         </div>
       );
     }
@@ -371,7 +371,7 @@ export function MarketAnalyticsPanel({
       <div
         className={`ms-an-treemap ${isMobile ? 'is-mobile' : ''}`}
         role="region"
-        aria-label="Commodity and traffic block map"
+        aria-label={t('WEB_AN_BLOCK_MAP_ARIA')}
       >
         {treemapRects.map((rect) => {
           const { item } = rect;
@@ -395,7 +395,7 @@ export function MarketAnalyticsPanel({
                 width: `${rect.wPct}%`,
                 height: `${rect.hPct}%`,
               }}
-              aria-label={`${row.name}, ${row.totalQty.toLocaleString()} listed`}
+              aria-label={fmt('WEB_AN_TILE_ARIA', { name: row.name, count: row.totalQty.toLocaleString() })}
             >
               <div
                 className="ms-an-tile-inner"
@@ -579,7 +579,7 @@ export function MarketAnalyticsPanel({
                   setMapMetric((m) => (m === 'gold' ? 'units' : 'gold'))
                 }
               >
-                Size: {mapMetric === 'gold' ? 'Gold Cap' : 'Unit Traffic'}
+                {t('WEB_AN_SIZE_LABEL')} {mapMetric === 'gold' ? t('DEAL_GOLD_CAP') : t('DEAL_UNIT_TRAFFIC')}
               </button>
             )}
           </div>
@@ -587,7 +587,7 @@ export function MarketAnalyticsPanel({
           <div className="ms-m-chips">
             {(
               [
-                ['map', t('DEAL_BLOCK_MAP_TITLE').split(' ')[0] || 'Block Map'],
+                ['map', t('DEAL_BLOCK_MAP_TITLE').split(' ')[0] || t('WEB_AN_BLOCK_MAP_SHORT')],
                 ['deals', t('DEAL_BTN_DEALS')],
                 ['gainers', t('DEAL_BTN_SURGES')],
                 ['stable', t('DEAL_BTN_STABLE')],
@@ -794,7 +794,7 @@ export function MarketAnalyticsPanel({
                 } else setSection(mode);
               }}
             >
-              View All
+              {t('WEB_AN_VIEW_ALL')}
             </button>
           )}
         </div>
