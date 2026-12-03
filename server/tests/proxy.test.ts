@@ -12,6 +12,7 @@ import { createApp } from '../src/app.js';
 import { NullEmailAdapter } from '../src/notifications/email.js';
 import {
   InvalidSnapshotPathError,
+  isLocalizedCatalogsEnabled,
   validateSnapshotPath,
   type EdgeCache,
 } from '../src/proxy.js';
@@ -366,6 +367,7 @@ describe('Proxy, SSRF Validation, Raw Streaming & /api/items', () => {
       storage: new NullStorageAdapter(),
       emailAdapter: new NullEmailAdapter(),
       dataBaseUrl: 'https://data.example.test',
+      localizedCatalogs: true,
       fetchImpl,
       edgeCache: null,
     });
@@ -384,5 +386,41 @@ describe('Proxy, SSRF Validation, Raw Streaming & /api/items', () => {
       'https://data.example.test/datasets/forever/catalog.frFR.json',
       'https://data.example.test/datasets/forever/catalog.json',
     ]);
+  });
+
+  it('requests only the canonical catalog while localized catalogs are off (the default)', async () => {
+    const requested: string[] = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (url) => {
+      const target = String(url);
+      requested.push(target);
+      if (target.endsWith('/datasets/forever/catalog.json')) {
+        return Response.json({ version: 1, flavor: 'forever', items: { 2589: { name: 'Linen Cloth' } } });
+      }
+      return new Response('Not found', { status: 404 });
+    });
+
+    const app = createApp({
+      mode: 'cloudflare',
+      storage: new NullStorageAdapter(),
+      emailAdapter: new NullEmailAdapter(),
+      dataBaseUrl: 'https://data.example.test',
+      fetchImpl,
+      edgeCache: null,
+    });
+
+    const res = await app.request('http://localhost/api/datasets/catalog?flavor=forever&locale=frFR');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Catalog-Localized')).toBeNull();
+    expect(await res.json()).toMatchObject({ items: { 2589: { name: 'Linen Cloth' } } });
+    expect(requested).toEqual(['https://data.example.test/datasets/forever/catalog.json']);
+  });
+
+  it('reads the MARKETSYNC_LOCALIZED_CATALOGS setting and defaults to off', () => {
+    expect(isLocalizedCatalogsEnabled(undefined)).toBe(false);
+    expect(isLocalizedCatalogsEnabled('')).toBe(false);
+    expect(isLocalizedCatalogsEnabled('0')).toBe(false);
+    expect(isLocalizedCatalogsEnabled('off')).toBe(false);
+    expect(isLocalizedCatalogsEnabled('1')).toBe(true);
+    expect(isLocalizedCatalogsEnabled(' TRUE ')).toBe(true);
   });
 });

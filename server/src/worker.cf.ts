@@ -13,6 +13,7 @@ import {
 } from './notifications/provider.js';
 import {
   DEFAULT_DATA_BASE_URL,
+  isLocalizedCatalogsEnabled,
   resolveEdgeCache,
   type CfExecutionContext,
 } from './proxy.js';
@@ -26,6 +27,7 @@ export interface CfFetcher {
 
 export interface WorkerEnv {
   MARKETSYNC_DATA_BASE_URL?: string;
+  MARKETSYNC_LOCALIZED_CATALOGS?: string;
   MARKETSYNC_ALLOWED_ORIGINS?: string;
   MARKETSYNC_EVALUATE_KEY?: string;
   MARKETSYNC_ADMIN_BNET_IDS?: string;
@@ -375,6 +377,7 @@ export default {
         storage,
         emailAdapter,
         dataBaseUrl: env.MARKETSYNC_DATA_BASE_URL || DEFAULT_DATA_BASE_URL,
+        localizedCatalogs: isLocalizedCatalogsEnabled(env.MARKETSYNC_LOCALIZED_CATALOGS),
         publicBaseUrl: resolvePublicBaseUrl(envRecord),
         oauth,
         evaluateSecret: env.MARKETSYNC_EVALUATE_KEY,

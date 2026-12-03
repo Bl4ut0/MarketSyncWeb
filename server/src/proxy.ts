@@ -42,6 +42,13 @@ export interface ProxyOptions {
   executionCtx?: CfExecutionContext | null;
   requestUrl?: string;
   locale?: string | null;
+  /** Ask for catalog.<locale>.json first. Off unless MARKETSYNC_LOCALIZED_CATALOGS is enabled. */
+  localizedCatalogs?: boolean;
+}
+
+/** Reads the MARKETSYNC_LOCALIZED_CATALOGS setting. Only explicit on-values enable it. */
+export function isLocalizedCatalogsEnabled(value?: string | null): boolean {
+  return /^(1|true|yes|on)$/i.test((value ?? '').trim());
 }
 
 export class InvalidSnapshotPathError extends Error {
@@ -249,7 +256,8 @@ function withCatalogHeader(response: Response, localized: boolean): Response {
 
 export async function proxyDatasetCatalog(flavor: FlavorId, options: ProxyOptions = {}): Promise<Response> {
   const baseUrl = normalizeBaseUrl(options.dataBaseUrl);
-  const catalogLocale = options.locale ? toCatalogLocaleCode(options.locale) : null;
+  const catalogLocale =
+    options.localizedCatalogs && options.locale ? toCatalogLocaleCode(options.locale) : null;
   if (catalogLocale) {
     const localizedRes = await fetchAndStreamJson(
       `${baseUrl}/datasets/${flavor}/catalog.${catalogLocale}.json`,
@@ -280,6 +288,7 @@ export interface ItemSearchOptions {
   edgeCache?: EdgeCache | null;
   executionCtx?: CfExecutionContext | null;
   locale?: string | null;
+  localizedCatalogs?: boolean;
 }
 
 const NUMERIC_ITEM_ID_RE = /^\d{1,7}$/;
@@ -795,6 +804,7 @@ async function searchCatalogFallback(
       edgeCache: searchOptions?.edgeCache,
       executionCtx: searchOptions?.executionCtx,
       locale: searchOptions?.locale,
+      localizedCatalogs: searchOptions?.localizedCatalogs,
     });
     if (!response.ok || response.status === 204) {
       await response.body?.cancel().catch(() => {});

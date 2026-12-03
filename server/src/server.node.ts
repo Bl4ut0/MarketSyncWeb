@@ -17,7 +17,7 @@ import {
   resolvePublicBaseUrl,
 } from './notifications/provider.js';
 import { SmtpEmailAdapter } from './notifications/smtp.node.js';
-import { DEFAULT_DATA_BASE_URL } from './proxy.js';
+import { DEFAULT_DATA_BASE_URL, isLocalizedCatalogsEnabled } from './proxy.js';
 import { SqliteStorageAdapter } from './storage/sqlite.js';
 import type { StorageAdapter } from './storage/types.js';
 
@@ -160,6 +160,7 @@ export function createNodeApp(options: NodeServerOptions = {}): {
     storage,
     emailAdapter,
     dataBaseUrl,
+    localizedCatalogs: isLocalizedCatalogsEnabled(process.env.MARKETSYNC_LOCALIZED_CATALOGS),
     publicBaseUrl,
     oauth,
     fetchImpl: options.fetchImpl,

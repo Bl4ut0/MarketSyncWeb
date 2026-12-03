@@ -114,6 +114,8 @@ export interface CreateAppOptions {
   emailAdapter: EmailAdapter;
   dataBaseUrl?: string;
   publicBaseUrl?: string;
+  /** Enables catalog.<locale>.json lookups. Off by default; see MARKETSYNC_LOCALIZED_CATALOGS. */
+  localizedCatalogs?: boolean;
   oauth?: BnetOAuthConfig;
   fetchImpl?: typeof fetch;
   edgeCache?: EdgeCache | null;
@@ -234,6 +236,7 @@ export function createApp(options: CreateAppOptions): Hono {
   const storage = options.storage ?? new NullStorageAdapter();
   const emailAdapter = options.emailAdapter;
   const dataBaseUrl = options.dataBaseUrl ?? DEFAULT_DATA_BASE_URL;
+  const localizedCatalogs = options.localizedCatalogs === true;
   const publicBaseUrl = resolvePublicBaseUrl(
     options.publicBaseUrl
       ? { EMAIL_PUBLIC_BASE_URL: options.publicBaseUrl }
@@ -383,6 +386,7 @@ export function createApp(options: CreateAppOptions): Hono {
       executionCtx: options.executionCtx,
       requestUrl: c.req.url,
       locale: c.req.query('locale'),
+      localizedCatalogs,
     });
   });
 
@@ -412,6 +416,7 @@ export function createApp(options: CreateAppOptions): Hono {
         edgeCache: options.edgeCache,
         executionCtx: options.executionCtx,
         locale,
+        localizedCatalogs,
       });
       c.header('Cache-Control', 'public, max-age=300');
       return c.json({ items });
