@@ -15,7 +15,7 @@ const decode = (text: string) => text.replace(/&amp;/g, '&');
 
 describe('Azeroth Experience page translations', () => {
   it('every data-i18n key exists in the English locale', () => {
-    const keys = [...pageHtml.matchAll(/data-i18n(?:-title|-aria)?="([A-Z0-9_]+)"/g)].map((m) => m[1]);
+    const keys = [...pageHtml.matchAll(/data-i18n(?:-title|-aria|-html)?="([A-Z0-9_]+)"/g)].map((m) => m[1]);
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) {
       expect(enUS, `missing key ${key}`).toHaveProperty(key);
@@ -36,6 +36,12 @@ describe('Azeroth Experience page translations', () => {
       checked += 1;
     }
     expect(checked).toBeGreaterThan(40);
+  });
+
+  it('HTML fallbacks match the English locale', () => {
+    for (const match of pageHtml.matchAll(/data-i18n-html="([A-Z0-9_]+)"[^>]*>([\s\S]*?)<\/(?:li|p|span|div)>/g)) {
+      expect(match[2]?.trim(), `html for ${match[1]}`).toBe((enUS as Record<string, string>)[match[1] ?? '']);
+    }
   });
 
   it('title and aria-label fallbacks match the English locale', () => {

@@ -41,9 +41,9 @@
   </div>
   <div class="world-vignette" id="worldVignette"></div>
   <section class="chair-notice" id="chairNotice" aria-labelledby="chairTitle" hidden>
-    <h1 id="chairTitle">The Chair</h1>
+    <h1 id="chairTitle" data-i18n="CHAIR_TITLE">The Chair</h1>
     <p id="chairStatus" role="status">You can read chat and announcements. Posting, travel, and tools are disabled.</p>
-    <button type="button" class="gm-menu-btn" id="chairLogoutBtn">Log Out</button>
+    <button type="button" class="gm-menu-btn" id="chairLogoutBtn" data-i18n="HUD_LOG_OUT">Log Out</button>
   </section>
 
   <!-- Diegetic Floating Auctioneer Nameplate (clickable when windows are closed) -->
@@ -311,7 +311,7 @@
           <div class="ah-results-count-footer" id="browseResultCount">Items 1 - 8 ( 38 total )</div>
 
           <div class="ah-bid-controls">
-            <span class="ah-bid-caption">Bid</span>
+            <span class="ah-bid-caption" data-i18n="AH_BID">Bid</span>
             <div class="wow-money-input">
               <div class="wow-input-wrap mini"><input id="bidGoldInput" type="text" inputmode="numeric" maxlength="5" class="wow-input right" value="0" /></div>
               <img class="coin-ico" src="https://raw.githubusercontent.com/Bl4ut0/wow-ui-textures/classic/MONEYFRAME/UI-GoldIcon.PNG" alt="g" />
@@ -332,7 +332,7 @@
           <div class="ah-bidtab-header"><span class="ah-bidtab-note" data-i18n="AH_BIDS_NOTE">Active bids &amp; won auctions from this session</span></div>
           <div class="ah-sort-headers bids-headers">
             <div class="ah-sort-btn static" style="left:66px; width:234px;"><span class="ah-sort-label" data-i18n="AH_COL_ITEM">Item</span></div>
-            <div class="ah-sort-btn static" style="left:298px; width:56px;"><span class="ah-sort-label">Lvl</span></div>
+            <div class="ah-sort-btn static" style="left:298px; width:56px;"><span class="ah-sort-label" data-i18n="AH_LVL">Lvl</span></div>
             <div class="ah-sort-btn static" style="left:352px; width:92px;"><span class="ah-sort-label" data-i18n="AH_COL_TIME_LEFT">Time Left</span></div>
             <div class="ah-sort-btn static" style="left:442px; width:112px;"><span class="ah-sort-label" data-i18n="AH_COL_STATUS">Status</span></div>
             <div class="ah-sort-btn static" style="left:552px; width:246px;"><span class="ah-sort-label" data-i18n="AH_COL_YOUR_BID">Your Bid / Buyout</span></div>
@@ -638,13 +638,13 @@
         <div class="gm-admin-body admin-window-body" id="adminBody" role="tabpanel" tabindex="0"></div>
       </div>
       <nav class="native-window-tabs" id="adminTabs" role="tablist" aria-label="Administration">
-        <button type="button" class="ah-bottom-tab islandAdminTab" id="adminTab-presence" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="presence" tabindex="-1"><span class="ah-tab-text">Connected Users</span></button>
-        <button type="button" class="ah-bottom-tab islandAdminTab" id="adminTab-badge" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="badge" tabindex="-1"><span class="ah-tab-text">Chat Badge</span></button>
-        <button type="button" class="ah-bottom-tab" id="adminTab-reports" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="reports" tabindex="-1"><span class="ah-tab-text">Reports</span></button>
-        <button type="button" class="ah-bottom-tab" id="adminTab-moderations" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="moderations" tabindex="-1"><span class="ah-tab-text">Active Moderation</span></button>
-        <button type="button" class="ah-bottom-tab ownerAdminTab" id="adminTab-history" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="history" tabindex="-1"><span class="ah-tab-text">Moderation History</span></button>
-        <button type="button" class="ah-bottom-tab" id="adminTab-announcements" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="announcements" tabindex="-1"><span class="ah-tab-text">Announcements</span></button>
-        <button type="button" class="ah-bottom-tab ownerAdminTab" id="adminTab-admins" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="admins" tabindex="-1"><span class="ah-tab-text">Admins</span></button>
+        <button type="button" class="ah-bottom-tab islandAdminTab" id="adminTab-presence" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="presence" tabindex="-1"><span class="ah-tab-text" data-i18n="ADMIN_TAB_PRESENCE">Connected Users</span></button>
+        <button type="button" class="ah-bottom-tab islandAdminTab" id="adminTab-badge" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="badge" tabindex="-1"><span class="ah-tab-text" data-i18n="ADMIN_TAB_BADGE">Chat Badge</span></button>
+        <button type="button" class="ah-bottom-tab" id="adminTab-reports" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="reports" tabindex="-1"><span class="ah-tab-text" data-i18n="ADMIN_TAB_REPORTS">Reports</span></button>
+        <button type="button" class="ah-bottom-tab" id="adminTab-moderations" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="moderations" tabindex="-1"><span class="ah-tab-text" data-i18n="ADMIN_TAB_MODERATIONS">Active Moderation</span></button>
+        <button type="button" class="ah-bottom-tab ownerAdminTab" id="adminTab-history" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="history" tabindex="-1"><span class="ah-tab-text" data-i18n="ADMIN_TAB_HISTORY">Moderation History</span></button>
+        <button type="button" class="ah-bottom-tab" id="adminTab-announcements" role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="announcements" tabindex="-1"><span class="ah-tab-text" data-i18n="CHAT_ANNOUNCEMENTS">Announcements</span></button>
+        <button type="button" class="ah-bottom-tab ownerAdminTab" id="adminTab-admins" hidden role="tab" aria-selected="false" aria-controls="adminBody" data-admin-tab="admins" tabindex="-1"><span class="ah-tab-text" data-i18n="ADMIN_TAB_ADMINS">Admins</span></button>
       </nav>
     </section>
 
@@ -860,18 +860,18 @@
        ==================================================================== -->
   <aside class="wow-chat-box" id="wowChatBox" data-channel="all" aria-label="General, Barrens Chat and Announcements">
     <div class="chat-tabs" role="tablist">
-      <button type="button" class="chat-tab active" role="tab" aria-selected="true" data-ch="all">General</button>
+      <button type="button" class="chat-tab active" role="tab" aria-selected="true" data-ch="all" data-i18n="CHAT_GENERAL">General</button>
       <button type="button" class="chat-tab barrens-tab" role="tab" aria-selected="false" data-ch="barrens">
         <span class="barrens-live-dot" id="barrensLiveDot" aria-hidden="true"></span>
-        <span>Barrens Chat</span>
+        <span data-i18n="BARRENS_CHAT">Barrens Chat</span>
         <span class="barrens-unread" id="barrensUnread" hidden>0</span>
       </button>
-      <button type="button" class="chat-tab announcements-tab" role="tab" aria-selected="false" data-ch="announcements">Announcements</button>
+      <button type="button" class="chat-tab announcements-tab" role="tab" aria-selected="false" data-ch="announcements" data-i18n="CHAT_ANNOUNCEMENTS">Announcements</button>
       <button type="button" class="chat-collapse-btn" id="chatCollapseBtn" title="Minimize / Expand Chat">▾</button>
     </div>
 
     <div class="announcements-toolbar" id="announcementsToolbar" hidden>
-      <span class="ann-tb-label">MarketSync Notices</span>
+      <span class="ann-tb-label" data-i18n="ANN_NOTICES">MarketSync Notices</span>
       <div class="ann-tb-actions">
         <button type="button" class="ann-tb-btn" id="announcementsRefreshBtn" title="Refresh Announcements">↻</button>
         <button type="button" class="ann-tb-btn primary" id="announcementsPostBtn" hidden>+ Post Announcement</button>
@@ -879,12 +879,12 @@
     </div>
 
     <div class="barrens-disclaimer-gate" id="barrensDisclaimerGate" hidden>
-      <div class="barrens-disclaimer-title">Public Barrens Chat Notice</div>
+      <div class="barrens-disclaimer-title" data-i18n="BARRENS_TITLE">Public Barrens Chat Notice</div>
       <ul class="barrens-disclaimer-list">
-        <li>Live public channel is <strong>unmoderated</strong> in real time.</li>
-        <li>External <strong>links are automatically stripped/blocked</strong>.</li>
-        <li>Your messages are locked to your active character &amp; faction.</li>
-        <li>Abusive behavior can be <strong>reported</strong> to MarketSync admins.</li>
+        <li data-i18n-html="BARRENS_RULE_1">Live public channel is <strong>unmoderated</strong> in real time.</li>
+        <li data-i18n-html="BARRENS_RULE_2">External <strong>links are automatically stripped/blocked</strong>.</li>
+        <li data-i18n="BARRENS_RULE_3">Your messages are locked to your active character &amp; faction.</li>
+        <li data-i18n-html="BARRENS_RULE_4">Abusive behavior can be <strong>reported</strong> to MarketSync admins.</li>
       </ul>
       <button type="button" class="barrens-disclaimer-btn" id="barrensDisclaimerAcceptBtn">Enter Barrens Chat</button>
     </div>
@@ -897,11 +897,11 @@
         <span class="barrens-online-pill" id="barrensOnlineCount">Connecting...</span>
       </div>
       <div class="barrens-gate-row" id="barrensGuestGate" hidden>
-        <span class="barrens-gate-text">Log in with Battle.net &amp; select a character to speak</span>
+        <span class="barrens-gate-text" data-i18n="BARRENS_GATE_LOGIN">Log in with Battle.net &amp; select a character to speak</span>
         <button type="button" class="barrens-gate-btn" id="barrensLoginBtn">Log in</button>
       </div>
       <div class="barrens-gate-row" id="barrensNoCharGate" hidden>
-        <span class="barrens-gate-text">Select a character to speak in Barrens Chat</span>
+        <span class="barrens-gate-text" data-i18n="BARRENS_GATE_SELECT">Select a character to speak in Barrens Chat</span>
         <button type="button" class="barrens-gate-btn" id="barrensSelectCharBtn">Select Character</button>
       </div>
       <div class="barrens-mod-notice" id="barrensModNotice" hidden></div>
@@ -1059,13 +1059,13 @@
     </div>
 
     <div class="glue-bronze-panel glue-login-card">
-      <h1 class="glue-login-title">Enter the Auction Hall</h1>
-      <p class="glue-login-sub">
+      <h1 class="glue-login-title" data-i18n="GLUE_TITLE">Enter the Auction Hall</h1>
+      <p class="glue-login-sub" data-i18n="GLUE_SUB">
         Link your Battle.net account to sync characters across Forever, Classic Era, Anniversary, Progression &amp; Retail — or enter immediately as a Guest.
       </p>
 
       <div class="glue-region-row">
-        <span class="glue-region-lbl">Region:</span>
+        <span class="glue-region-lbl" data-i18n="GLUE_REGION">Region:</span>
         <div class="glue-region-btns" id="glueLoginRegionBtns" role="group" aria-label="Battle.net Region">
           <button type="button" class="glue-region-btn active" data-bnet-region="us">US</button>
           <button type="button" class="glue-region-btn" data-bnet-region="eu">EU</button>
@@ -1083,21 +1083,21 @@
 
       <div class="glue-compare-grid">
         <div class="glue-compare-col oauth">
-          <div class="glue-compare-head">Battle.net Account Unlocks</div>
+          <div class="glue-compare-head" data-i18n="GLUE_UNLOCKS">Battle.net Account Unlocks</div>
           <ul class="glue-compare-list">
-            <li>Battle.net &amp; custom realm characters</li>
-            <li>All 5 synced bags (Backpack + Bags 1–4)</li>
-            <li>Cloud Favorites &amp; Shopping Lists (!MS1!)</li>
-            <li>Stock-style Alerts + Email &amp; On-Site inbox</li>
+            <li data-i18n="GLUE_UNLOCK_1">Battle.net &amp; custom realm characters</li>
+            <li data-i18n="GLUE_UNLOCK_2">All 5 synced bags (Backpack + Bags 1–4)</li>
+            <li data-i18n="GLUE_UNLOCK_3">Cloud Favorites &amp; Shopping Lists (!MS1!)</li>
+            <li data-i18n="GLUE_UNLOCK_4">Stock-style Alerts + Email &amp; On-Site inbox</li>
           </ul>
         </div>
         <div class="glue-compare-col guest">
-          <div class="glue-compare-head">Guest Mode Limits</div>
+          <div class="glue-compare-head" data-i18n="GLUE_LIMITS">Guest Mode Limits</div>
           <ul class="glue-compare-list">
-            <li>Browse live AH, Professions &amp; Block Map</li>
-            <li>Starter Backpack only (Bags 1–4 locked)</li>
-            <li>No saved preferences or Favorites</li>
-            <li>No Shopping Lists or Price Alerts</li>
+            <li data-i18n="GLUE_LIMIT_1">Browse live AH, Professions &amp; Block Map</li>
+            <li data-i18n="GLUE_LIMIT_2">Starter Backpack only (Bags 1–4 locked)</li>
+            <li data-i18n="GLUE_LIMIT_3">No saved preferences or Favorites</li>
+            <li data-i18n="GLUE_LIMIT_4">No Shopping Lists or Price Alerts</li>
           </ul>
         </div>
       </div>
@@ -1140,13 +1140,13 @@
 
     <aside class="glue-bronze-panel glue-cs-roster-panel" aria-label="Character Roster">
       <div class="glue-cs-roster-head">
-        <div class="glue-cs-roster-title">Character Roster</div>
+        <div class="glue-cs-roster-title" data-i18n="ROSTER_TITLE">Character Roster</div>
         <div class="glue-cs-filters" id="glueCsFlavorFilters">
           <button type="button" class="glue-filter-pill active" data-cs-filter="all">All</button>
           <button type="button" class="glue-filter-pill" data-cs-filter="forever">Forever</button>
           <button type="button" class="glue-filter-pill" data-cs-filter="classicEra">Era</button>
-          <button type="button" class="glue-filter-pill" data-cs-filter="anniversary">Anniv</button>
-          <button type="button" class="glue-filter-pill" data-cs-filter="classic">Prog</button>
+          <button type="button" class="glue-filter-pill" data-cs-filter="anniversary" data-i18n="ROSTER_ANNIV">Anniv</button>
+          <button type="button" class="glue-filter-pill" data-cs-filter="classic" data-i18n="ROSTER_PROG">Prog</button>
           <button type="button" class="glue-filter-pill" data-cs-filter="retail">Retail</button>
         </div>
       </div>

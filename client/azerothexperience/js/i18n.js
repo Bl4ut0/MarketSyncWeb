@@ -5,6 +5,7 @@ import { t as translate } from "../../src/i18n/core.ts";
 //
 // Markup opts in with attributes:
 //   data-i18n="KEY"          sets the element's text
+//   data-i18n-html="KEY"     sets the element's HTML (translations may contain <strong>; they are our own strings)
 //   data-i18n-title="KEY"    sets the title attribute
 //   data-i18n-aria="KEY"     sets the aria-label attribute
 //   data-i18n-placeholder="KEY"  sets the placeholder attribute
@@ -24,6 +25,9 @@ export function applyPageLanguage(root = document) {
   for (const el of root.querySelectorAll("[data-i18n]")) {
     const vars = el.dataset.count ? { count: el.dataset.count } : {};
     el.textContent = t(el.dataset.i18n, vars);
+  }
+  for (const el of root.querySelectorAll("[data-i18n-html]")) {
+    el.innerHTML = t(el.dataset.i18nHtml);
   }
   for (const el of root.querySelectorAll("[data-i18n-title]")) {
     el.title = t(el.dataset.i18nTitle);
