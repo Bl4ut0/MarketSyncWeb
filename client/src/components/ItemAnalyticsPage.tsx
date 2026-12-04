@@ -19,7 +19,7 @@ import {
   type CraftQuotes,
   type RecipeCatalog,
 } from '../lib/craftProfit.js';
-import { approximateDisenchantNotice } from '../lib/disenchant.js';
+import { ForeverDisenchantBetaNotice, useForeverDisenchantBeta } from './ForeverDisenchantBeta.js';
 import { computeItemAnalytics } from '../lib/itemAnalytics.js';
 import {
   marketLabel,
@@ -120,6 +120,7 @@ export function ItemAnalyticsPage({
 }: ItemAnalyticsPageProps) {
   const lang = useLanguage();
   const [qty, setQty] = useState(1);
+  const [deBeta, setDeBeta] = useForeverDisenchantBeta();
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showAllUsedIn, setShowAllUsedIn] = useState(false);
@@ -733,7 +734,7 @@ export function ItemAnalyticsPage({
             <div className="ms-panel ms-item-section-card" data-testid="item-disenchant-card">
               <div className="ms-section-head">
                 <h3>{t('WEB_ITEM_DISENCHANT_VALUE')}</h3>
-                {analytics.disenchant.pricedMaterials > 0 && (
+                {!(analytics.disenchant.isApproximate && !deBeta) && analytics.disenchant.pricedMaterials > 0 && (
                   <span className={analytics.disenchant.expectedProfit >= 0 ? 'is-up' : 'is-down'}>
                     <SignedMoney value={analytics.disenchant.expectedProfit} />
                     {analytics.disenchant.roi !== null && ` (${analytics.disenchant.roi > 0 ? '+' : ''}${analytics.disenchant.roi}%)`}
@@ -741,12 +742,12 @@ export function ItemAnalyticsPage({
                 )}
               </div>
 
+              {/* Forever disenchant values are Beta: hidden until the viewer turns them on. */}
               {analytics.disenchant.isApproximate && (
-                <p className="ms-mm-warning" role="note">
-                  {approximateDisenchantNotice()}
-                </p>
+                <ForeverDisenchantBetaNotice enabled={deBeta} onToggle={setDeBeta} />
               )}
 
+              {!(analytics.disenchant.isApproximate && !deBeta) && (<>
               <dl className="ms-metric-list ms-metric-list-compact">
                 <div>
                   <dt>{t('WEB_ITEM_DE_GROSS')}</dt>
@@ -793,6 +794,7 @@ export function ItemAnalyticsPage({
                   ))}
                 </tbody>
               </table>
+              </>)}
             </div>
           )}
 

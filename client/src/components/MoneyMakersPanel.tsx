@@ -33,7 +33,8 @@ import {
   type Opportunity,
   type OpportunityKind,
 } from '../lib/moneyMakers.js';
-import { approximateDisenchantNotice, isDisenchantTableApproximate } from '../lib/disenchant.js';
+import { approximateDisenchantNotice, areDisenchantValuesShown, isDisenchantTableApproximate } from '../lib/disenchant.js';
+import { ForeverDisenchantBetaNotice, useForeverDisenchantBeta } from './ForeverDisenchantBeta.js';
 import { describeSales, describeShelfTime, type MarketStats } from '../lib/marketStats.js';
 import { snapshotClient } from '../lib/snapshotClient.js';
 import { CopperDisplay } from './CopperDisplay.js';
@@ -151,15 +152,18 @@ export function MoneyMakersPanel({
     () => (catalog && quotes ? evaluateAllRecipes(catalog, quotes) : []),
     [catalog, quotes],
   );
+  const [deBeta, setDeBeta] = useForeverDisenchantBeta();
+  const showDisenchant = areDisenchantValuesShown(flavor, deBeta);
   const lists = useMemo(() => {
     const craft = catalog && quotes ? craftForAuction(catalog, quotes, estimates) : [];
     const vendorCraft = catalog && quotes ? vendorCrafts(catalog, quotes, estimates) : [];
     const vendorFlip = catalog && quotes ? auctionToVendorFlips(catalog, quotes) : [];
-    const disenchant = quotes ? disenchantFlips(flavor, quotes) : [];
+    // Forever disenchant flips are Beta: left out until the viewer turns them on.
+    const disenchant = quotes && showDisenchant ? disenchantFlips(flavor, quotes) : [];
     const buyLow = buyLowDeals(analytics);
     return { craft, vendorCraft, vendorFlip, disenchant, buyLow,
       best: bestOverall([craft, vendorCraft, vendorFlip, disenchant, buyLow]) };
-  }, [catalog, quotes, estimates, flavor, analytics]);
+  }, [catalog, quotes, estimates, flavor, analytics, showDisenchant]);
   const signals = useMemo(() => marketSignals(analytics), [analytics]);
 
   const professionNames = useMemo(
@@ -290,7 +294,7 @@ export function MoneyMakersPanel({
         )}
         {o.kind === 'disenchant' && isDisenchantTableApproximate(flavor) && (
           <span className="ms-mm-thin" title={approximateDisenchantNotice()}>
-            {t('MM_SECTION_DISENCHANT')}
+            {t('WEB_DE_BETA_BADGE')}
           </span>
         )}
         {isThinMarket(o) && (
@@ -427,9 +431,7 @@ export function MoneyMakersPanel({
       </div>
       <p className="ms-mm-blurb">{localizedSections.find((s) => s.id === section)?.blurb}</p>
       {(section === 'disenchant' || section === 'best') && isDisenchantTableApproximate(flavor) && (
-        <p className="ms-mm-warning" role="note" data-testid="mm-approx-disenchant">
-          <strong>{t('MM_SECTION_DISENCHANT')}:</strong> {approximateDisenchantNotice()}
-        </p>
+        <ForeverDisenchantBetaNotice enabled={deBeta} onToggle={setDeBeta} testId="mm-approx-disenchant" />
       )}
 
       {usesProfessions && professionChips.length > 0 && (

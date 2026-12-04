@@ -95,6 +95,32 @@ export function approximateDisenchantNotice(): string {
   return t('WEB_LIB_DISENCHANT_NOTICE');
 }
 
+// Forever disenchant values are a Beta feature: hidden until the viewer turns
+// them on (remembered in this browser), as the addon's Beta setting does.
+const FOREVER_DE_BETA_KEY = 'marketsync.foreverDisenchantBeta';
+
+export function isForeverDisenchantBetaEnabled(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(FOREVER_DE_BETA_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setForeverDisenchantBetaEnabled(enabled: boolean): void {
+  try {
+    if (enabled) globalThis.localStorage?.setItem(FOREVER_DE_BETA_KEY, '1');
+    else globalThis.localStorage?.removeItem(FOREVER_DE_BETA_KEY);
+  } catch {
+    // Storage unavailable (private mode): the choice lasts for this page only.
+  }
+}
+
+/** True when disenchant values may be shown: always outside Forever, on Forever only with Beta on. */
+export function areDisenchantValuesShown(flavor: FlavorId, betaEnabled = isForeverDisenchantBetaEnabled()): boolean {
+  return !isDisenchantTableApproximate(flavor) || betaEnabled;
+}
+
 
 /** Item classes that can be disenchanted. */
 export const DISENCHANTABLE_CLASSES: ReadonlySet<number> = new Set([2, 4]);
