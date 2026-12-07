@@ -71,8 +71,8 @@
   --forever-button: url("/azerothexperience/assets/forever/panel-button.png");
   --forever-panel-fill: linear-gradient(#1f1910dc, #110e0aea), var(--forever-stone);
   --forever-title-fill:
-    linear-gradient(#25170930, #100c084d) top left / 100% 33px no-repeat,
-    var(--forever-header) top left / auto 33px repeat-x;
+    linear-gradient(#25170930, #100c084d) top left / 100% 24px no-repeat,
+    var(--forever-header) top left / auto 24px repeat-x;
   --forever-window-fill: var(--forever-title-fill), var(--forever-panel-fill);
 }
 
@@ -84,14 +84,14 @@
 
 :root[data-interface-theme="forever"] .native-window-frame::after {
   inset: 3px 1px;
-  border-image: var(--forever-rim) 28 / 13px stretch;
+  border-image: var(--forever-rim) 28 / 13px repeat;
 }
 
 :root[data-interface-theme="forever"] :is(.ah-bg-layer, .ts-bg-layer) {
   inset: 5px 4px 5px 9px;
 }
 
-:root[data-interface-theme="forever"] :is(.ah-bg-layer, .ts-bg-layer, .backpack-window) {
+:root[data-interface-theme="forever"] :is(.ah-bg-layer, .ts-bg-layer) {
   border: 1px solid transparent;
   border-image: var(--forever-rim) 28 / 13px stretch;
   border-radius: 3px;
@@ -99,14 +99,10 @@
   box-shadow: 0 8px 22px #000b;
 }
 
-:root[data-interface-theme="forever"] .backpack-window {
-  background: var(--forever-title-fill), linear-gradient(#3a3226cc, #221e18df), var(--forever-stone);
-}
-
-:root[data-interface-theme="forever"] :is(.ah-tile, .ts-tile, .bag-bg-art) { visibility: hidden; }
+:root[data-interface-theme="forever"] :is(.ah-tile, .ts-tile) { visibility: hidden; }
 :root[data-interface-theme="forever"] :is(.native-window-portrait, .ah-portrait-mask, .ts-emblem-mask) { z-index: 3; }
 
-:root[data-interface-theme="forever"] :is(.native-window-portrait, .ah-portrait-mask, .ts-emblem-mask, .bag-emblem-mask)::after {
+:root[data-interface-theme="forever"] :is(.native-window-portrait, .ah-portrait-mask, .ts-emblem-mask)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -171,7 +167,7 @@
 :root[data-interface-theme="forever"] .wow-btn:disabled { opacity: .55; }
 :root[data-interface-theme="forever"] .wow-btn:focus-visible { outline: 1px solid #d9b170; }
 
-:root[data-interface-theme="forever"] :is(.character-gear-slot, .bag-cell) {
+:root[data-interface-theme="forever"] .character-gear-slot {
   background: #18110b var(--forever-slot) center / 100% 100% no-repeat;
 }
 
@@ -203,18 +199,3 @@
 }
 
 :root[data-interface-theme="forever"] :is(.tt-corner, .tt-edge) { visibility: hidden; }
-
-:root[data-interface-theme="forever"] :is(.menubar-bg-tiles, .menubar-endcap) { visibility: hidden; }
-
-:root[data-interface-theme="forever"] .menubar-backing {
-  border: 1px solid #735d40;
-  border-image: var(--forever-rim) 28 / 7px stretch;
-  border-radius: 5px;
-  background: var(--forever-panel-fill);
-}
-
-:root[data-interface-theme="forever"] :is(.menubar-xp-track, .menubar-latency-fill) { border-radius: 3px; }
-:root[data-interface-theme="forever"] .spell-slot { box-shadow: 0 0 0 1px #66533b; }
-:root[data-interface-theme="forever"] .spell-slot.empty {
-  background: url("/azerothexperience/assets/forever/action-slot.png") center / 100% 100%;
-}
