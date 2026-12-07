@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { gzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   clearPriceShardCache,
@@ -202,5 +203,25 @@ describe('item price API', () => {
 
   it('keys the shard files the way the data pipeline writes them', () => {
     expect(shardKey('forever', 'eu', 7)).toBe('prices/v1/forever/eu/shard-7.json');
+  });
+
+  it('decompresses gzipped R2 price shards cleanly', async () => {
+    const gzippedPayload = gzipSync(JSON.stringify(shardPayload()));
+    const gzipBucket: DataBucket = {
+      async get(key) {
+        if (key !== KEY_OF('retail', 'us')) return null;
+        return {
+          body: new Response(gzippedPayload).body!,
+          httpEtag: '"gz-1"',
+          httpMetadata: { contentEncoding: 'gzip' },
+        };
+      },
+    };
+    const app = await appWith({ prices: gzipBucket, publicLimiter: allowAll() });
+    const res = await app.request('http://localhost/api/v1/price?itemId=647&flavor=retail&region=us');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { itemId: number; lowest: { minPrice: number } };
+    expect(body.itemId).toBe(647);
+    expect(body.lowest.minPrice).toBe(21000);
   });
 });

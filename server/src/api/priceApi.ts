@@ -12,7 +12,7 @@
  *    (api_keys table), limited per key (RL_KEYED binding, much higher).
  */
 import type { Hono } from 'hono';
-import type { DataBucket } from '../proxy.js';
+import { readJsonResponse, type DataBucket } from '../proxy.js';
 import type { CfD1Database } from '../storage/d1.js';
 
 export const PRICE_SHARDS = 64;
@@ -144,7 +144,7 @@ async function loadShard(
   try {
     const object = await deps.prices.get(key);
     if (object) {
-      const parsed = (await new Response(object.body).json()) as PriceShard;
+      const parsed = await readJsonResponse<PriceShard>(new Response(object.body));
       if (parsed?.version === 1 && parsed.flavor === flavor && parsed.region === region) shardData = parsed;
     }
   } catch {

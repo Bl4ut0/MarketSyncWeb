@@ -1,7 +1,13 @@
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DATA_BASE_URL, proxySnapshotBlock, type DataBucket } from '../src/proxy.js';
+import {
+  DEFAULT_DATA_BASE_URL,
+  proxyDatasetIndex,
+  proxySnapshotBlock,
+  type DataBucket,
+} from '../src/proxy.js';
 
-function bucketWith(objects: Record<string, { text: string; encoding?: string }>): DataBucket & { keys: string[] } {
+function bucketWith(objects: Record<string, { text?: string; bytes?: Uint8Array; encoding?: string }>): DataBucket & { keys: string[] } {
   const keys: string[] = [];
   return {
     keys,
@@ -10,7 +16,7 @@ function bucketWith(objects: Record<string, { text: string; encoding?: string }>
       const object = objects[key];
       if (!object) return null;
       return {
-        body: new Response(object.text).body!,
+        body: new Response(object.bytes ?? object.text ?? '').body!,
         httpEtag: '"etag-1"',
         httpMetadata: object.encoding ? { contentEncoding: object.encoding } : undefined,
       };
@@ -80,5 +86,33 @@ describe('dataset reads with an R2 bucket in front of GitHub', () => {
       fetchImpl: (async () => new Response('{"from":"github"}')) as typeof fetch,
     });
     expect(await response.json()).toEqual({ from: 'github' });
+  });
+
+  it('decompresses gzipped R2 index objects inside proxyDatasetIndex', async () => {
+    const usIndex = JSON.stringify({
+      lastUpdated: '2026-12-07T10:00:00.000Z',
+      blocks: [{ flavor: 'retail', date: '2026-12-07', hour: '10', path: 'datasets/retail/2026-12-07/10-00.json', timestamp: 1796637600, items: 100, volume: 500 }],
+    });
+    const euIndex = JSON.stringify({
+      lastUpdated: '2026-12-07T10:05:00.000Z',
+      blocks: [{ flavor: 'retail', date: '2026-12-07', hour: '10', path: 'datasets/eu/retail/2026-12-07/10-00.json', timestamp: 1796637600, items: 90, volume: 400 }],
+    });
+    const bucket = bucketWith({
+      'datasets/index.json': { bytes: gzipSync(usIndex), encoding: 'gzip' },
+      'datasets/eu/index.json': { bytes: gzipSync(euIndex), encoding: 'gzip' },
+    });
+    const response = await proxyDatasetIndex({
+      dataBucket: bucket,
+      dataBaseUrl: DEFAULT_DATA_BASE_URL,
+      edgeCache: null,
+      fetchImpl: (async () => new Response('Not found', { status: 404 })) as typeof fetch,
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { lastUpdated: string; blocks: Array<{ region: string; path: string }> };
+    expect(body.lastUpdated).toBe('2026-12-07T10:05:00.000Z');
+    expect(body.blocks.map((b) => `${b.region}:${b.path}`)).toEqual([
+      'us:datasets/retail/2026-12-07/10-00.json',
+      'eu:datasets/eu/retail/2026-12-07/10-00.json',
+    ]);
   });
 });

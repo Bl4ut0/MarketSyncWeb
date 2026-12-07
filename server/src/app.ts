@@ -426,6 +426,7 @@ export function createApp(options: CreateAppOptions): Hono {
     try {
       const items = await searchWowheadItems(name, flavor, options.fetchImpl, {
         dataBaseUrl,
+        dataBucket: options.dataBucket,
         oauth: oauthConfig,
         edgeCache: options.edgeCache,
         executionCtx: options.executionCtx,
@@ -2643,6 +2644,7 @@ export function createApp(options: CreateAppOptions): Hono {
       storage,
       emailAdapter,
       dataBaseUrl,
+      dataBucket: options.dataBucket,
       publicBaseUrl,
       fetchImpl: options.fetchImpl,
       flavor,

@@ -134,17 +134,40 @@ export function resolveEdgeCache(
   return globalCaches?.default ?? null;
 }
 
+/**
+ * Parses a JSON Response whose body may still be gzip-compressed (for example an R2 object
+ * uploaded with Content-Encoding: gzip, which Workers does not auto-gunzip on Response.json()).
+ */
+export async function readJsonResponse<T = unknown>(response: Response): Promise<T> {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    const decompressed = new Response(bytes).body!.pipeThrough(
+      new DecompressionStream('gzip'),
+    );
+    const text = await new Response(decompressed).text();
+    return JSON.parse(text) as T;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes)) as T;
+}
+
 /** An R2 object as a Response, or null when the key is missing or the read fails. */
 async function readFromBucket(bucket: DataBucket, key: string): Promise<Response | null> {
   try {
     const object = await bucket.get(key);
     if (!object) return null;
     const headers = new Headers();
-    if (object.httpMetadata?.contentEncoding) {
-      headers.set('Content-Encoding', object.httpMetadata.contentEncoding);
+    const contentEncoding = object.httpMetadata?.contentEncoding;
+    if (contentEncoding) {
+      headers.set('Content-Encoding', contentEncoding);
     }
     if (object.httpEtag) headers.set('ETag', object.httpEtag);
-    return new Response(object.body, { status: 200, headers });
+    // Pass encodeBody: 'manual' on Workers so pre-gzipped R2 objects are never double-compressed.
+    const init: ResponseInit & { encodeBody?: 'manual' | 'automatic' } = {
+      status: 200,
+      headers,
+      ...(contentEncoding ? { encodeBody: 'manual' as const } : {}),
+    };
+    return new Response(object.body, init);
   } catch {
     return null;
   }
@@ -241,10 +264,12 @@ async function fetchAndStreamJson(
   const contentLength = upstream.headers.get('content-length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
-  const response = new Response(upstream.body, {
+  const responseInit: ResponseInit & { encodeBody?: 'manual' | 'automatic' } = {
     status: 200,
     headers,
-  });
+    ...(fromBucket && contentEncoding ? { encodeBody: 'manual' as const } : {}),
+  };
+  const response = new Response(upstream.body, responseInit);
 
   if (edgeCache && response.body && !bypassEdgeCache) {
     const cachePut = edgeCache.put(cacheKeyUrl, response.clone());
@@ -283,7 +308,7 @@ export async function proxyDatasetIndex(
       return { region, index: null };
     }
     try {
-      const index = await response.json() as { blocks?: unknown[]; lastUpdated?: unknown };
+      const index = await readJsonResponse<{ blocks?: unknown[]; lastUpdated?: unknown }>(response);
       return { region, index };
     } catch {
       return { region, index: null };
@@ -330,11 +355,14 @@ export async function proxySnapshotBlock(
 function withCatalogHeader(response: Response, localized: boolean): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Catalog-Localized', localized ? '1' : '0');
-  return new Response(response.body, {
+  const hasEncoding = headers.has('content-encoding');
+  const init: ResponseInit & { encodeBody?: 'manual' | 'automatic' } = {
     status: response.status,
     statusText: response.statusText,
     headers,
-  });
+    ...(hasEncoding ? { encodeBody: 'manual' as const } : {}),
+  };
+  return new Response(response.body, init);
 }
 
 export async function proxyDatasetCatalog(flavor: FlavorId, options: ProxyOptions = {}): Promise<Response> {
@@ -369,6 +397,7 @@ export async function proxyDatasetCatalog(flavor: FlavorId, options: ProxyOption
 
 export interface ItemSearchOptions {
   dataBaseUrl?: string;
+  dataBucket?: DataBucket | null;
   oauth?: BnetOAuthConfig;
   edgeCache?: EdgeCache | null;
   executionCtx?: CfExecutionContext | null;
@@ -885,6 +914,7 @@ async function searchCatalogFallback(
     const catalogFlavor = getCatalogFlavorForSearch(flavor);
     const response = await proxyDatasetCatalog(catalogFlavor, {
       dataBaseUrl: searchOptions?.dataBaseUrl,
+      dataBucket: searchOptions?.dataBucket,
       fetchImpl,
       edgeCache: searchOptions?.edgeCache,
       executionCtx: searchOptions?.executionCtx,
@@ -895,9 +925,9 @@ async function searchCatalogFallback(
       await response.body?.cancel().catch(() => {});
       return { ok: false, items: [] };
     }
-    const payload = (await response.json()) as {
+    const payload = await readJsonResponse<{
       items?: Record<string, { name?: unknown; quality?: unknown }>;
-    } | null;
+    } | null>(response);
     if (
       !payload?.items ||
       typeof payload.items !== 'object' ||

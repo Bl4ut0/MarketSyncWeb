@@ -21,7 +21,12 @@ import {
   type NotificationItem,
   type SoldPerDaySeriesPoint,
 } from '@marketsync/shared';
-import { normalizeBaseUrl, validateSnapshotPath } from '../proxy.js';
+import {
+  normalizeBaseUrl,
+  readJsonResponse,
+  validateSnapshotPath,
+  type DataBucket,
+} from '../proxy.js';
 import type { StorageAdapter } from '../storage/types.js';
 import type { EmailAdapter } from './email.js';
 import { renderAlertEmail } from './templates.js';
@@ -251,6 +256,7 @@ export interface EvaluateAlertsOptions {
   storage: StorageAdapter;
   emailAdapter: EmailAdapter;
   dataBaseUrl?: string;
+  dataBucket?: DataBucket | null;
   fetchImpl?: typeof fetch;
   flavor?: FlavorId;
   snapshotPath?: string;
@@ -298,11 +304,27 @@ export async function evaluatePriceAlerts(
     rulesByFlavor.set(rule.flavor, existing);
   }
 
-  const indexRes = await fetchFn(`${baseUrl}/datasets/index.json`);
-  if (!indexRes.ok) {
-    throw new Error(`Failed to fetch dataset index: HTTP ${indexRes.status}`);
+  const readDatasetJson = async (key: string): Promise<{ ok: boolean; status: number; data?: unknown }> => {
+    if (options.dataBucket) {
+      try {
+        const obj = await options.dataBucket.get(key);
+        if (obj) {
+          return { ok: true, status: 200, data: await readJsonResponse(new Response(obj.body)) };
+        }
+      } catch {
+        // Fall through to GitHub base URL.
+      }
+    }
+    const res = await fetchFn(`${baseUrl}/${key}`);
+    if (!res.ok) return { ok: false, status: res.status };
+    return { ok: true, status: res.status, data: await readJsonResponse(res) };
+  };
+
+  const indexResult = await readDatasetJson('datasets/index.json');
+  if (!indexResult.ok) {
+    throw new Error(`Failed to fetch dataset index: HTTP ${indexResult.status}`);
   }
-  const rawIndex = await indexRes.json();
+  const rawIndex = indexResult.data;
   const datasetIndex = parseDatasetIndex(rawIndex, { includeSimulated: false });
 
   const evaluatedFlavors: FlavorId[] = [];
@@ -340,13 +362,13 @@ export async function evaluatePriceAlerts(
     }
 
     const snapPath = validateSnapshotPath(targetBlock.path);
-    const snapRes = await fetchFn(`${baseUrl}/${snapPath}`);
-    if (!snapRes.ok) {
+    const snapResult = await readDatasetJson(snapPath);
+    if (!snapResult.ok) {
       throw new Error(
-        `Failed to fetch snapshot "${snapPath}": HTTP ${snapRes.status}`,
+        `Failed to fetch snapshot "${snapPath}": HTTP ${snapResult.status}`,
       );
     }
-    const rawSnapshot = await snapRes.json();
+    const rawSnapshot = snapResult.data;
     const snapshot = normalizeSnapshot(rawSnapshot, flavor);
 
     evaluatedFlavors.push(flavor);
@@ -372,7 +394,7 @@ export async function evaluatePriceAlerts(
       if (cached) return cached;
 
       try {
-        const res = await fetchFn(`${baseUrl}/${validPath}`);
+        const res = await readDatasetJson(validPath);
         if (!res.ok) {
           options.logger?.warn?.('Skipping unreadable historical snapshot', {
             flavor,
@@ -381,8 +403,7 @@ export async function evaluatePriceAlerts(
           });
           return null;
         }
-        const raw = await res.json();
-        const normalized = normalizeSnapshot(raw, flavor);
+        const normalized = normalizeSnapshot(res.data, flavor);
         snapshotCache.set(validPath, normalized);
         return normalized;
       } catch (err) {

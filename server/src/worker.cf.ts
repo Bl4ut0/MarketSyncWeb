@@ -447,6 +447,7 @@ export default {
             storage,
             emailAdapter,
             dataBaseUrl: env.MARKETSYNC_DATA_BASE_URL || DEFAULT_DATA_BASE_URL,
+            dataBucket: env.DATA_BUCKET ?? null,
             publicBaseUrl: resolvePublicBaseUrl(envRecord),
           });
         } catch (err) {
