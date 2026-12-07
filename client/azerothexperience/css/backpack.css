@@ -183,58 +183,9 @@
 .bag-money-strip[hidden] { display: none; }
 
 /* Use the same four-column bag grid inside the Forever frame. */
-:root[data-interface-theme="forever"] .backpack-window {
-  height: auto;
-  padding: 40px 12px 10px;
-}
-
-:root[data-interface-theme="forever"] .bag-emblem-mask {
-  left: -1px;
-  top: 1px;
-  width: 39px;
-  height: 39px;
-}
-
-:root[data-interface-theme="forever"] .bag-drag-handle {
-  left: 40px;
-  right: 29px;
-  top: 3px;
-  height: 26px;
-}
-
 :root[data-interface-theme="forever"] .bag-title {
   color: #ffdf84;
   font-size: 11px;
-}
-
-:root[data-interface-theme="forever"] .bag-close-btn {
-  top: 4px;
-  right: 5px;
-  width: 23px;
-  height: 23px;
-}
-
-:root[data-interface-theme="forever"] .bag-grid {
-  position: relative;
-  inset: auto;
-  margin-inline: auto;
-}
-
-:root[data-interface-theme="forever"] .bag-cell img {
-  width: 31px;
-  height: 31px;
-  margin: 3px;
-}
-
-:root[data-interface-theme="forever"] .bag-money-strip {
-  position: static;
-  width: 163px;
-  height: 18px;
-  margin: 6px auto 0;
-  padding-inline: 4px;
-  border: 1px solid #7b5b34;
-  border-radius: 2px;
-  background: #17110d;
 }
 
 @media (max-width: 900px) {
