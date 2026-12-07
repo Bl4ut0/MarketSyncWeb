@@ -35,8 +35,23 @@ export interface CfExecutionContext {
   passThroughOnException?(): void;
 }
 
+/**
+ * Read-only view of the R2 bucket that holds the datasets (Worker binding DATA_BUCKET).
+ * Keys mirror the repo layout, e.g. `datasets/forever/catalog.json`. Captures are stored
+ * gzipped with Content-Encoding: gzip, so the browser decodes them.
+ */
+export interface DataBucket {
+  get(key: string): Promise<{
+    body: ReadableStream;
+    httpEtag?: string;
+    httpMetadata?: { contentEncoding?: string };
+  } | null>;
+}
+
 export interface ProxyOptions {
   dataBaseUrl?: string;
+  /** R2 bucket read first; the GitHub base URL is the fallback when a key is missing. */
+  dataBucket?: DataBucket | null;
   fetchImpl?: typeof fetch;
   edgeCache?: EdgeCache | null;
   executionCtx?: CfExecutionContext | null;
@@ -119,10 +134,27 @@ export function resolveEdgeCache(
   return globalCaches?.default ?? null;
 }
 
+/** An R2 object as a Response, or null when the key is missing or the read fails. */
+async function readFromBucket(bucket: DataBucket, key: string): Promise<Response | null> {
+  try {
+    const object = await bucket.get(key);
+    if (!object) return null;
+    const headers = new Headers();
+    if (object.httpMetadata?.contentEncoding) {
+      headers.set('Content-Encoding', object.httpMetadata.contentEncoding);
+    }
+    if (object.httpEtag) headers.set('ETag', object.httpEtag);
+    return new Response(object.body, { status: 200, headers });
+  } catch {
+    return null;
+  }
+}
+
 async function fetchAndStreamJson(
   upstreamUrl: string,
   cacheControl: string,
   options: ProxyOptions,
+  objectKey?: string,
 ): Promise<Response> {
   const fetchFn = options.fetchImpl ?? fetch;
   const edgeCache = resolveEdgeCache(options.edgeCache);
@@ -135,30 +167,36 @@ async function fetchAndStreamJson(
     }
   }
 
-  let upstream: Response;
-  try {
-    upstream = await fetchFn(upstreamUrl, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json, text/plain, */*',
-      },
-    });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Upstream fetch failed';
-    return new Response(
-      JSON.stringify({
-        error: 'upstream_unreachable',
-        message: `Failed to reach MarketSync data source: ${message}`,
-      }),
-      {
-        status: 502,
+  let upstream: Response | null = options.dataBucket && objectKey
+    ? await readFromBucket(options.dataBucket, objectKey)
+    : null;
+  // R2 objects keep their stored encoding (gzip captures). GitHub responses arrive decoded.
+  const fromBucket = upstream !== null;
+  if (!upstream) {
+    try {
+      upstream = await fetchFn(upstreamUrl, {
+        method: 'GET',
         headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store',
+          Accept: 'application/json, text/plain, */*',
         },
-      },
-    );
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Upstream fetch failed';
+      return new Response(
+        JSON.stringify({
+          error: 'upstream_unreachable',
+          message: `Failed to reach MarketSync data source: ${message}`,
+        }),
+        {
+          status: 502,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          },
+        },
+      );
+    }
   }
 
   if (!upstream.ok) {
@@ -198,6 +236,8 @@ async function fetchAndStreamJson(
   headers.set('Cache-Control', bypassEdgeCache ? 'no-store' : cacheControl);
   const etag = upstream.headers.get('etag');
   if (etag) headers.set('ETag', etag);
+  const contentEncoding = upstream.headers.get('content-encoding');
+  if (fromBucket && contentEncoding) headers.set('Content-Encoding', contentEncoding);
   const contentLength = upstream.headers.get('content-length');
   if (contentLength) headers.set('Content-Length', contentLength);
 
@@ -222,12 +262,54 @@ export async function proxyDatasetIndex(
   options: ProxyOptions = {},
 ): Promise<Response> {
   const baseUrl = normalizeBaseUrl(options.dataBaseUrl);
-  const upstreamUrl = `${baseUrl}/datasets/index.json`;
-  return fetchAndStreamJson(
-    upstreamUrl,
-    'public, max-age=60, s-maxage=60',
-    options,
-  );
+  const regions = ['us', 'eu', 'kr', 'tw'] as const;
+  const indexes = await Promise.all(regions.map(async (region) => {
+    const suffix = region === 'us' ? '' : `/${region}`;
+    const cacheRequestUrl = options.requestUrl
+      ? (() => {
+          const url = new URL(options.requestUrl!);
+          url.searchParams.set('_datasetRegion', region);
+          return url.toString();
+        })()
+      : undefined;
+    const response = await fetchAndStreamJson(
+      `${baseUrl}/datasets${suffix}/index.json`,
+      'public, max-age=60, s-maxage=60',
+      cacheRequestUrl ? { ...options, requestUrl: cacheRequestUrl } : options,
+      `datasets${suffix}/index.json`,
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      return { region, index: null };
+    }
+    try {
+      const index = await response.json() as { blocks?: unknown[]; lastUpdated?: unknown };
+      return { region, index };
+    } catch {
+      return { region, index: null };
+    }
+  }));
+
+  if (!indexes[0]?.index || !Array.isArray(indexes[0].index.blocks)) {
+    return Response.json({ error: 'dataset_index_unavailable' }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  const blocks: Array<Record<string, unknown>> = [];
+  let lastUpdated: string | null = null;
+  for (const { region, index } of indexes) {
+    if (!index || !Array.isArray(index.blocks)) continue;
+    for (const block of index.blocks) {
+      if (typeof block !== 'object' || block === null || Array.isArray(block)) continue;
+      blocks.push({ ...block, region });
+    }
+    if (typeof index.lastUpdated === 'string' && (!lastUpdated || index.lastUpdated > lastUpdated)) {
+      lastUpdated = index.lastUpdated;
+    }
+  }
+
+  return Response.json({ blocks, lastUpdated }, {
+    headers: { 'Cache-Control': 'public, max-age=60, s-maxage=60' },
+  });
 }
 
 export async function proxySnapshotBlock(
@@ -241,6 +323,7 @@ export async function proxySnapshotBlock(
     upstreamUrl,
     'public, max-age=3600, s-maxage=3600',
     options,
+    validPath,
   );
 }
 
@@ -263,6 +346,7 @@ export async function proxyDatasetCatalog(flavor: FlavorId, options: ProxyOption
       `${baseUrl}/datasets/${flavor}/catalog.${catalogLocale}.json`,
       'public, max-age=300, s-maxage=300',
       options,
+      `datasets/${flavor}/catalog.${catalogLocale}.json`,
     );
     if (localizedRes.ok) {
       return withCatalogHeader(localizedRes, true);
@@ -274,6 +358,7 @@ export async function proxyDatasetCatalog(flavor: FlavorId, options: ProxyOption
     `${baseUrl}/datasets/${flavor}/catalog.json`,
     'public, max-age=300, s-maxage=300',
     catalogLocale ? { ...options, requestUrl: undefined } : options,
+    `datasets/${flavor}/catalog.json`,
   );
   if (response.status === 404) {
     await response.body?.cancel();

@@ -1,6 +1,7 @@
 import { Hono, type Context, type Next } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
+import { registerPriceApi, type PriceApiDeps } from './api/priceApi.js';
 import {
   ANNOUNCEMENT_CATEGORIES,
   CANONICAL_FACTIONS,
@@ -64,6 +65,7 @@ import {
 import {
   DEFAULT_DATA_BASE_URL,
   InvalidSnapshotPathError,
+  type DataBucket,
   proxyDatasetIndex,
   proxyDatasetCatalog,
   proxySnapshotBlock,
@@ -113,6 +115,10 @@ export interface CreateAppOptions {
   storage?: StorageAdapter;
   emailAdapter: EmailAdapter;
   dataBaseUrl?: string;
+  /** R2 bucket with the datasets; read first when bound. See proxy.ts DataBucket. */
+  dataBucket?: DataBucket | null;
+  /** Item price API (/api/v1): shards, rate limiters and API key store. */
+  priceApi?: PriceApiDeps;
   publicBaseUrl?: string;
   /** Enables catalog.<locale>.json lookups. Off by default; see MARKETSYNC_LOCALIZED_CATALOGS. */
   localizedCatalogs?: boolean;
@@ -316,6 +322,8 @@ export function createApp(options: CreateAppOptions): Hono {
     if (
       !storage.supportsPersistence ||
       method === 'OPTIONS' ||
+      // Price API callers authenticate with their own key, never with a site session.
+      (method === 'GET' && path.startsWith('/api/v1/')) ||
       (method === 'GET' && [
         '/api/health', '/api/capabilities', '/api/announcements',
         '/api/auth/me', '/api/auth/moderation', '/api/auth/login', '/api/auth/callback',
@@ -366,9 +374,13 @@ export function createApp(options: CreateAppOptions): Hono {
     return c.json(body, 200);
   });
 
+  // Item price API (/api/v1). Off unless the host passes priceApi deps.
+  if (options.priceApi) registerPriceApi(app, options.priceApi);
+
   app.get('/api/datasets/index.json', (c) => {
     return proxyDatasetIndex({
       dataBaseUrl,
+      dataBucket: options.dataBucket,
       fetchImpl: options.fetchImpl,
       edgeCache: options.edgeCache,
       executionCtx: options.executionCtx,
@@ -381,6 +393,7 @@ export function createApp(options: CreateAppOptions): Hono {
     if (!isFlavorId(flavor)) return c.json({ error: 'invalid_flavor' }, 400);
     return proxyDatasetCatalog(flavor, {
       dataBaseUrl,
+      dataBucket: options.dataBucket,
       fetchImpl: options.fetchImpl,
       edgeCache: options.edgeCache,
       executionCtx: options.executionCtx,
@@ -394,6 +407,7 @@ export function createApp(options: CreateAppOptions): Hono {
     const rawPath = c.req.query('path');
     return proxySnapshotBlock(rawPath, {
       dataBaseUrl,
+      dataBucket: options.dataBucket,
       fetchImpl: options.fetchImpl,
       edgeCache: options.edgeCache,
       executionCtx: options.executionCtx,

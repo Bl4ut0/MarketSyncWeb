@@ -16,8 +16,10 @@ import {
   isLocalizedCatalogsEnabled,
   resolveEdgeCache,
   type CfExecutionContext,
+  type DataBucket,
 } from './proxy.js';
 import { D1StorageAdapter, type CfD1Database } from './storage/d1.js';
+import { createD1ApiKeyStore, type RateLimiter } from './api/priceApi.js';
 
 export { BarrensChatRoom };
 
@@ -33,6 +35,12 @@ export interface WorkerEnv {
   MARKETSYNC_ADMIN_BNET_IDS?: string;
   MARKETSYNC_ADMIN_BATTLETAGS?: string;
   ASSETS?: CfFetcher;
+  /** R2 bucket with the datasets (binding added in wrangler.jsonc once the bucket exists). */
+  DATA_BUCKET?: DataBucket;
+  /** Per-IP limit for keyless /api/v1 calls (ratelimits binding in wrangler.jsonc). */
+  RL_PUBLIC?: RateLimiter;
+  /** Per-key limit for /api/v1 calls with an API key. */
+  RL_KEYED?: RateLimiter;
   BARRENS_CHAT?: CfDurableObjectNamespace;
   DB?: CfD1Database;
   BNET_CLIENT_ID?: string;
@@ -377,6 +385,13 @@ export default {
         storage,
         emailAdapter,
         dataBaseUrl: env.MARKETSYNC_DATA_BASE_URL || DEFAULT_DATA_BASE_URL,
+        dataBucket: env.DATA_BUCKET ?? null,
+        priceApi: {
+          prices: env.DATA_BUCKET ?? null,
+          publicLimiter: env.RL_PUBLIC ?? null,
+          keyLimiter: env.RL_KEYED ?? null,
+          keys: env.DB ? createD1ApiKeyStore(env.DB) : null,
+        },
         localizedCatalogs: isLocalizedCatalogsEnabled(env.MARKETSYNC_LOCALIZED_CATALOGS),
         publicBaseUrl: resolvePublicBaseUrl(envRecord),
         oauth,
