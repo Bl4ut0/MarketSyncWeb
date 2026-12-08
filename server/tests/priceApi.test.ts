@@ -14,18 +14,18 @@ import {
 } from '../src/api/priceApi.js';
 import type { DataBucket } from '../src/proxy.js';
 
-// 647 and 711 are both in shard 7 (x % 64), so one shard read serves both.
+// 647 and 711 are both in shard 7 (x % 16), so one shard read serves both.
 const SHARD = shardIndexFor(647);
 const KEY_OF = (flavor: string, region: string) => shardKey(flavor, region, SHARD);
 
 function shardPayload(flavor = 'retail', region = 'us'): PriceShard {
   return {
-    version: 1,
+    version: 2,
     flavor,
     region,
     timestamp: 1_795_600_000,
     shard: SHARD,
-    shards: 64,
+    shards: 16,
     items: {
       '647': {
         name: 'Destiny',
@@ -202,7 +202,8 @@ describe('item price API', () => {
   });
 
   it('keys the shard files the way the data pipeline writes them', () => {
-    expect(shardKey('forever', 'eu', 7)).toBe('prices/v1/forever/eu/shard-7.json');
+    expect(shardKey('forever', 'eu', 7)).toBe('prices/v2/forever/eu/shard-7.json');
+    expect(shardIndexFor(711)).toBe(7);
   });
 
   it('decompresses gzipped R2 price shards cleanly', async () => {

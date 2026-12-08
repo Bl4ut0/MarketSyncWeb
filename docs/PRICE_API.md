@@ -41,6 +41,6 @@ Keys are created with `node scripts/create-api-key.mjs "<label>"`. The key is sh
 
 ## Data
 
-Prices are read from `prices/v1/<flavor>/<region>/shard-<n>.json` in the data bucket, where `n = itemId % 64`. The data pipeline writes them each hour from the newest capture (MarketSyncData `scripts/build-prices.js`). Each shard holds only the base items in its slice, so a lookup reads one small file.
+Prices are read from `prices/v2/<flavor>/<region>/shard-<n>.json` in the data bucket, where `n = itemId % 16`. The data pipeline writes them each hour from the newest capture (MarketSyncData `scripts/build-prices.js`), and only when that capture is new, to stay inside R2's free write allowance. Each shard holds only the base items in its slice, so a lookup reads one small file. An edition with no priced items in a region (Anniversary and Classic Era today) has no shards and answers `503 prices_unavailable`.
 
 Only base items are served. Variant listings (for example `647:5241`) are not included yet.

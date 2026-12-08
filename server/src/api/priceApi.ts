@@ -2,9 +2,11 @@
  * Public and key-authenticated item price API (/api/v1/...).
  *
  * Prices come from small shards that the data pipeline writes once an hour from the latest
- * capture: prices/v1/<flavor>/<region>/shard-<n>.json, where n = itemId % PRICE_SHARDS. A
- * lookup reads one shard (a few tens of KB) instead of a whole 10 MB capture, which keeps a
- * request well inside Worker CPU limits.
+ * capture: prices/v2/<flavor>/<region>/shard-<n>.json, where n = itemId % PRICE_SHARDS. A
+ * lookup reads one shard (about 100 KB) instead of a whole 10 MB capture, which keeps a
+ * request well inside Worker CPU limits. 16 shards (v1 had 64) keep the hourly upload inside
+ * R2's free write allowance (MarketSyncData scripts/build-prices.js). A region and edition with
+ * no priced items has no shards, so it answers prices_unavailable.
  *
  * Callers:
  *  - No key: limited per client IP (RL_PUBLIC binding, strict).
@@ -15,7 +17,8 @@ import type { Hono } from 'hono';
 import { readJsonResponse, type DataBucket } from '../proxy.js';
 import type { CfD1Database } from '../storage/d1.js';
 
-export const PRICE_SHARDS = 64;
+export const PRICE_SHARDS = 16;
+export const PRICE_SHARD_VERSION = 2;
 export const PRICE_REGIONS = ['us', 'eu', 'kr', 'tw'] as const;
 export const PRICE_FLAVORS = ['forever', 'classic', 'classicEra', 'anniversary', 'retail'] as const;
 export const PRICE_BATCH_MAX = 25;
@@ -24,7 +27,7 @@ const SHARD_CACHE_MAX = 24;
 const MAX_ITEM_ID = 2_147_483_647;
 
 export interface PriceShard {
-  version: 1;
+  version: typeof PRICE_SHARD_VERSION;
   flavor: string;
   region: string;
   /** Unix seconds of the capture the shard was built from. */
@@ -85,7 +88,7 @@ export function clearPriceShardCache(): void {
 }
 
 export function shardKey(flavor: string, region: string, shard: number): string {
-  return `prices/v1/${flavor}/${region}/shard-${shard}.json`;
+  return `prices/v${PRICE_SHARD_VERSION}/${flavor}/${region}/shard-${shard}.json`;
 }
 
 export function shardIndexFor(itemId: number): number {
@@ -145,7 +148,7 @@ async function loadShard(
     const object = await deps.prices.get(key);
     if (object) {
       const parsed = await readJsonResponse<PriceShard>(new Response(object.body));
-      if (parsed?.version === 1 && parsed.flavor === flavor && parsed.region === region) shardData = parsed;
+      if (parsed?.version === PRICE_SHARD_VERSION && parsed.flavor === flavor && parsed.region === region) shardData = parsed;
     }
   } catch {
     // Treated as missing; the caller returns prices_unavailable.
