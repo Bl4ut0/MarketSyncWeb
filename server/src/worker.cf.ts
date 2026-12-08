@@ -8,6 +8,11 @@ import {
 } from './barrensChat.js';
 import { evaluatePriceAlerts } from './notifications/evaluator.js';
 import {
+  RETENTION_CRON,
+  retireCaptures,
+  type RetentionBucket,
+} from './retention/captureRetention.js';
+import {
   createEmailAdapterFromEnv,
   resolvePublicBaseUrl,
 } from './notifications/provider.js';
@@ -16,7 +21,6 @@ import {
   isLocalizedCatalogsEnabled,
   resolveEdgeCache,
   type CfExecutionContext,
-  type DataBucket,
 } from './proxy.js';
 import { D1StorageAdapter, type CfD1Database } from './storage/d1.js';
 import { createD1ApiKeyStore, type RateLimiter } from './api/priceApi.js';
@@ -36,7 +40,9 @@ export interface WorkerEnv {
   MARKETSYNC_ADMIN_BATTLETAGS?: string;
   ASSETS?: CfFetcher;
   /** R2 bucket with the datasets (binding added in wrangler.jsonc once the bucket exists). */
-  DATA_BUCKET?: DataBucket;
+  DATA_BUCKET?: RetentionBucket;
+  /** Set to "1" to log what the capture retention cron would delete without deleting it. */
+  RETENTION_DRY_RUN?: string;
   /** Per-IP limit for keyless /api/v1 calls (ratelimits binding in wrangler.jsonc). */
   RL_PUBLIC?: RateLimiter;
   /** Per-key limit for /api/v1 calls with an API key. */
@@ -154,6 +160,20 @@ async function runFailoverCron(
       );
     }
   }
+}
+
+async function runCaptureRetention(env: WorkerEnv): Promise<void> {
+  if (!env.DATA_BUCKET) {
+    console.error('Capture retention skipped: DATA_BUCKET is not bound');
+    return;
+  }
+  const result = await retireCaptures(env.DATA_BUCKET, {
+    dryRun: env.RETENTION_DRY_RUN === '1',
+    log: (message) => console.log(message),
+  });
+  console.log(
+    `[retention] ${result.dryRun ? 'dry run, ' : ''}${result.retired} captures retired, ${result.indexesRewritten} indexes rewritten`,
+  );
 }
 
 function parseCookie(cookieHeader: string | null, name: string): string | null {
@@ -432,6 +452,16 @@ export default {
     ctx?: CfExecutionContext,
   ): Promise<void> {
     const runScheduledTasks = async () => {
+      // The retention tick runs only retention. The failover and alert checks below run on the hourly ticks.
+      if (controller.cron === RETENTION_CRON) {
+        try {
+          await runCaptureRetention(env);
+        } catch (err) {
+          console.error('Scheduled capture retention failed:', err);
+        }
+        return;
+      }
+
       try {
         await runFailoverCron(controller, env);
       } catch (err) {

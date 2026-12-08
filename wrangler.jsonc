@@ -46,7 +46,7 @@
     }
   ],
   "triggers": {
-    "crons": ["5 * * * *", "35 * * * *"]
+    "crons": ["5 * * * *", "35 * * * *", "20 3 * * *"]
   },
   "ratelimits": [
     { "name": "RL_PUBLIC", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
