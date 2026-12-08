@@ -1,8 +1,12 @@
 import { createElement as h } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ItemTimingCard, MarketTimingPanel, timingLineFor } from '../src/components/TimingWindows.js';
-import { TimingAccumulator, type TimingReport } from '../src/lib/timingAnalytics.js';
+import {
+  craftTimingForKey, craftTimingLineFor, ItemTimingCard, MarketTimingPanel, timingLineFor,
+} from '../src/components/TimingWindows.js';
+import {
+  craftTimingFor, materialsTimingProfile, summarizeTiming, TimingAccumulator, type TimingReport,
+} from '../src/lib/timingAnalytics.js';
 
 const DAY = 86_400;
 const MONDAY_MIDNIGHT = Date.UTC(2026, 10, 23) / 1000;
@@ -58,5 +62,63 @@ describe('timing components', () => {
     expect(html).toContain('data-testid="market-timing-panel"');
     expect(html).toContain('Flask');
     expect(html).toContain('Best hours to buy');
+  });
+});
+
+/** Herb is cheap at 03:00 UTC, the flask (made from two herbs and a vial) sells high at 18:00 UTC. */
+function craftReport(): TimingReport {
+  const acc = new TimingAccumulator();
+  for (let day = 0; day < 12; day += 1) {
+    for (let hour = 0; hour < 24; hour += 1) {
+      acc.addCapture(MONDAY_MIDNIGHT + day * DAY + hour * 3600, [
+        { itemKey: '2001', minPrice: hour === 18 ? 1300 : 1000 },
+        { itemKey: '3001', minPrice: hour === 3 || hour === 4 || hour === 5 ? 300 : 400 },
+      ], (key) => (key === '2001' ? 'Flask' : 'Herb'));
+    }
+  }
+  return acc.build({ flavor: 'forever', partition: 'pvp', faction: 'Horde', generatedAt: 1 });
+}
+
+const recipeCatalog = {
+  recipes: [{ id: 77, name: 'Flask', itemId: 2001, reagents: [[3001, 2], [4001, 1]] as [number, number][] }],
+  items: { 2001: 'Flask', 3001: 'Herb', 4001: 'Vial' },
+  vendorPrices: { 4001: 200 },
+};
+
+describe('craft timing', () => {
+  it('weights reagents by their share of the cost and keeps vendor reagents flat', () => {
+    const rep = craftReport();
+    const materials = materialsTimingProfile(rep, recipeCatalog.recipes[0]!, recipeCatalog.vendorPrices)!;
+    const herb = rep.items['3001']!;
+    // 2 herbs at ~388 average and a 200 vendor vial: the herbs are ~80% of the cost.
+    const herbWeight = 2 * herb.meanPrice;
+    const expected = Math.round((herbWeight * herb.hourPct[3]! + 200 * 100) / (herbWeight + 200));
+    expect(materials.hourPct[3]).toBe(expected);
+    expect(materials.hourPct[3]).toBeGreaterThan(herb.hourPct[3]!);
+    expect(materials.hourPct[3]).toBeLessThan(100);
+    expect(summarizeTiming(materials).buy!.startHour).toBe(3);
+  });
+
+  it('shows when to buy the materials and when to sell the crafted item', () => {
+    const rep = craftReport();
+    const craft = craftTimingFor(rep, recipeCatalog, 2001)!;
+    expect(craft.recipe.id).toBe(77);
+    expect(craft.reagents.map((r) => [r.name, r.vendor])).toEqual([['Herb', false], ['Vial', true]]);
+    const html = renderToStaticMarkup(h(ItemTimingCard, { profile: rep.items['2001']!, loaded: true, lang: 'enUS', craft }));
+    expect(html).toContain('Best times to buy materials and sell');
+    expect(html).toContain('data-testid="timing-buy-materials"');
+    expect(html).toContain('data-testid="timing-sell"');
+    expect(html).toContain('data-testid="timing-buy-ready"');
+    expect(html).toContain('data-testid="timing-reagents"');
+    expect(html).toContain('Vendor price');
+    expect(html).toContain('Material cost by hour');
+  });
+
+  it('gives Professions a materials and sell line, and no craft timing for uncrafted items', () => {
+    const rep = craftReport();
+    expect(craftTimingLineFor(rep, recipeCatalog.recipes[0]!, recipeCatalog.vendorPrices, 0))
+      .toBe('Materials 03:00–06:00 · Sell 16:00–19:00'); // 18:00 is in three tied windows; the first wins.
+    expect(craftTimingFor(rep, recipeCatalog, 3001)).toBeNull();
+    expect(craftTimingForKey(rep, recipeCatalog, '2001:5241')?.recipe.id).toBe(77);
   });
 });

@@ -324,3 +324,146 @@ export function rankTiming(report: TimingReport, limit: number): { buy: TimingRa
     .slice(0, limit);
   return { buy, sell };
 }
+
+/** The parts of a recipe the craft timing needs (structurally a CraftRecipe). */
+export interface TimingRecipe {
+  id: number;
+  name: string;
+  itemId: number;
+  reagents: [itemId: number, amount: number][];
+}
+
+/** The parts of the recipe catalog the craft timing needs (structurally a RecipeCatalog). */
+export interface TimingRecipeCatalog {
+  recipes: TimingRecipe[];
+  items: Record<number, string>;
+  vendorPrices: Record<number, number>;
+}
+
+export interface CraftReagentTiming {
+  itemId: number;
+  name: string;
+  amount: number;
+  /** Share (0..1) of the typical material cost; null when the reagent has no price. */
+  share: number | null;
+  /** True when the reagent is only priced at its vendor price, which does not move by hour. */
+  vendor: boolean;
+  /** The reagent's own timing; null without Auction House timing data. */
+  summary: ItemTimingSummary | null;
+}
+
+export interface CraftTiming {
+  recipe: TimingRecipe;
+  /** The reagents combined, weighted by their share of the cost; null when none is timed. */
+  materials: TimingItemProfile | null;
+  materialsSummary: ItemTimingSummary | null;
+  reagents: CraftReagentTiming[];
+}
+
+/**
+ * The whole recipe's material cost by hour and weekday, as one profile: each hour is the
+ * cost-weighted mean of the reagents' percent of typical. Vendor-only reagents count at
+ * 100% every hour. An hour counts only when every timed reagent has enough samples there.
+ */
+export function materialsTimingProfile(
+  report: TimingReport,
+  recipe: TimingRecipe,
+  vendorPrices: Record<number, number>,
+): TimingItemProfile | null {
+  const timed: { profile: TimingItemProfile; weight: number }[] = [];
+  let fixedWeight = 0;
+  for (const [itemId, amount] of recipe.reagents) {
+    const profile = report.items[String(itemId)];
+    if (profile && profile.meanPrice > 0) {
+      timed.push({ profile, weight: amount * profile.meanPrice });
+    } else if ((vendorPrices[itemId] ?? 0) > 0) {
+      fixedWeight += amount * vendorPrices[itemId]!;
+    }
+  }
+  if (timed.length === 0) return null;
+  const totalWeight = fixedWeight + timed.reduce((sum, entry) => sum + entry.weight, 0);
+  const combine = (size: number, pctOf: (p: TimingItemProfile) => number[], samplesOf: (p: TimingItemProfile) => number[]) => {
+    const pct = emptyBuckets(size);
+    const samples = emptyBuckets(size);
+    for (let i = 0; i < size; i += 1) {
+      let weighted = fixedWeight * 100;
+      let fewest = Number.POSITIVE_INFINITY;
+      for (const { profile, weight } of timed) {
+        const value = pctOf(profile)[i] ?? 0;
+        const n = samplesOf(profile)[i] ?? 0;
+        if (!value || n < TIMING_MIN_BUCKET_SAMPLES) {
+          fewest = 0;
+          break;
+        }
+        weighted += weight * value;
+        fewest = Math.min(fewest, n);
+      }
+      if (fewest > 0) {
+        pct[i] = Math.round(weighted / totalWeight);
+        samples[i] = fewest;
+      }
+    }
+    return { pct, samples };
+  };
+  const hours = combine(HOURS, (p) => p.hourPct, (p) => p.hourSamples);
+  const days = combine(WEEKDAYS, (p) => p.dayPct, (p) => p.daySamples);
+  return {
+    name: recipe.name,
+    captures: Math.min(...timed.map((entry) => entry.profile.captures)),
+    days: Math.min(...timed.map((entry) => entry.profile.days)),
+    meanPrice: Math.round(totalWeight),
+    hourPct: hours.pct,
+    hourSamples: hours.samples,
+    dayPct: days.pct,
+    daySamples: days.samples,
+  };
+}
+
+/** Typical material cost of a recipe from the report's mean prices and vendor prices. */
+function typicalMaterialCost(report: TimingReport, recipe: TimingRecipe, vendorPrices: Record<number, number>): number | null {
+  let cost = 0;
+  for (const [itemId, amount] of recipe.reagents) {
+    const unit = report.items[String(itemId)]?.meanPrice || vendorPrices[itemId] || 0;
+    if (!unit) return null;
+    cost += unit * amount;
+  }
+  return cost;
+}
+
+/**
+ * Timing for crafting an item: when its materials are cheapest, per reagent and combined.
+ * Null when no recipe makes the item. With several recipes, the one with the lowest
+ * typical material cost is used.
+ */
+export function craftTimingFor(
+  report: TimingReport | null,
+  catalog: TimingRecipeCatalog | null,
+  itemId: number,
+): CraftTiming | null {
+  if (!report || !catalog || !Number.isFinite(itemId)) return null;
+  const recipes = catalog.recipes.filter((recipe) => recipe.itemId === itemId && recipe.reagents.length > 0);
+  if (recipes.length === 0) return null;
+  const recipe = recipes
+    .map((entry) => ({ entry, cost: typicalMaterialCost(report, entry, catalog.vendorPrices) ?? Number.POSITIVE_INFINITY }))
+    .sort((a, b) => a.cost - b.cost || a.entry.id - b.entry.id)[0]!.entry;
+  const materials = materialsTimingProfile(report, recipe, catalog.vendorPrices);
+  const total = typicalMaterialCost(report, recipe, catalog.vendorPrices);
+  const reagents = recipe.reagents.map(([reagentId, amount]): CraftReagentTiming => {
+    const profile = report.items[String(reagentId)];
+    const unit = profile?.meanPrice || catalog.vendorPrices[reagentId] || 0;
+    return {
+      itemId: reagentId,
+      name: catalog.items[reagentId] ?? profile?.name ?? `#${reagentId}`,
+      amount,
+      share: total && unit ? (unit * amount) / total : null,
+      vendor: !profile && unit > 0,
+      summary: profile ? summarizeTiming(profile) : null,
+    };
+  });
+  return {
+    recipe,
+    materials,
+    materialsSummary: materials ? summarizeTiming(materials) : null,
+    reagents,
+  };
+}

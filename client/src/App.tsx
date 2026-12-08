@@ -116,6 +116,8 @@ import type { ItemAnalyticsDetails } from './lib/marketAnalytics.js';
 import { getCachedAnalytics, loadPreparedAnalytics } from './lib/preparedAnalytics.js';
 import { loadTimingReport } from './lib/timingReports.js';
 import type { TimingReport } from './lib/timingAnalytics.js';
+import { loadRecipeCatalog, type RecipeCatalog } from './lib/craftProfit.js';
+import { craftTimingForKey } from './components/TimingWindows.js';
 import { useClassicPresence } from './lib/presence.js';
 import { ERA_THEMES } from './themes/themes.js';
 
@@ -917,6 +919,18 @@ export function App() {
   const timingProfileFor = (itemKey?: string) =>
     (itemKey && timingReport ? timingReport.items[itemKey] ?? null : null);
   const wantsTiming = isAnalyticsVisible || isCraftVisible || Boolean(inspected);
+  // Recipes, so the item view can show when to buy a crafted item's materials.
+  const [recipeState, setRecipeState] = useState<{ flavor: string; catalog: RecipeCatalog | null } | null>(null);
+  const recipeCatalog = recipeState?.flavor === flavor ? recipeState.catalog : null;
+  useEffect(() => {
+    if (!inspected || recipeState?.flavor === flavor) return;
+    let current = true;
+    void loadRecipeCatalog(flavor)
+      .then((catalog) => { if (current) setRecipeState({ flavor, catalog }); })
+      .catch(() => { if (current) setRecipeState({ flavor, catalog: null }); });
+    return () => { current = false; };
+  }, [inspected, flavor, recipeState?.flavor]);
+  const timingCraft = craftTimingForKey(timingReport, recipeCatalog, selectedItem?.itemKey);
   useEffect(() => {
     if (!wantsTiming || timingState?.key === timingKey) return;
     const controller = new AbortController();
@@ -1673,6 +1687,7 @@ export function App() {
       directLinkUrl={currentItemDirectLink}
       timingProfile={timingProfileFor(selectedItem?.itemKey)}
       timingLoaded={timingLoaded}
+      timingCraft={timingCraft}
     />
   );
 
@@ -1705,6 +1720,7 @@ export function App() {
       marketStats={marketStats}
       timingProfile={timingProfileFor(selectedItem?.itemKey)}
       timingLoaded={timingLoaded}
+      timingCraft={timingCraft}
     />
   ) : null;
   const craftPanel = <CraftProfitPanel flavor={flavor} path={selectedBlockPath} partitionKey={partitionKey} faction={faction} marketStats={marketStats} timing={timingProp} />;

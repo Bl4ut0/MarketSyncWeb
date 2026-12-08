@@ -13,7 +13,7 @@ import { ItemBadge } from './ItemBadge.js';
 import { ItemHistory } from './ItemHistory.js';
 import { ItemMarketInsights } from './ItemMarketInsights.js';
 import { ItemTimingCard } from './TimingWindows.js';
-import type { TimingItemProfile } from '../lib/timingAnalytics.js';
+import type { CraftTiming, TimingItemProfile } from '../lib/timingAnalytics.js';
 import type { MarketStats } from '../lib/marketStats.js';
 import { ItemTooltip, useItemTooltip } from './ItemTooltip.js';
 import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
@@ -61,6 +61,8 @@ interface ItemDetailModalProps {
   /** Best buy and sell hours for this item; null when the market has no timing data for it. */
   timingProfile?: TimingItemProfile | null;
   timingLoaded?: boolean;
+  /** When to buy the materials, when a recipe makes this item. */
+  timingCraft?: CraftTiming | null;
 }
 
 export function ItemDetailModal({
@@ -92,6 +94,7 @@ export function ItemDetailModal({
   directLinkUrl,
   timingProfile,
   timingLoaded = false,
+  timingCraft = null,
 }: ItemDetailModalProps) {
   const lang = useLanguage();
   const [qty, setQty] = useState(1);
@@ -370,7 +373,7 @@ export function ItemDetailModal({
         />
       )}
 
-      <ItemTimingCard profile={timingProfile ?? null} loaded={timingLoaded} lang={lang} />
+      <ItemTimingCard profile={timingProfile ?? null} loaded={timingLoaded} lang={lang} craft={timingCraft} />
 
       {mobile && (
         <section ref={tooltipSection} className="ms-detail-tooltip" aria-labelledby="item-tooltip-heading">

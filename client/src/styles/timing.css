@@ -146,6 +146,50 @@
   white-space: nowrap;
 }
 
+.ms-timing-grid.is-craft {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ms-timing-chart-head {
+  font-size: 11px;
+  color: #9fb0c7;
+  margin-bottom: 4px;
+}
+
+.ms-timing-reagents {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.ms-timing-reagents ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ms-timing-reagents li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, auto);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.ms-timing-reagent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-timing-reagent-window {
+  color: #8fd98f;
+  text-align: right;
+}
+
 .ms-craft-timing {
   display: block;
   color: #8fd98f;
@@ -153,7 +197,17 @@
 
 @media (max-width: 640px) {
   .ms-timing-grid,
+  .ms-timing-grid.is-craft,
   .ms-timing-lists {
     grid-template-columns: 1fr;
+  }
+
+  .ms-timing-reagents li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ms-timing-reagent-window {
+    grid-column: 1 / -1;
+    text-align: left;
   }
 }

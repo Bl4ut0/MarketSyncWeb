@@ -33,7 +33,7 @@ import {
 } from '../lib/marketStats.js';
 import { CopperDisplay } from './CopperDisplay.js';
 import { ItemTooltip } from './ItemTooltip.js';
-import { timingLineFor } from './TimingWindows.js';
+import { craftTimingLineFor } from './TimingWindows.js';
 import type { TimingReport } from '../lib/timingAnalytics.js';
 
 const PAGE_SIZE = 50;
@@ -746,11 +746,12 @@ export function CraftProfitPanel({
                               {describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null) && (
                                 <small>{describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null)}</small>
                               )}
-                              {timingLineFor(timing?.report ?? null, String(entry.recipe.itemId), timezoneOffsetMinutes) && (
-                                <small className="ms-craft-timing">
-                                  {timingLineFor(timing?.report ?? null, String(entry.recipe.itemId), timezoneOffsetMinutes)}
-                                </small>
-                              )}
+                              {(() => {
+                                const line = catalog
+                                  ? craftTimingLineFor(timing?.report ?? null, entry.recipe, catalog.vendorPrices, timezoneOffsetMinutes)
+                                  : null;
+                                return line && <small className="ms-craft-timing">{line}</small>;
+                              })()}
                               {isUnconfirmed(entry) && (
                                 <small className="ms-craft-unconfirmed">!</small>
                               )}
@@ -898,7 +899,9 @@ export function CraftProfitPanel({
                     <div className="ms-forever-kpi" data-testid="craft-timing-kpi">
                       <small>{t('TIMING_KPI')}</small>
                       <strong>
-                        {timingLineFor(timing?.report ?? null, String(selectedEntry.recipe.itemId), timezoneOffsetMinutes)
+                        {(catalog
+                          ? craftTimingLineFor(timing?.report ?? null, selectedEntry.recipe, catalog.vendorPrices, timezoneOffsetMinutes)
+                          : null)
                           ?? (timing?.loaded === false ? t('TIMING_LOADING') : t('TIMING_NO_DATA'))}
                       </strong>
                     </div>
