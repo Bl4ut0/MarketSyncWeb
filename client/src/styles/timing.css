@@ -190,6 +190,90 @@
   text-align: right;
 }
 
+.ms-timing-lookup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ms-timing-lookup-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ms-timing-lookup-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font-size: 14px;
+}
+
+.ms-timing-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ms-timing-results button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ms-timing-results button:hover,
+.ms-timing-results button.is-active {
+  border-color: rgba(200, 155, 60, 0.45);
+}
+
+.ms-timing-tag {
+  color: #8fd98f;
+}
+
+.ms-timing-lookup-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ms-timing-lookup-clear {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.ms-timing-list-pick {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted rgba(255, 255, 255, 0.3);
+}
+
 .ms-craft-timing {
   display: block;
   color: #8fd98f;

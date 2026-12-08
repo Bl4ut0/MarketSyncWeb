@@ -1499,4 +1499,10 @@ export const jaJP: Messages = {
   TIMING_REAGENT_FLAT: 'はっきりした時間帯なし',
   TIMING_CRAFT_NOTE: '素材の時間は各素材をコストに占める割合で重み付けし、商人の素材は固定価格で数えます。',
   TIMING_CRAFT_LINE: '素材 {buy} · 販売 {sell}',
+  TIMING_SEARCH_LABEL: 'アイテムまたはレシピを検索',
+  TIMING_SEARCH_PLACEHOLDER: 'アイテム名、レシピまたは ID',
+  TIMING_SEARCH_NONE: '「{query}」に一致するアイテムやレシピはありません。',
+  TIMING_SEARCH_CRAFTABLE: '作成可能',
+  TIMING_SEARCH_CLEAR: 'クリア',
+  TIMING_SEARCH_HINT: 'アイテムを選ぶと、それや素材をいつ買い、いつ売るとよいかが表示されます。下のリストの名前からも開けます。',
 };

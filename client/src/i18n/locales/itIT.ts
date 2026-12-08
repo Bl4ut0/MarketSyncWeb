@@ -1497,4 +1497,10 @@ export const itIT: Messages = {
   TIMING_REAGENT_FLAT: 'Nessun orario chiaro',
   TIMING_CRAFT_NOTE: 'Ogni reagente pesa in base alla sua quota del costo; i reagenti del mercante contano a prezzo fisso.',
   TIMING_CRAFT_LINE: 'Materiali {buy} · Vendita {sell}',
+  TIMING_SEARCH_LABEL: 'Cerca un oggetto o una ricetta',
+  TIMING_SEARCH_PLACEHOLDER: 'Oggetto, ricetta o ID',
+  TIMING_SEARCH_NONE: 'Nessun oggetto o ricetta corrisponde a "{query}".',
+  TIMING_SEARCH_CRAFTABLE: 'Creabile',
+  TIMING_SEARCH_CLEAR: 'Cancella',
+  TIMING_SEARCH_HINT: 'Scegli un oggetto per vedere quando comprarlo, o i suoi materiali, e quando venderlo. Anche i nomi negli elenchi sotto lo aprono.',
 };

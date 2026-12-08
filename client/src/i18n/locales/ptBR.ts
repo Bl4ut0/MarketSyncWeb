@@ -1498,4 +1498,10 @@ export const ptBR: Messages = {
   TIMING_REAGENT_FLAT: 'Sem horários claros',
   TIMING_CRAFT_NOTE: 'Cada reagente pesa pela sua parte do custo; reagentes de vendedor contam a preço fixo.',
   TIMING_CRAFT_LINE: 'Materiais {buy} · Venda {sell}',
+  TIMING_SEARCH_LABEL: 'Buscar um item ou receita',
+  TIMING_SEARCH_PLACEHOLDER: 'Item, receita ou ID',
+  TIMING_SEARCH_NONE: 'Nenhum item ou receita corresponde a "{query}".',
+  TIMING_SEARCH_CRAFTABLE: 'Fabricável',
+  TIMING_SEARCH_CLEAR: 'Limpar',
+  TIMING_SEARCH_HINT: 'Escolha um item para ver quando comprá-lo, ou seus materiais, e quando vendê-lo. Os nomes nas listas abaixo também o abrem.',
 };

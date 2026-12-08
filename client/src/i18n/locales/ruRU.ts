@@ -1497,4 +1497,10 @@ export const ruRU: Messages = {
   TIMING_REAGENT_FLAT: 'Нет явных часов',
   TIMING_CRAFT_NOTE: 'Каждый реагент учитывается по своей доле стоимости; реагенты торговца — по фиксированной цене.',
   TIMING_CRAFT_LINE: 'Материалы {buy} · Продажа {sell}',
+  TIMING_SEARCH_LABEL: 'Найти предмет или рецепт',
+  TIMING_SEARCH_PLACEHOLDER: 'Предмет, рецепт или ID',
+  TIMING_SEARCH_NONE: 'Нет предмета или рецепта, подходящего под «{query}».',
+  TIMING_SEARCH_CRAFTABLE: 'Можно создать',
+  TIMING_SEARCH_CLEAR: 'Очистить',
+  TIMING_SEARCH_HINT: 'Выберите предмет, чтобы увидеть, когда покупать его или материалы и когда продавать. Названия в списках ниже тоже открывают его.',
 };

@@ -1497,4 +1497,10 @@ export const esMX: Messages = {
   TIMING_REAGENT_FLAT: 'Sin horas claras',
   TIMING_CRAFT_NOTE: 'Cada componente pesa según su parte del costo; los de vendedor cuentan a precio fijo.',
   TIMING_CRAFT_LINE: 'Materiales {buy} · Venta {sell}',
+  TIMING_SEARCH_LABEL: 'Buscar un objeto o receta',
+  TIMING_SEARCH_PLACEHOLDER: 'Objeto, receta o ID',
+  TIMING_SEARCH_NONE: 'Ningún objeto ni receta coincide con "{query}".',
+  TIMING_SEARCH_CRAFTABLE: 'Fabricable',
+  TIMING_SEARCH_CLEAR: 'Borrar',
+  TIMING_SEARCH_HINT: 'Elige un objeto para ver cuándo comprarlo, o sus materiales, y cuándo venderlo. Los nombres de las listas de abajo también lo abren.',
 };

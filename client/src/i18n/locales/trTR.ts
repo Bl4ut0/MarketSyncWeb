@@ -1498,4 +1498,10 @@ export const trTR: Messages = {
   TIMING_REAGENT_FLAT: 'Belirgin saat yok',
   TIMING_CRAFT_NOTE: 'Malzeme zamanlaması her malzemeyi maliyetteki payına göre tartar; satıcı malzemeleri sabit fiyatla sayılır.',
   TIMING_CRAFT_LINE: 'Malzeme {buy} · Satış {sell}',
+  TIMING_SEARCH_LABEL: 'Eşya veya tarif ara',
+  TIMING_SEARCH_PLACEHOLDER: 'Eşya adı, tarif veya ID',
+  TIMING_SEARCH_NONE: '"{query}" ile eşleşen eşya veya tarif yok.',
+  TIMING_SEARCH_CRAFTABLE: 'Üretilebilir',
+  TIMING_SEARCH_CLEAR: 'Temizle',
+  TIMING_SEARCH_HINT: 'Ne zaman alınacağını (ya da malzemelerinin) ve ne zaman satılacağını görmek için bir eşya seç. Aşağıdaki listelerdeki adlar da açar.',
 };

@@ -1,4 +1,7 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { foldDiacritics, type FlavorId } from '@marketsync/shared';
 import { fmt, t } from '../i18n/index.js';
+import { loadRecipeCatalog } from '../lib/craftProfit.js';
 import { formatInt, getLocaleBcp47 } from '../i18n/format.js';
 import type { LanguageCode } from '../i18n/types.js';
 import {
@@ -311,13 +314,150 @@ function summaryDate(from: number, lang: LanguageCode): string {
   return new Intl.DateTimeFormat(getLocaleBcp47(lang), { dateStyle: 'medium' }).format(new Date(from * 1000));
 }
 
-/** Analytics → Timing: typical price by hour across the market, and the best hours for its items. */
+export interface TimingSearchResult {
+  /** Timing report key: the base item id as a string. */
+  itemKey: string;
+  name: string;
+  /** True when a recipe makes the item, so its materials can be timed. */
+  craftable: boolean;
+  /** True when the report has the item's own price pattern. */
+  timed: boolean;
+}
+
+/**
+ * Items and recipes matching a name or an item ID, for the timing lookup. Items in the
+ * report and items a recipe makes are both found; a recipe name finds the item it makes.
+ */
+export function searchTimingItems(
+  report: TimingReport,
+  catalog: TimingRecipeCatalog | null,
+  query: string,
+  limit = 8,
+): TimingSearchResult[] {
+  const needle = foldDiacritics(query.trim());
+  if (!needle) return [];
+  const crafted = new Map<number, string>();
+  for (const recipe of catalog?.recipes ?? []) {
+    if (recipe.reagents.length > 0 && !crafted.has(recipe.itemId)) crafted.set(recipe.itemId, recipe.name);
+  }
+  const found = new Map<string, TimingSearchResult & { rank: number }>();
+  const add = (itemKey: string, name: string, rank: number) => {
+    const prior = found.get(itemKey);
+    if (prior && prior.rank <= rank) return;
+    const id = Number(itemKey);
+    found.set(itemKey, {
+      itemKey, name, rank, craftable: crafted.has(id), timed: Boolean(report.items[itemKey]),
+    });
+  };
+  const rankOf = (name: string): number | null => {
+    const folded = foldDiacritics(name);
+    if (folded === needle) return 0;
+    if (folded.startsWith(needle)) return 1;
+    return folded.includes(needle) ? 2 : null;
+  };
+  const byId = /^\d{1,7}$/.test(needle) ? needle : null;
+  for (const [itemKey, profile] of Object.entries(report.items)) {
+    if (itemKey.includes(':')) continue;
+    if (byId && itemKey === byId) add(itemKey, profile.name, 0);
+    const rank = rankOf(profile.name);
+    if (rank !== null) add(itemKey, profile.name, rank);
+  }
+  for (const [itemId, recipeName] of crafted) {
+    const itemKey = String(itemId);
+    const itemName = catalog?.items[itemId] ?? report.items[itemKey]?.name ?? recipeName;
+    if (byId && itemKey === byId) add(itemKey, itemName, 0);
+    const rank = Math.min(rankOf(itemName) ?? 9, rankOf(recipeName) ?? 9);
+    if (rank < 9) add(itemKey, itemName, rank);
+  }
+  return [...found.values()]
+    .sort((a, b) => a.rank - b.rank || Number(b.timed) - Number(a.timed) || a.name.localeCompare(b.name))
+    .slice(0, limit)
+    .map(({ rank: _rank, ...result }) => result);
+}
+
+/** Recipes for the report's flavor, loaded once the timing panel is shown. */
+function useTimingRecipes(flavor: string | null): TimingRecipeCatalog | null {
+  const [state, setState] = useState<{ flavor: string; catalog: TimingRecipeCatalog | null } | null>(null);
+  useEffect(() => {
+    if (!flavor || state?.flavor === flavor) return;
+    let current = true;
+    loadRecipeCatalog(flavor as FlavorId)
+      .then((catalog) => { if (current) setState({ flavor, catalog }); })
+      .catch(() => { if (current) setState({ flavor, catalog: null }); });
+    return () => { current = false; };
+  }, [flavor, state?.flavor]);
+  return state?.flavor === flavor ? state.catalog : null;
+}
+
+/** Search box and result for looking up one item's or recipe's timing. */
+function TimingLookup({ report, recipes, lang, selectedKey, onSelect }: {
+  report: TimingReport;
+  recipes: TimingRecipeCatalog | null;
+  lang: LanguageCode;
+  selectedKey: string | null;
+  onSelect: (itemKey: string | null) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const results = useMemo(() => searchTimingItems(report, recipes, query), [report, recipes, query]);
+  const selectedName = selectedKey
+    ? report.items[selectedKey]?.name ?? recipes?.items[Number(selectedKey)] ?? `#${selectedKey}`
+    : null;
+  const craft = selectedKey ? craftTimingForKey(report, recipes, selectedKey) : null;
+  const section = useRef<HTMLElement>(null);
+  // A pick from the ranked lists below brings the result into view.
+  useEffect(() => {
+    if (selectedKey) section.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [selectedKey]);
+  return (
+    <section ref={section} className="ms-an-card ms-timing-lookup" data-testid="timing-lookup">
+      <label className="ms-timing-lookup-label" htmlFor="timing-lookup-input">{t('TIMING_SEARCH_LABEL')}</label>
+      <input id="timing-lookup-input" type="search" className="ms-timing-lookup-input" value={query}
+        placeholder={t('TIMING_SEARCH_PLACEHOLDER')} autoComplete="off"
+        onChange={(event) => setQuery(event.target.value)} data-testid="timing-lookup-input" />
+      {query.trim() && (
+        results.length === 0 ? (
+          <p className="ms-muted">{fmt('TIMING_SEARCH_NONE', { query: query.trim() })}</p>
+        ) : (
+          <ul className="ms-timing-results" data-testid="timing-lookup-results">
+            {results.map((result) => (
+              <li key={result.itemKey}>
+                <button type="button" className={result.itemKey === selectedKey ? 'is-active' : ''}
+                  onClick={() => { onSelect(result.itemKey); setQuery(''); }}>
+                  <span className="ms-timing-list-name">{result.name}</span>
+                  <small>#{result.itemKey}</small>
+                  {result.craftable && <small className="ms-timing-tag">{t('TIMING_SEARCH_CRAFTABLE')}</small>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      {selectedKey ? (
+        <div className="ms-timing-lookup-result">
+          <div className="ms-timing-lookup-head">
+            <strong>{selectedName}</strong>
+            <button type="button" className="ms-timing-lookup-clear" onClick={() => onSelect(null)}>
+              {t('TIMING_SEARCH_CLEAR')}
+            </button>
+          </div>
+          <ItemTimingCard profile={report.items[selectedKey] ?? null} loaded lang={lang} craft={craft} />
+        </div>
+      ) : !query.trim() && (
+        <p className="ms-timing-note">{t('TIMING_SEARCH_HINT')}</p>
+      )}
+    </section>
+  );
+}
+
+/** Analytics → Timing: an item lookup, typical price by hour across the market, and the best hours for its items. */
 export function MarketTimingPanel({ report, loaded, lang }: {
   report: TimingReport | null;
   loaded: boolean;
   lang: LanguageCode;
 }) {
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
+  const recipes = useTimingRecipes(report?.flavor ?? null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   if (!loaded) return <div className="ms-an-empty">{t('TIMING_LOADING')}</div>;
   if (!report) return <div className="ms-an-empty">{t('TIMING_NO_DATA')}</div>;
   const itemCount = Object.keys(report.items).length;
@@ -330,6 +470,7 @@ export function MarketTimingPanel({ report, loaded, lang }: {
   const barWidth = 12;
   return (
     <div className="ms-timing-market" data-testid="market-timing-panel">
+      <TimingLookup report={report} recipes={recipes} lang={lang} selectedKey={selectedKey} onSelect={setSelectedKey} />
       <p className="ms-timing-note">
         {fmt('TIMING_SUMMARY', { items: formatInt(itemCount, lang), captures: formatInt(report.captures, lang), from: summaryDate(report.from, lang) })}
       </p>
@@ -358,7 +499,8 @@ export function MarketTimingPanel({ report, loaded, lang }: {
             <ol className="ms-timing-list">
               {buy.map((row) => (
                 <li key={row.itemKey}>
-                  <span className="ms-timing-list-name">{row.name}</span>
+                  <button type="button" className="ms-timing-list-name ms-timing-list-pick"
+                    onClick={() => setSelectedKey(row.itemKey.split(':')[0]!)}>{row.name}</button>
                   <span>{formatTimingWindow(row.summary.buy!, timezoneOffsetMinutes)}</span>
                   <small>{fmt('TIMING_TYPICAL', { pct: row.summary.buy!.pct })}</small>
                 </li>
@@ -372,7 +514,8 @@ export function MarketTimingPanel({ report, loaded, lang }: {
             <ol className="ms-timing-list">
               {sell.map((row) => (
                 <li key={row.itemKey}>
-                  <span className="ms-timing-list-name">{row.name}</span>
+                  <button type="button" className="ms-timing-list-name ms-timing-list-pick"
+                    onClick={() => setSelectedKey(row.itemKey.split(':')[0]!)}>{row.name}</button>
                   <span>{formatTimingWindow(row.summary.sell!, timezoneOffsetMinutes)}</span>
                   <small>{fmt('TIMING_TYPICAL', { pct: row.summary.sell!.pct })}</small>
                 </li>

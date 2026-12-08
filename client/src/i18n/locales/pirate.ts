@@ -1498,4 +1498,10 @@ export const pirate: Messages = {
   TIMING_REAGENT_FLAT: 'No clear hours',
   TIMING_CRAFT_NOTE: 'Each makin\'s counts by its share o\' the cost; merchant goods count at a fixed price.',
   TIMING_CRAFT_LINE: 'Makin\'s {buy} · Sell {sell}',
+  TIMING_SEARCH_LABEL: 'Look up loot or a recipe',
+  TIMING_SEARCH_PLACEHOLDER: 'Loot name, recipe or ID',
+  TIMING_SEARCH_NONE: 'Nothin\' matches "{query}", matey.',
+  TIMING_SEARCH_CRAFTABLE: 'Craftable',
+  TIMING_SEARCH_CLEAR: 'Clear',
+  TIMING_SEARCH_HINT: 'Pick some loot to see when to buy it, or its makin\'s, an\' when to sell. Names in the lists below work too.',
 };

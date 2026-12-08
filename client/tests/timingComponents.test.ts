@@ -2,7 +2,7 @@ import { createElement as h } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  craftTimingForKey, craftTimingLineFor, ItemTimingCard, MarketTimingPanel, timingLineFor,
+  craftTimingForKey, craftTimingLineFor, ItemTimingCard, MarketTimingPanel, searchTimingItems, timingLineFor,
 } from '../src/components/TimingWindows.js';
 import {
   craftTimingFor, materialsTimingProfile, summarizeTiming, TimingAccumulator, type TimingReport,
@@ -120,5 +120,35 @@ describe('craft timing', () => {
       .toBe('Materials 03:00–06:00 · Sell 16:00–19:00'); // 18:00 is in three tied windows; the first wins.
     expect(craftTimingFor(rep, recipeCatalog, 3001)).toBeNull();
     expect(craftTimingForKey(rep, recipeCatalog, '2001:5241')?.recipe.id).toBe(77);
+  });
+});
+
+describe('timing lookup', () => {
+  const catalog = {
+    ...recipeCatalog,
+    recipes: [...recipeCatalog.recipes, { id: 88, name: 'Elixir of Testing', itemId: 5001, reagents: [[3001, 1]] as [number, number][] }],
+    items: { ...recipeCatalog.items, 5001: 'Élixir Test' },
+  };
+
+  it('finds items by name, ID and recipe name, and marks craftable ones', () => {
+    const rep = craftReport();
+    expect(searchTimingItems(rep, catalog, 'flask')).toEqual([
+      { itemKey: '2001', name: 'Flask', craftable: true, timed: true },
+    ]);
+    expect(searchTimingItems(rep, catalog, '3001').map((r) => r.name)).toEqual(['Herb']);
+    // A recipe name finds the item it makes, even with no price pattern of its own.
+    expect(searchTimingItems(rep, catalog, 'testing')).toEqual([
+      { itemKey: '5001', name: 'Élixir Test', craftable: true, timed: false },
+    ]);
+    expect(searchTimingItems(rep, catalog, 'elixir').map((r) => r.itemKey)).toEqual(['5001']);
+    expect(searchTimingItems(rep, catalog, '  ')).toEqual([]);
+    expect(searchTimingItems(rep, null, 'herb')[0]).toMatchObject({ itemKey: '3001', craftable: false });
+  });
+
+  it('renders the lookup at the top of the market timing panel', () => {
+    const html = renderToStaticMarkup(h(MarketTimingPanel, { report: craftReport(), loaded: true, lang: 'enUS' }));
+    expect(html).toContain('data-testid="timing-lookup"');
+    expect(html).toContain('Look up an item or recipe');
+    expect(html.indexOf('timing-lookup')).toBeLessThan(html.indexOf('Typical price by hour'));
   });
 });

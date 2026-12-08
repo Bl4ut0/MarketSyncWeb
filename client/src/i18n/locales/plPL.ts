@@ -1498,4 +1498,10 @@ export const plPL: Messages = {
   TIMING_REAGENT_FLAT: 'Brak wyraźnych godzin',
   TIMING_CRAFT_NOTE: 'Każdy składnik waży według udziału w koszcie; składniki od kupca liczą się po stałej cenie.',
   TIMING_CRAFT_LINE: 'Materiały {buy} · Sprzedaż {sell}',
+  TIMING_SEARCH_LABEL: 'Wyszukaj przedmiot lub przepis',
+  TIMING_SEARCH_PLACEHOLDER: 'Przedmiot, przepis lub ID',
+  TIMING_SEARCH_NONE: 'Żaden przedmiot ani przepis nie pasuje do „{query}”.',
+  TIMING_SEARCH_CRAFTABLE: 'Do wytworzenia',
+  TIMING_SEARCH_CLEAR: 'Wyczyść',
+  TIMING_SEARCH_HINT: 'Wybierz przedmiot, aby zobaczyć, kiedy kupić go lub jego materiały i kiedy sprzedać. Nazwy na listach poniżej też go otwierają.',
 };

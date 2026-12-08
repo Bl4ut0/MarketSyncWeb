@@ -1498,4 +1498,10 @@ export const zhTW: Messages = {
   TIMING_REAGENT_FLAT: '沒有明顯時段',
   TIMING_CRAFT_NOTE: '材料時段依每種材料佔成本的比例加權；商人材料以固定價格計算。',
   TIMING_CRAFT_LINE: '材料 {buy} · 出售 {sell}',
+  TIMING_SEARCH_LABEL: '查詢物品或配方',
+  TIMING_SEARCH_PLACEHOLDER: '物品名稱、配方或 ID',
+  TIMING_SEARCH_NONE: '沒有符合「{query}」的物品或配方。',
+  TIMING_SEARCH_CRAFTABLE: '可製作',
+  TIMING_SEARCH_CLEAR: '清除',
+  TIMING_SEARCH_HINT: '選擇一個物品，查看何時購買它或其材料，以及何時出售。下方清單中的名稱也可開啟。',
 };

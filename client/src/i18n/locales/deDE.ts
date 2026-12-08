@@ -1497,4 +1497,10 @@ export const deDE: Messages = {
   TIMING_REAGENT_FLAT: 'Keine klaren Stunden',
   TIMING_CRAFT_NOTE: 'Das Materialtiming gewichtet jedes Reagenz nach seinem Kostenanteil; Händlerreagenzien zählen mit festem Preis.',
   TIMING_CRAFT_LINE: 'Material {buy} · Verkauf {sell}',
+  TIMING_SEARCH_LABEL: 'Gegenstand oder Rezept suchen',
+  TIMING_SEARCH_PLACEHOLDER: 'Gegenstand, Rezept oder ID',
+  TIMING_SEARCH_NONE: 'Kein Gegenstand oder Rezept passt zu „{query}“.',
+  TIMING_SEARCH_CRAFTABLE: 'Herstellbar',
+  TIMING_SEARCH_CLEAR: 'Leeren',
+  TIMING_SEARCH_HINT: 'Wähle einen Gegenstand, um zu sehen, wann du ihn oder seine Materialien kaufst und wann du verkaufst. Namen in den Listen unten öffnen ihn ebenfalls.',
 };

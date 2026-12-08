@@ -1498,4 +1498,10 @@ export const zhCN: Messages = {
   TIMING_REAGENT_FLAT: '没有明显时段',
   TIMING_CRAFT_NOTE: '材料时段按每种材料占成本的比例加权；商人材料按固定价格计算。',
   TIMING_CRAFT_LINE: '材料 {buy} · 出售 {sell}',
+  TIMING_SEARCH_LABEL: '查找物品或配方',
+  TIMING_SEARCH_PLACEHOLDER: '物品名称、配方或 ID',
+  TIMING_SEARCH_NONE: '没有与“{query}”匹配的物品或配方。',
+  TIMING_SEARCH_CRAFTABLE: '可制作',
+  TIMING_SEARCH_CLEAR: '清除',
+  TIMING_SEARCH_HINT: '选择一个物品，查看何时购买它或其材料，以及何时出售。下方列表中的名称也可打开。',
 };

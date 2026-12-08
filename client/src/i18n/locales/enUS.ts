@@ -1496,4 +1496,10 @@ export const enUS = {
   TIMING_REAGENT_FLAT: 'No clear hours',
   TIMING_CRAFT_NOTE: 'Material timing weights each reagent by its share of the cost; vendor reagents count at a fixed price.',
   TIMING_CRAFT_LINE: 'Materials {buy} · Sell {sell}',
+  TIMING_SEARCH_LABEL: 'Look up an item or recipe',
+  TIMING_SEARCH_PLACEHOLDER: 'Item name, recipe or ID',
+  TIMING_SEARCH_NONE: 'No item or recipe matches "{query}".',
+  TIMING_SEARCH_CRAFTABLE: 'Craftable',
+  TIMING_SEARCH_CLEAR: 'Clear',
+  TIMING_SEARCH_HINT: 'Pick an item to see when to buy it, or its materials, and when to sell it. Names in the lists below open it too.',
 } as const;

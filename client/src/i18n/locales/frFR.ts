@@ -1497,4 +1497,10 @@ export const frFR: Messages = {
   TIMING_REAGENT_FLAT: 'Pas d\'heures nettes',
   TIMING_CRAFT_NOTE: 'Chaque composant pèse selon sa part du coût ; les composants de marchand comptent à prix fixe.',
   TIMING_CRAFT_LINE: 'Composants {buy} · Vente {sell}',
+  TIMING_SEARCH_LABEL: 'Rechercher un objet ou une recette',
+  TIMING_SEARCH_PLACEHOLDER: 'Objet, recette ou ID',
+  TIMING_SEARCH_NONE: 'Aucun objet ni recette ne correspond à « {query} ».',
+  TIMING_SEARCH_CRAFTABLE: 'Fabricable',
+  TIMING_SEARCH_CLEAR: 'Effacer',
+  TIMING_SEARCH_HINT: 'Choisissez un objet pour voir quand l\'acheter, ou ses composants, et quand le vendre. Les noms des listes ci-dessous l\'ouvrent aussi.',
 };

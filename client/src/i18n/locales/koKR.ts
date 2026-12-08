@@ -1498,4 +1498,10 @@ export const koKR: Messages = {
   TIMING_REAGENT_FLAT: '뚜렷한 시간대 없음',
   TIMING_CRAFT_NOTE: '재료 시간은 각 재료를 비용 비중에 따라 반영하며, 상인 재료는 고정 가격으로 계산합니다.',
   TIMING_CRAFT_LINE: '재료 {buy} · 판매 {sell}',
+  TIMING_SEARCH_LABEL: '아이템 또는 제조법 찾기',
+  TIMING_SEARCH_PLACEHOLDER: '아이템 이름, 제조법 또는 ID',
+  TIMING_SEARCH_NONE: '"{query}"와(과) 일치하는 아이템이나 제조법이 없습니다.',
+  TIMING_SEARCH_CRAFTABLE: '제작 가능',
+  TIMING_SEARCH_CLEAR: '지우기',
+  TIMING_SEARCH_HINT: '아이템을 선택하면 그 아이템이나 재료를 언제 사고 언제 팔지 볼 수 있습니다. 아래 목록의 이름으로도 열 수 있습니다.',
 };
