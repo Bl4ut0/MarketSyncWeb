@@ -409,11 +409,16 @@ export interface TimingRecipe {
   id: number;
   name: string;
   itemId: number;
+  /** Profession id, as in the recipe catalog. */
+  profession?: number;
+  /** Items per craft (average for a random amount). */
+  yield?: number;
   reagents: [itemId: number, amount: number][];
 }
 
 /** The parts of the recipe catalog the craft timing needs (structurally a RecipeCatalog). */
 export interface TimingRecipeCatalog {
+  professions?: { id: number; name: string }[];
   recipes: TimingRecipe[];
   items: Record<number, string>;
   vendorPrices: Record<number, number>;
@@ -427,12 +432,16 @@ export interface CraftReagentTiming {
   share: number | null;
   /** True when the reagent is only priced at its vendor price, which does not move by hour. */
   vendor: boolean;
+  /** Typical unit price: the report's typical price, else the vendor price; null when unpriced. */
+  unitPrice: number | null;
   /** The reagent's own timing; null without Auction House timing data. */
   summary: ItemTimingSummary | null;
 }
 
 export interface CraftTiming {
   recipe: TimingRecipe;
+  /** Typical cost of one craft's materials; null when a reagent has no price. */
+  materialCost: number | null;
   /** The reagents combined, weighted by their share of the cost; null when none is timed. */
   materials: TimingItemProfile | null;
   materialsSummary: ItemTimingSummary | null;
@@ -536,11 +545,13 @@ export function craftTimingFor(
       amount,
       share: total && unit ? (unit * amount) / total : null,
       vendor: !profile && unit > 0,
+      unitPrice: unit > 0 ? unit : null,
       summary: profile ? summarizeTiming(profile) : null,
     };
   });
   return {
     recipe,
+    materialCost: total,
     materials,
     materialsSummary: materials ? summarizeTiming(materials) : null,
     reagents,

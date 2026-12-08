@@ -24,7 +24,7 @@ import type {
   MarketAnalyticsPayload,
 } from '../lib/snapshotClient.js';
 import { CopperDisplay } from './CopperDisplay.js';
-import { MarketTimingPanel } from './TimingWindows.js';
+import { MarketTimingPanel } from './MarketTimingPanel.js';
 import type { TimingReport } from '../lib/timingAnalytics.js';
 
 export interface MarketAnalyticsPanelProps {

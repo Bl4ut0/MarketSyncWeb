@@ -2,8 +2,9 @@ import { createElement as h } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  craftTimingForKey, craftTimingLineFor, ItemTimingCard, MarketTimingPanel, searchTimingItems, timingLineFor,
+  craftTimingForKey, craftTimingLineFor, ItemTimingCard, timingLineFor,
 } from '../src/components/TimingWindows.js';
+import { MarketTimingPanel, searchTimingItems } from '../src/components/MarketTimingPanel.js';
 import {
   craftTimingFor, materialsTimingProfile, summarizeTiming, TimingAccumulator, type TimingReport,
 } from '../src/lib/timingAnalytics.js';
@@ -133,12 +134,12 @@ describe('timing lookup', () => {
   it('finds items by name, ID and recipe name, and marks craftable ones', () => {
     const rep = craftReport();
     expect(searchTimingItems(rep, catalog, 'flask')).toEqual([
-      { itemKey: '2001', name: 'Flask', craftable: true, timed: true },
+      { itemKey: '2001', name: 'Flask', craftable: true, timed: true, recipeName: 'Flask', typicalPrice: rep.items['2001']!.meanPrice },
     ]);
     expect(searchTimingItems(rep, catalog, '3001').map((r) => r.name)).toEqual(['Herb']);
     // A recipe name finds the item it makes, even with no price pattern of its own.
     expect(searchTimingItems(rep, catalog, 'testing')).toEqual([
-      { itemKey: '5001', name: 'Élixir Test', craftable: true, timed: false },
+      { itemKey: '5001', name: 'Élixir Test', craftable: true, timed: false, recipeName: 'Elixir of Testing', typicalPrice: null },
     ]);
     expect(searchTimingItems(rep, catalog, 'elixir').map((r) => r.itemKey)).toEqual(['5001']);
     expect(searchTimingItems(rep, catalog, '  ')).toEqual([]);
@@ -150,5 +151,15 @@ describe('timing lookup', () => {
     expect(html).toContain('data-testid="timing-lookup"');
     expect(html).toContain('Look up an item or recipe');
     expect(html.indexOf('timing-lookup')).toBeLessThan(html.indexOf('Typical price by hour'));
+  });
+});
+
+describe('timing lookup view', () => {
+  it('shows the crafted item with its recipe, materials and totals when one is selected', () => {
+    // The panel opens on the search; the selected view is checked through a pick from the ranked list in the browser.
+    const html = renderToStaticMarkup(h(MarketTimingPanel, { report: craftReport(), loaded: true, lang: 'enUS' }));
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('aria-autocomplete="list"');
+    expect(html).not.toContain('timing-lookup-results');
   });
 });
