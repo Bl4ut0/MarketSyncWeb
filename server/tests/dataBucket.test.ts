@@ -4,7 +4,9 @@ import {
   DEFAULT_DATA_BASE_URL,
   proxyDatasetIndex,
   proxySnapshotBlock,
+  withStoredEncoding,
   type DataBucket,
+  type EdgeCache,
 } from '../src/proxy.js';
 
 function bucketWith(objects: Record<string, { text?: string; bytes?: Uint8Array; encoding?: string }>): DataBucket & { keys: string[] } {
@@ -86,6 +88,42 @@ describe('dataset reads with an R2 bucket in front of GitHub', () => {
       fetchImpl: (async () => new Response('{"from":"github"}')) as typeof fetch,
     });
     expect(await response.json()).toEqual({ from: 'github' });
+  });
+
+  it('serves an edge cache hit of a gzipped R2 object with its stored encoding and bytes', async () => {
+    const gz = gzipSync('{"from":"r2"}');
+    const bucket = bucketWith({ [SNAPSHOT_PATH]: { bytes: gz, encoding: 'gzip' } });
+    const store = new Map<string, Response>();
+    const edgeCache: EdgeCache = {
+      async match(req) {
+        return store.get(typeof req === 'string' ? req : req.url)?.clone();
+      },
+      async put(req, res) {
+        store.set(typeof req === 'string' ? req : req.url, res);
+      },
+    };
+    const options = {
+      dataBucket: bucket,
+      dataBaseUrl: DEFAULT_DATA_BASE_URL,
+      edgeCache,
+      requestUrl: `https://example.test/api/datasets/snapshot?path=${SNAPSHOT_PATH}`,
+      fetchImpl: (async () => new Response('{"from":"github"}')) as typeof fetch,
+    };
+    await (await proxySnapshotBlock(SNAPSHOT_PATH, options)).arrayBuffer();
+    const hit = await proxySnapshotBlock(SNAPSHOT_PATH, options);
+    expect(bucket.keys).toEqual([SNAPSHOT_PATH]);
+    expect(hit.headers.get('Content-Encoding')).toBe('gzip');
+    expect(Buffer.from(await hit.arrayBuffer()).equals(gz)).toBe(true);
+  });
+
+  it('withStoredEncoding leaves unencoded responses untouched', () => {
+    const plain = new Response('{}');
+    expect(withStoredEncoding(plain)).toBe(plain);
+    const encoded = new Response(gzipSync('{}'), { headers: { 'Content-Encoding': 'gzip', ETag: '"e"' } });
+    const wrapped = withStoredEncoding(encoded);
+    expect(wrapped).not.toBe(encoded);
+    expect(wrapped.headers.get('Content-Encoding')).toBe('gzip');
+    expect(wrapped.headers.get('ETag')).toBe('"e"');
   });
 
   it('decompresses gzipped R2 index objects inside proxyDatasetIndex', async () => {

@@ -150,6 +150,22 @@ export async function readJsonResponse<T = unknown>(response: Response): Promise
   return JSON.parse(new TextDecoder().decode(bytes)) as T;
 }
 
+/**
+ * A cached response whose body is still gzip (a pre-gzipped R2 object) must be sent with
+ * encodeBody: 'manual'. Returned as is, Workers compresses it again, and the browser decodes
+ * only one layer and gets gzip bytes instead of JSON.
+ */
+export function withStoredEncoding(response: Response): Response {
+  if (!response.headers.get('content-encoding')) return response;
+  const init: ResponseInit & { encodeBody?: 'manual' | 'automatic' } = {
+    status: response.status,
+    statusText: response.statusText,
+    headers: new Headers(response.headers),
+    encodeBody: 'manual',
+  };
+  return new Response(response.body, init);
+}
+
 /** An R2 object as a Response, or null when the key is missing or the read fails. */
 async function readFromBucket(bucket: DataBucket, key: string): Promise<Response | null> {
   try {
@@ -186,7 +202,7 @@ async function fetchAndStreamJson(
   if (edgeCache) {
     const cached = await edgeCache.match(cacheKeyUrl);
     if (cached) {
-      return cached;
+      return withStoredEncoding(cached);
     }
   }
 
