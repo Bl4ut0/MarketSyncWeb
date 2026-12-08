@@ -151,16 +151,57 @@ export async function readJsonResponse<T = unknown>(response: Response): Promise
 }
 
 /**
+ * Bump when cached entries must not be reused. Version 2 skips entries stored before the
+ * fix for double-gzipped R2 captures (2026-12-08).
+ */
+const EDGE_CACHE_VERSION = '3';
+
+/** Holds the R2 encoding of a cached body; the body is stored as opaque bytes. */
+const STORED_ENCODING_HEADER = 'X-Stored-Encoding';
+
+/**
+ * The copy of a response put in the edge cache. A pre-gzipped body is stored without
+ * Content-Encoding, because the Workers cache re-compresses such bodies on put and drops
+ * the header on match; X-Stored-Encoding records it so withStoredEncoding can restore it.
+ */
+export function forEdgeCache(body: ReadableStream, headers: Headers): Response {
+  const stored = new Headers(headers);
+  const encoding = stored.get('content-encoding');
+  if (encoding) {
+    stored.delete('content-encoding');
+    stored.set(STORED_ENCODING_HEADER, encoding);
+  }
+  return new Response(body, { status: 200, headers: stored });
+}
+
+/** The edge cache key for a request URL, tagged with EDGE_CACHE_VERSION. */
+export function edgeCacheKey(url: string): string {
+  try {
+    const key = new URL(url);
+    key.searchParams.set('_edgeCache', EDGE_CACHE_VERSION);
+    return key.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
  * A cached response whose body is still gzip (a pre-gzipped R2 object) must be sent with
  * encodeBody: 'manual'. Returned as is, Workers compresses it again, and the browser decodes
  * only one layer and gets gzip bytes instead of JSON.
  */
 export function withStoredEncoding(response: Response): Response {
-  if (!response.headers.get('content-encoding')) return response;
+  const headers = new Headers(response.headers);
+  const stored = headers.get(STORED_ENCODING_HEADER);
+  if (stored) {
+    headers.delete(STORED_ENCODING_HEADER);
+    headers.set('Content-Encoding', stored);
+  }
+  if (!headers.get('content-encoding')) return response;
   const init: ResponseInit & { encodeBody?: 'manual' | 'automatic' } = {
     status: response.status,
     statusText: response.statusText,
-    headers: new Headers(response.headers),
+    headers,
     encodeBody: 'manual',
   };
   return new Response(response.body, init);
@@ -197,7 +238,7 @@ async function fetchAndStreamJson(
 ): Promise<Response> {
   const fetchFn = options.fetchImpl ?? fetch;
   const edgeCache = resolveEdgeCache(options.edgeCache);
-  const cacheKeyUrl = options.requestUrl ?? upstreamUrl;
+  const cacheKeyUrl = edgeCacheKey(options.requestUrl ?? upstreamUrl);
 
   if (edgeCache) {
     const cached = await edgeCache.match(cacheKeyUrl);
@@ -285,10 +326,15 @@ async function fetchAndStreamJson(
     headers,
     ...(fromBucket && contentEncoding ? { encodeBody: 'manual' as const } : {}),
   };
-  const response = new Response(upstream.body, responseInit);
+  const cacheable = Boolean(edgeCache && upstream.body && !bypassEdgeCache);
+  // The cache gets its own copy (see forEdgeCache), not response.clone().
+  const [clientBody, cacheBody] = cacheable && upstream.body
+    ? upstream.body.tee()
+    : [upstream.body, null];
+  const response = new Response(clientBody, responseInit);
 
-  if (edgeCache && response.body && !bypassEdgeCache) {
-    const cachePut = edgeCache.put(cacheKeyUrl, response.clone());
+  if (edgeCache && cacheBody) {
+    const cachePut = edgeCache.put(cacheKeyUrl, forEdgeCache(cacheBody, headers));
     if (options.executionCtx?.waitUntil) {
       options.executionCtx.waitUntil(cachePut);
     } else {

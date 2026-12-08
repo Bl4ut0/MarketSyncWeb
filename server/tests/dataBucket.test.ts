@@ -110,9 +110,13 @@ describe('dataset reads with an R2 bucket in front of GitHub', () => {
       fetchImpl: (async () => new Response('{"from":"github"}')) as typeof fetch,
     };
     await (await proxySnapshotBlock(SNAPSHOT_PATH, options)).arrayBuffer();
+    const [stored] = [...store.values()];
+    expect(stored.headers.get('Content-Encoding')).toBeNull();
+    expect(stored.headers.get('X-Stored-Encoding')).toBe('gzip');
     const hit = await proxySnapshotBlock(SNAPSHOT_PATH, options);
     expect(bucket.keys).toEqual([SNAPSHOT_PATH]);
     expect(hit.headers.get('Content-Encoding')).toBe('gzip');
+    expect(hit.headers.get('X-Stored-Encoding')).toBeNull();
     expect(Buffer.from(await hit.arrayBuffer()).equals(gz)).toBe(true);
   });
 
