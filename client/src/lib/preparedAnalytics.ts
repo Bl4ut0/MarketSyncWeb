@@ -162,7 +162,8 @@ const recentReports = new Map<string, PreparedAnalyticsReport>();
 const REPORT_CACHE_SIZE = 6;
 
 function reportPath(block: DatasetBlockMeta, partition: string, faction: string, hours: HistoryHours) {
-  return `datasets/analytics/v2/${block.flavor}/${block.analytics?.revision}/${partition}/${faction}/${hours}.json`;
+  const root = block.region === 'us' ? 'datasets' : `datasets/${block.region}`;
+  return `${root}/analytics/v2/${block.flavor}/${block.analytics?.revision}/${partition}/${faction}/${hours}.json`;
 }
 
 export function getCachedAnalytics(

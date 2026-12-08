@@ -111,6 +111,27 @@
   text-decoration: none;
 }
 
+/* Language picker and Battle.net account controls inside the brand menu */
+.ms-m-dropdown-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 4px;
+}
+
+.ms-m-dropdown-tools .ms-language-select {
+  display: flex;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.ms-m-dropdown-tools .ms-language-select select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
 .ms-m-title-wrap {
   display: flex;
   flex-direction: column;

@@ -436,9 +436,24 @@ const CLASSIC_VANILLA_CATEGORIES: readonly AhCategoryNode[] = [
     id: 'weapons',
     label: 'Weapons',
     subCategories: [
-      { id: 'one-handed', label: 'One-Handed' },
-      { id: 'two-handed', label: 'Two-Handed' },
-      { id: 'ranged', label: 'Ranged' },
+      { id: 'one-handed', label: 'One-Handed', children: [
+        { id: 'weapon-0', label: 'Axe' }, { id: 'weapon-4', label: 'Mace' },
+        { id: 'weapon-7', label: 'Sword' }, { id: 'weapon-13', label: 'Fist Weapon' },
+        { id: 'weapon-15', label: 'Dagger' },
+      ] },
+      { id: 'two-handed', label: 'Two-Handed', children: [
+        { id: 'weapon-1', label: 'Two-Handed Axe' }, { id: 'weapon-5', label: 'Two-Handed Mace' },
+        { id: 'weapon-6', label: 'Polearm' }, { id: 'weapon-8', label: 'Two-Handed Sword' },
+        { id: 'weapon-10', label: 'Staff' },
+      ] },
+      { id: 'ranged', label: 'Ranged', children: [
+        { id: 'weapon-2', label: 'Bow' }, { id: 'weapon-3', label: 'Gun' },
+        { id: 'weapon-16', label: 'Thrown' }, { id: 'weapon-18', label: 'Crossbow' },
+        { id: 'weapon-19', label: 'Wand' },
+      ] },
+      { id: 'misc-weapons', label: 'Miscellaneous', children: [
+        { id: 'weapon-14', label: 'Miscellaneous' }, { id: 'weapon-20', label: 'Fishing Pole' },
+      ] },
     ],
   },
   {
@@ -487,9 +502,7 @@ const ANNIVERSARY_TBC_CATEGORIES: readonly AhCategoryNode[] = [
     id: 'weapons',
     label: 'Weapons',
     subCategories: [
-      { id: 'one-handed', label: 'One-Handed' },
-      { id: 'two-handed', label: 'Two-Handed' },
-      { id: 'ranged', label: 'Ranged' },
+      ...CLASSIC_VANILLA_CATEGORIES[0]!.subCategories!,
     ],
   },
   {
@@ -540,9 +553,7 @@ const MOP_CLASSIC_CATEGORIES: readonly AhCategoryNode[] = [
     id: 'weapons',
     label: 'Weapons',
     subCategories: [
-      { id: 'one-handed', label: 'One-Handed' },
-      { id: 'two-handed', label: 'Two-Handed' },
-      { id: 'ranged', label: 'Ranged' },
+      ...CLASSIC_VANILLA_CATEGORIES[0]!.subCategories!,
     ],
   },
   {
@@ -592,9 +603,7 @@ const RETAIL_MAINLINE_CATEGORIES: readonly AhCategoryNode[] = [
     id: 'weapons',
     label: 'Weapons',
     subCategories: [
-      { id: 'one-handed', label: 'One-Handed' },
-      { id: 'two-handed', label: 'Two-Handed' },
-      { id: 'ranged', label: 'Ranged' },
+      ...CLASSIC_VANILLA_CATEGORIES[0]!.subCategories!,
     ],
   },
   {
@@ -667,8 +676,10 @@ function catalogSubcategory(item: AuctionCatalogItem): string | undefined {
   const { itemClass, itemSubclass } = item;
   if (itemClass === 2) {
     if ([2, 3, 16, 18, 19].includes(itemSubclass)) return 'ranged';
-    if ([1, 5, 6, 8, 10, 17, 20].includes(itemSubclass)) return 'two-handed';
-    return 'one-handed';
+    if ([1, 5, 6, 8, 10].includes(itemSubclass)) return 'two-handed';
+    if ([14, 20].includes(itemSubclass)) return 'misc-weapons';
+    if ([0, 4, 7, 13, 15].includes(itemSubclass)) return 'one-handed';
+    return undefined;
   }
   if (itemClass === 4) {
     return ['misc-armor', 'cloth', 'leather', 'mail', 'plate', 'misc-armor', 'shields'][itemSubclass];
@@ -688,10 +699,20 @@ function catalogSubcategory(item: AuctionCatalogItem): string | undefined {
   return undefined;
 }
 
+const WEAPON_SUBCATEGORY_DETAIL_IDS = new Set([
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 14, 15, 16, 18, 19, 20,
+].map((id) => `weapon-${id}`));
+
+function catalogSubcategoryDetail(item: AuctionCatalogItem): string | undefined {
+  if (item.itemClass !== 2) return undefined;
+  const detailId = `weapon-${item.itemSubclass}`;
+  return WEAPON_SUBCATEGORY_DETAIL_IDS.has(detailId) ? detailId : undefined;
+}
+
 export function getCatalogAuctionCategory(
   item: AuctionCatalogItem,
   flavor: FlavorId,
-): { category: string; ahCategory: AhCategoryId; ahSubcategory?: string } {
+): { category: string; ahCategory: AhCategoryId; ahSubcategory?: string; ahSubcategoryDetail?: string } {
   const categoryId = AH_ITEM_CLASSES[item.itemClass];
   const node = getEraAuctionCategories(flavor).find((category) => category.id === categoryId);
   const subcategory = catalogSubcategory(item);
@@ -699,6 +720,7 @@ export function getCatalogAuctionCategory(
     category: node?.label ?? item.className ?? 'Miscellaneous',
     ahCategory: node?.id ?? 'miscellaneous',
     ...(node?.subCategories?.some((entry) => entry.id === subcategory) ? { ahSubcategory: subcategory } : {}),
+    ...(catalogSubcategoryDetail(item) ? { ahSubcategoryDetail: catalogSubcategoryDetail(item) } : {}),
   };
 }
 

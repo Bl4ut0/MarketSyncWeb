@@ -517,6 +517,9 @@ async function handleQueryEntries(
     categoryOrder.set(category.id, categoryOrder.size);
     for (const subcategory of category.subCategories ?? []) {
       categoryOrder.set(`${category.id}:${subcategory.id}`, categoryOrder.size);
+      for (const detail of subcategory.children ?? []) {
+        categoryOrder.set(`${category.id}:${detail.id}`, categoryOrder.size);
+      }
     }
   }
   const itemCategory = (row: EnrichedAuctionRow) =>
@@ -588,13 +591,19 @@ async function handleQueryEntries(
       const subKey = `${catKey}:${row.ahSubcategory}`;
       categoryCounts[subKey] = (categoryCounts[subKey] ?? 0) + 1;
     }
+    if (row.ahSubcategoryDetail) {
+      const detailKey = `${catKey}:${row.ahSubcategoryDetail}`;
+      categoryCounts[detailKey] = (categoryCounts[detailKey] ?? 0) + 1;
+    }
 
-    return (!catFilter || catKey === catFilter) && (!subCatFilter || row.ahSubcategory === subCatFilter);
+    return (!catFilter || catKey === catFilter) && (!subCatFilter ||
+      row.ahSubcategory === subCatFilter || row.ahSubcategoryDetail === subCatFilter);
   });
 
   const categoryRank = (row: EnrichedAuctionRow) => {
     const category = itemCategory(row);
-    return categoryOrder.get(`${category}:${row.ahSubcategory}`) ??
+    return categoryOrder.get(`${category}:${row.ahSubcategoryDetail}`) ??
+      categoryOrder.get(`${category}:${row.ahSubcategory}`) ??
       categoryOrder.get(category) ?? categoryOrder.size;
   };
   const direction = msg.sortDir === 'asc' ? 1 : -1;

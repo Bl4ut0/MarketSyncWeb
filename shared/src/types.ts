@@ -62,6 +62,7 @@ export interface MarketCaptureState {
 
 export interface RawDatasetBlockMeta {
   flavor?: string;
+  region?: string;
   date: string;
   hour: string;
   path: string;
@@ -92,6 +93,7 @@ export interface AnalyticsManifest {
 
 export interface DatasetBlockMeta {
   flavor: FlavorId;
+  region: string;
   date: string;
   hour: string;
   path: string;
@@ -111,6 +113,8 @@ export interface DatasetIndex {
   lastUpdated: string | null;
   latestByFlavor: Partial<Record<FlavorId, DatasetBlockMeta>>;
   latestLiveByFlavor: Partial<Record<FlavorId, DatasetBlockMeta>>;
+  latestByFlavorRegion: Partial<Record<FlavorId, Record<string, DatasetBlockMeta>>>;
+  latestLiveByFlavorRegion: Partial<Record<FlavorId, Record<string, DatasetBlockMeta>>>;
 }
 
 export interface SnapshotStats {
@@ -214,6 +218,7 @@ export type AhCategoryId =
 export interface AhSubcategoryNode {
   readonly id: string;
   readonly label: string;
+  readonly children?: readonly AhSubcategoryNode[];
 }
 
 export interface AhCategoryNode {
@@ -234,6 +239,7 @@ export interface ItemMetadata {
   subCategory?: string;
   ahCategory?: AhCategoryId;
   ahSubcategory?: string;
+  ahSubcategoryDetail?: string;
   itemLevel?: number;
   reqLevel?: number;
   slot?: string;

@@ -26,8 +26,14 @@ export interface MobileEraOption {
 }
 
 export interface MobileRealmOption {
+  id: string;
   label: string;
   count: number;
+}
+
+export interface MobileRegionOption {
+  id: string;
+  label: string;
 }
 
 export interface MobileMarketOption {
@@ -42,7 +48,11 @@ export interface MobileAppProps {
   eras: MobileEraOption[];
   onSelectFlavor: (flavorId: string) => void;
   realmLabel: string;
-  /** Playstyle (Forever), Realm (Classic) or Region (Retail). */
+  regionLabel: string;
+  activeRegion: string;
+  regions: MobileRegionOption[];
+  onSelectRegion: (region: string) => void;
+  /** Playstyle (Forever) or Realm (Classic and Retail). */
   partitionLabel: string;
   realms: MobileRealmOption[];
   onSelectRealm: (realm: string) => void;
@@ -76,6 +86,8 @@ export interface MobileAppProps {
   shoppingCount: number;
   alertsCount: number;
   renderSecondaryTab?: () => React.ReactNode;
+  /** Language picker and Battle.net account controls, shown inside the brand menu. */
+  toolsSlot?: React.ReactNode;
 }
 
 function FactionIcon({ faction }: { faction: string }) {
@@ -137,9 +149,13 @@ export function MobileApp({
   eras,
   onSelectFlavor,
   realmLabel,
-  partitionLabel,
+  regionLabel,
+  activeRegion,
+  regions,
+  onSelectRegion,
   realms,
   onSelectRealm,
+  partitionLabel,
   homeFaction,
   onSelectHomeFaction,
   factionMarketsAvailable,
@@ -167,6 +183,7 @@ export function MobileApp({
   shoppingCount,
   alertsCount,
   renderSecondaryTab,
+  toolsSlot,
 }: MobileAppProps) {
   const lang = useLanguage();
   const [filterOpen, setFilterOpen] = useState(false);
@@ -206,14 +223,13 @@ export function MobileApp({
           </button>
 
           {flavorMenuOpen && (
-            <div className="ms-m-flavor-dropdown" role="menu">
+            <div className="ms-m-flavor-dropdown">
               {eras.map((e) => {
                 const isWip = e.id === 'anniversary' || e.id === 'classicEra';
                 return (
                   <button
                     key={e.id}
                     type="button"
-                    role="menuitem"
                     className={`ms-m-flavor-option ${activeFlavor === e.id ? 'is-active' : ''} ${isWip ? 'is-wip' : ''}`}
                     onClick={() => {
                       onSelectFlavor(e.id);
@@ -231,7 +247,6 @@ export function MobileApp({
                 href="https://www.curseforge.com/wow/addons/marketsync"
                 target="_blank"
                 rel="noopener noreferrer"
-                role="menuitem"
                 className="ms-m-flavor-option ms-m-curseforge-link"
                 onClick={() => setFlavorMenuOpen(false)}
               >
@@ -240,6 +255,20 @@ export function MobileApp({
                 </svg>
                 <span>{t('DOWNLOAD_LABEL')} ↗</span>
               </a>
+              <a
+                href="/docs/"
+                className="ms-m-flavor-option"
+                onClick={() => setFlavorMenuOpen(false)}
+                data-testid="footer-docs-link"
+              >
+                <span>{t('WEB_FOOTER_DOCS')}</span>
+              </a>
+              {toolsSlot && (
+                <>
+                  <div className="ms-m-dropdown-sep" role="separator" />
+                  <div className="ms-m-dropdown-tools">{toolsSlot}</div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -250,7 +279,7 @@ export function MobileApp({
             className="ms-m-pill-btn"
             onClick={() => setRealmPickerOpen(true)}
           >
-            {realmLabel}
+            {regionLabel} · {realmLabel}
           </button>
           <button
             type="button"
@@ -478,6 +507,41 @@ export function MobileApp({
             </div>
             <div className="ms-m-sheet-body">
               <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600 }}>
+                {t('THEME_PARTITION_REGION')}
+              </div>
+              <div className="ms-m-chips" style={{ flexWrap: 'wrap' }}>
+                {regions.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={activeRegion === option.id}
+                    className={`ms-m-chip ${activeRegion === option.id ? 'is-active' : ''}`}
+                    onClick={() => onSelectRegion(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600, marginTop: '4px' }}>
+                {partitionLabel}
+              </div>
+              {realms.map((realm) => (
+                <button
+                  key={realm.id}
+                  type="button"
+                  className={`ms-m-cat-item ${realmLabel === realm.label ? 'is-active' : ''}`}
+                  onClick={() => {
+                    onSelectRealm(realm.id);
+                    setRealmPickerOpen(false);
+                  }}
+                >
+                  <span>{realm.label}</span>
+                  <span style={{ color: '#9fb0c7' }}>({realm.count.toLocaleString()})</span>
+                </button>
+              ))}
+
+              <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600 }}>
                 {t('RARITY')}
               </div>
               <div className="ms-m-chips" style={{ flexWrap: 'wrap' }}>
@@ -613,23 +677,6 @@ export function MobileApp({
                 ))}
               </div>
 
-              <div style={{ fontSize: '12px', color: '#8b9bb4', fontWeight: 600, marginTop: '4px' }}>
-                {partitionLabel}
-              </div>
-              {realms.map((r) => (
-                <button
-                  key={r.label}
-                  type="button"
-                  className={`ms-m-cat-item ${realmLabel === r.label ? 'is-active' : ''}`}
-                  onClick={() => {
-                    onSelectRealm(r.label);
-                    setRealmPickerOpen(false);
-                  }}
-                >
-                  <span>{r.label}</span>
-                  <span style={{ color: '#9fb0c7' }}>({r.count.toLocaleString()})</span>
-                </button>
-              ))}
             </div>
           </div>
         </div>

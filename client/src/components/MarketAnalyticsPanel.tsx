@@ -24,6 +24,8 @@ import type {
   MarketAnalyticsPayload,
 } from '../lib/snapshotClient.js';
 import { CopperDisplay } from './CopperDisplay.js';
+import { MarketTimingPanel } from './TimingWindows.js';
+import type { TimingReport } from '../lib/timingAnalytics.js';
 
 export interface MarketAnalyticsPanelProps {
   variant: 'desktop' | 'mobile';
@@ -41,11 +43,13 @@ export interface MarketAnalyticsPanelProps {
   onSelectItem: (row: EnrichedAuctionRow, comparison?: ItemAnalyticsDetails) => void;
   /** Desktop "Money Makers" view; the tab is shown only when this is provided. */
   moneyMakers?: ReactNode;
+  /** Analytics → Timing: the market's best buy and sell hours. The tab is shown only when this is provided. */
+  timing?: { report: TimingReport | null; loaded: boolean };
 }
 
-type AnalyticsSection = 'overview' | 'movers' | 'stable' | 'volume' | 'money';
-type MobileSection = 'map' | 'deals' | 'gainers' | 'stable' | 'volume' | 'money';
-type Leaderboard = Exclude<MobileSection, 'map' | 'money'>;
+type AnalyticsSection = 'overview' | 'movers' | 'stable' | 'volume' | 'money' | 'timing';
+type MobileSection = 'map' | 'deals' | 'gainers' | 'stable' | 'volume' | 'money' | 'timing';
+type Leaderboard = Exclude<MobileSection, 'map' | 'money' | 'timing'>;
 type MapMetric = 'gold' | 'units';
 
 interface TreemapRect {
@@ -251,6 +255,7 @@ export function MarketAnalyticsPanel({
   onCategoryChange,
   onSelectItem,
   moneyMakers,
+  timing,
 }: MarketAnalyticsPanelProps) {
   const lang = useLanguage();
   const displayRow = (row: EnrichedAuctionRow): EnrichedAuctionRow => {
@@ -301,12 +306,13 @@ export function MarketAnalyticsPanel({
     };
     let items: MarketAnalyticsItem[];
     // Money Makers loads and hydrates its own items.
-    if (variant === 'mobile') items = mobileSection === 'money' ? [] : lists[mobileSection];
+    if (variant === 'mobile') items = mobileSection === 'money' || mobileSection === 'timing' ? [] : lists[mobileSection];
     else if (section === 'overview') {
       items = [...mapSource, ...lists.deals.slice(0, 7), ...lists.gainers.slice(0, 7),
         ...lists.stable.slice(0, 7), ...lists.volume.slice(0, 7)];
     } else if (section === 'movers') items = lists[moversView];
     else if (section === 'money') items = [...lists.deals, ...lists.stable, ...lists.gainers];
+    else if (section === 'timing') items = [];
     else items = lists[section];
 
     const needsLocalizedName = Boolean(toWowheadLocale(lang));
@@ -593,6 +599,7 @@ export function MarketAnalyticsPanel({
                 ['stable', t('DEAL_BTN_STABLE')],
                 ['volume', t('DEAL_BTN_VOLUME')],
                 ...(moneyMakers ? [['money', t('MS_TAB_MONEY')] as const] : []),
+                ...(timing ? [['timing', t('TIMING_TAB')] as const] : []),
               ] as const
             ).map(([key, label]) => (
               <button
@@ -607,7 +614,11 @@ export function MarketAnalyticsPanel({
           </div>
         </div>
 
-        {mobileSection === 'money' && moneyMakers ? (
+        {mobileSection === 'timing' && timing ? (
+          <div style={{ padding: '10px 12px' }}>
+            <MarketTimingPanel report={timing.report} loaded={timing.loaded} lang={lang} />
+          </div>
+        ) : mobileSection === 'money' && moneyMakers ? (
           <div className="ms-an-m-money">{moneyMakers}</div>
         ) : loading && !analytics ? (
           <div className="ms-m-pager">{fmt('DEAL_LOADING', { window: windowLabel })}</div>
@@ -948,6 +959,7 @@ export function MarketAnalyticsPanel({
               ['stable', t('MS_TAB_STABLE')],
               ['volume', t('DEAL_VOLUME_TITLE')],
               ...(moneyMakers ? [['money', t('MS_TAB_MONEY')] as const] : []),
+              ...(timing ? [['timing', t('TIMING_TAB')] as const] : []),
             ] as const
           ).map(([key, label]) => (
             <button
@@ -1120,7 +1132,9 @@ export function MarketAnalyticsPanel({
         </aside>
 
         <div className="ms-an-content">
-          {section === 'money' && moneyMakers ? (
+          {section === 'timing' && timing ? (
+            <MarketTimingPanel report={timing.report} loaded={timing.loaded} lang={lang} />
+          ) : section === 'money' && moneyMakers ? (
             moneyMakers
           ) : loading && !analytics ? (
             <div className="ms-an-empty">

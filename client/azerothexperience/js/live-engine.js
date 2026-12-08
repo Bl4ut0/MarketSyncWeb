@@ -26,7 +26,7 @@ import { selectHistoryBlocks } from "../../src/lib/priceHistory.js";
 import {
   describeVolatility,
   priceVolatilityPct,
-  VOLUME_MOVERS_RANKING,
+  volumeMoversRanking,
 } from "../../src/lib/marketAnalytics.js";
 import {
   getCachedAnalytics,
@@ -74,7 +74,7 @@ export {
   toWowheadLocale,
   vendorCrafts,
   visibleProfessions,
-  VOLUME_MOVERS_RANKING,
+  volumeMoversRanking,
 };
 
 let snapshotReqSeq = 0;

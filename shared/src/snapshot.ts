@@ -270,6 +270,10 @@ export function parseDatasetIndex(
       typeof rawBlock.flavor === 'string' ? rawBlock.flavor : undefined;
     const isLegacyPath = !rawFlavor || rawFlavor.trim() === '';
     const flavor = normalizeFlavorId(rawFlavor);
+    const regionFromPath = /^datasets\/(eu|kr|tw)\//i.exec(path)?.[1]
+      ?? /-(us|eu|kr|tw)\.json$/i.exec(path)?.[1];
+    const rawRegion = typeof rawBlock.region === 'string' ? rawBlock.region.trim().toLowerCase() : '';
+    const region = /^[a-z]{2}$/.test(rawRegion) ? rawRegion : (regionFromPath ?? 'us').toLowerCase();
 
     const items = assertNonNegativeSafeNumber(rawBlock.items, 'items');
     const volume = assertNonNegativeSafeNumber(rawBlock.volume, 'volume');
@@ -279,6 +283,7 @@ export function parseDatasetIndex(
 
     const normalized: DatasetBlockMeta = {
       flavor,
+      region,
       date,
       hour,
       path,
@@ -306,7 +311,7 @@ export function parseDatasetIndex(
   if (options?.dedupeByFlavorHour) {
     const bySlot = new Map<string, DatasetBlockMeta>();
     for (const block of blocks) {
-      const slot = `${block.flavor}|${block.date}|${block.hour}`;
+      const slot = `${block.flavor}|${block.region}|${block.date}|${block.hour}`;
       const existing = bySlot.get(slot);
       if (
         !existing ||
@@ -324,11 +329,14 @@ export function parseDatasetIndex(
     if (b.date !== a.date) return b.date.localeCompare(a.date);
     if (b.hour !== a.hour) return b.hour.localeCompare(a.hour);
     if (a.flavor !== b.flavor) return a.flavor.localeCompare(b.flavor);
+    if (a.region !== b.region) return a.region.localeCompare(b.region);
     return a.path.localeCompare(b.path);
   });
 
   const latestByFlavor: Partial<Record<FlavorId, DatasetBlockMeta>> = {};
   const latestLiveByFlavor: Partial<Record<FlavorId, DatasetBlockMeta>> = {};
+  const latestByFlavorRegion: Partial<Record<FlavorId, Record<string, DatasetBlockMeta>>> = {};
+  const latestLiveByFlavorRegion: Partial<Record<FlavorId, Record<string, DatasetBlockMeta>>> = {};
 
   for (const block of blocks) {
     if (!latestByFlavor[block.flavor]) {
@@ -337,6 +345,12 @@ export function parseDatasetIndex(
     if (!block.simulated && !latestLiveByFlavor[block.flavor]) {
       latestLiveByFlavor[block.flavor] = block;
     }
+    const byRegion = latestByFlavorRegion[block.flavor] ?? (latestByFlavorRegion[block.flavor] = {});
+    if (!byRegion[block.region]) byRegion[block.region] = block;
+    if (!block.simulated) {
+      const liveByRegion = latestLiveByFlavorRegion[block.flavor] ?? (latestLiveByFlavorRegion[block.flavor] = {});
+      if (!liveByRegion[block.region]) liveByRegion[block.region] = block;
+    }
   }
 
   return {
@@ -344,6 +358,8 @@ export function parseDatasetIndex(
     lastUpdated,
     latestByFlavor,
     latestLiveByFlavor,
+    latestByFlavorRegion,
+    latestLiveByFlavorRegion,
   };
 }
 

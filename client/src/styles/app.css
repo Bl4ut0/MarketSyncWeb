@@ -407,9 +407,17 @@ code {
 /* Controls & Inputs */
 .ms-controls-bar {
   display: grid;
-  grid-template-columns: minmax(8rem, 1fr) minmax(12rem, 2fr) minmax(8rem, .9fr) minmax(7rem, .8fr) minmax(13rem, 1.2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, .85fr) minmax(0, .8fr) minmax(0, 1.5fr);
   gap: 0.85rem;
   align-items: end;
+}
+
+@media (min-width: 1320px) {
+  .ms-main:not([data-harbor-auction] *) > .ms-controls-bar {
+    width: min(1600px, calc(100vw - 4rem));
+    min-width: 100%;
+    align-self: center;
+  }
 }
 
 .ms-market-bar {
@@ -736,6 +744,15 @@ code {
   margin: .12rem 0 .3rem .64rem;
   padding-inline-start: .45rem;
   border-inline-start: 1px solid var(--border-subtle);
+}
+
+.ms-ah-detail-list {
+  margin-block: .08rem .22rem;
+  margin-inline-start: .4rem;
+}
+
+.ms-ah-detail-btn {
+  font-size: .76rem;
 }
 
 .ms-ah-cat-btn,
@@ -2228,14 +2245,12 @@ code {
   margin: 0.25rem auto;
 }
 
-@media (max-width: 1050px) {
+@media (max-width: 1199px) {
   .ms-controls-bar {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  .ms-controls-bar > :first-child { grid-column: span 2; }
-  .ms-controls-bar > .ms-field-search { grid-column: span 4; }
-  .ms-controls-bar > :nth-child(n+3) { grid-column: span 2; }
+  .ms-controls-bar > .ms-field-group { grid-column: span 2; }
 }
 
 @media (max-width: 900px) {
@@ -2254,10 +2269,9 @@ code {
   .ms-nav-tab, .ms-flavor-tab { font-size: .77rem; padding: .37rem .56rem; }
   .ms-auction-panel { padding: .7rem; }
   .ms-controls-bar { gap: .65rem; }
-  .ms-controls-bar > :first-child { grid-column: span 3; }
+  .ms-controls-bar > .ms-field-group { grid-column: span 3; }
   .ms-controls-bar > .ms-field-search { grid-column: 1 / -1; grid-row: 1; }
-  .ms-controls-bar > :nth-child(n+3) { grid-column: span 3; }
-  .ms-controls-bar > :nth-child(4) { grid-column: 4 / -1; grid-row: 2; }
+  .ms-controls-bar > .ms-field-sort { grid-column: 1 / -1; }
   .ms-ah-workspace { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
   .ms-ah-sidebar { height: auto; max-height: var(--listing-pane-height); }
   .ms-category-label, .ms-ah-sidebar[data-expanded='false'] .ms-ah-cat-list { display: none; }

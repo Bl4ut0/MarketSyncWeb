@@ -33,6 +33,8 @@ import {
 } from '../lib/marketStats.js';
 import { CopperDisplay } from './CopperDisplay.js';
 import { ItemTooltip } from './ItemTooltip.js';
+import { timingLineFor } from './TimingWindows.js';
+import type { TimingReport } from '../lib/timingAnalytics.js';
 
 const PAGE_SIZE = 50;
 const EMPTY_QUOTES: CraftQuotes = {};
@@ -252,6 +254,7 @@ export function CraftProfitPanel({
   partitionKey,
   faction,
   marketStats,
+  timing,
 }: {
   flavor: FlavorId;
   path: string;
@@ -259,8 +262,11 @@ export function CraftProfitPanel({
   faction: string;
   /** Sales speed and typical prices for this market; null while loading. */
   marketStats?: MarketStats | null;
+  /** Best buy and sell hours per item for this market. */
+  timing?: { report: TimingReport | null; loaded: boolean };
 }) {
   const lang = useLanguage();
+  const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const [catalogState, setCatalogState] = useState<{ flavor: FlavorId; catalog?: RecipeCatalog; error?: string }>();
   const [quoteState, setQuoteState] = useState<{ key: string; quotes?: CraftQuotes; error?: string }>();
   const [hydrated, setHydrated] = useState<Record<number, WowheadTooltipMeta>>({});
@@ -740,6 +746,11 @@ export function CraftProfitPanel({
                               {describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null) && (
                                 <small>{describeSales(marketStats?.[entry.recipe.itemId]?.soldPerDay ?? null)}</small>
                               )}
+                              {timingLineFor(timing?.report ?? null, String(entry.recipe.itemId), timezoneOffsetMinutes) && (
+                                <small className="ms-craft-timing">
+                                  {timingLineFor(timing?.report ?? null, String(entry.recipe.itemId), timezoneOffsetMinutes)}
+                                </small>
+                              )}
                               {isUnconfirmed(entry) && (
                                 <small className="ms-craft-unconfirmed">!</small>
                               )}
@@ -883,6 +894,13 @@ export function CraftProfitPanel({
                     <div className="ms-forever-kpi">
                       <small>{fmt('WEB_PRO_KPI_NET_SALE', { fee: CRAFT_SALE_FEE })}</small>
                       <strong><Amount value={selectedEntry.netSale} /></strong>
+                    </div>
+                    <div className="ms-forever-kpi" data-testid="craft-timing-kpi">
+                      <small>{t('TIMING_KPI')}</small>
+                      <strong>
+                        {timingLineFor(timing?.report ?? null, String(selectedEntry.recipe.itemId), timezoneOffsetMinutes)
+                          ?? (timing?.loaded === false ? t('TIMING_LOADING') : t('TIMING_NO_DATA'))}
+                      </strong>
                     </div>
                     {(() => {
                       const stat = marketStats?.[selectedEntry.recipe.itemId];

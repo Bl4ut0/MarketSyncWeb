@@ -107,13 +107,15 @@ import {
 } from './lib/snapshotClient.js';
 import { selectHistoryBlocks, type HistoryHours } from './lib/priceHistory.js';
 import { selectRecentBlocks, type MarketStats } from './lib/marketStats.js';
-import { blockPathForRoute, buildDeepLink, parseDeepLink } from './lib/deepLink.js';
+import { buildDeepLink, parseDeepLink } from './lib/deepLink.js';
 import {
   HOME_FACTIONS, hasFactionMarkets, initialHomeFaction, isHomeFaction, marketChoices, partitionSelectorLabel, resolveMarket,
   saveHomeFaction, type HomeFaction,
 } from './lib/marketSelection.js';
 import type { ItemAnalyticsDetails } from './lib/marketAnalytics.js';
 import { getCachedAnalytics, loadPreparedAnalytics } from './lib/preparedAnalytics.js';
+import { loadTimingReport } from './lib/timingReports.js';
+import type { TimingReport } from './lib/timingAnalytics.js';
 import { useClassicPresence } from './lib/presence.js';
 import { ERA_THEMES } from './themes/themes.js';
 
@@ -125,6 +127,13 @@ const harborAuction = document.body.hasAttribute('data-harbor-auction');
 const exploreOrigin = 'https://explore.bl4ut0.dev';
 const CURSEFORGE_ADDON_URL = 'https://www.curseforge.com/wow/addons/marketsync';
 const ANALYTICS_WINDOW_LABELS: Record<number, string> = { 24: '24-hour', 168: '7-day', 720: '30-day' };
+const REGION_LABELS: Record<string, string> = {
+  us: 'US — United States',
+  eu: 'EU — Europe',
+  kr: 'KR — Korea',
+  tw: 'TW — Taiwan',
+};
+const regionLabel = (id: string) => REGION_LABELS[id] ?? id.toUpperCase();
 // In-game PvP crest icons, served from the same icon CDN as item icons.
 const FACTION_CREST_ICONS: Record<HomeFaction, string> = {
   Alliance: 'achievement_pvp_a_a',
@@ -147,6 +156,7 @@ interface InitialQueryState {
   flavor?: FlavorId;
   partition?: string;
   faction?: FactionPartition;
+  region?: string;
   itemKey?: string;
 }
 
@@ -203,6 +213,9 @@ function parseInitialQueryParams(search: string): InitialQueryState {
     }
   }
 
+  const rawRegion = params.get('region')?.trim().toLowerCase();
+  if (rawRegion && /^[a-z]{2}$/.test(rawRegion)) out.region = rawRegion;
+
   return out;
 }
 
@@ -248,6 +261,7 @@ export function App() {
   const [mobileTab, setMobileTab] = useState<MobileAppProps['activeTab']>(initialMobileTab);
   const mobileRealmPicker = useRef<HTMLDialogElement>(null);
   const [flavor, setFlavor] = useState<FlavorId>(initialFlavor);
+  const [region, setRegion] = useState<string>(initialQuery.region ?? 'us');
   const headerRef = useRef<HTMLElement>(null);
 
   const [capabilities, setCapabilities] = useState<Capabilities>(
@@ -261,7 +275,7 @@ export function App() {
   // Dataset index & snapshot state
   const [datasetIndex, setDatasetIndex] = useState<DatasetIndex | null>(null);
   const [indexError, setIndexError] = useState<string | null>(null);
-  const [archivePath, setArchivePath] = useState(() => (initialRoute ? blockPathForRoute(initialRoute) ?? '' : ''));
+  const [archivePath, setArchivePath] = useState('');
   const [refreshingIndex, setRefreshingIndex] = useState(false);
   const [indexCheckedAt, setIndexCheckedAt] = useState<number>();
   const indexRequest = useRef(0);
@@ -517,14 +531,26 @@ export function App() {
   }, [loadIndex]);
 
   // Blocks for current flavor
-  const flavorBlocks: DatasetBlockMeta[] = useMemo(() => {
+  const allFlavorBlocks: DatasetBlockMeta[] = useMemo(() => {
     if (!datasetIndex) return [];
     return datasetIndex.blocks.filter((b) => b.flavor === flavor);
   }, [datasetIndex, flavor]);
 
+  const regionOptions = useMemo(() => {
+    const found = new Set(allFlavorBlocks.map((block) => block.region));
+    if (found.size === 0) found.add(region);
+    return Array.from(found).sort((a, b) => a.localeCompare(b));
+  }, [allFlavorBlocks, region]);
+  const activeRegion = regionOptions.includes(region) ? region : regionOptions[0]!;
+  const flavorBlocks = useMemo(
+    () => allFlavorBlocks.filter((block) => block.region === activeRegion),
+    [allFlavorBlocks, activeRegion],
+  );
+
   const archivedBlock = archivePath ? flavorBlocks.find((b) => b.path === archivePath) : undefined;
-  const activeBlockMeta = archivedBlock ?? datasetIndex?.latestLiveByFlavor[flavor] ??
-    datasetIndex?.latestByFlavor[flavor];
+  const activeBlockMeta = archivedBlock ?? datasetIndex?.latestLiveByFlavorRegion[flavor]?.[activeRegion] ??
+    datasetIndex?.latestByFlavorRegion[flavor]?.[activeRegion] ??
+    datasetIndex?.latestLiveByFlavor[flavor] ?? datasetIndex?.latestByFlavor[flavor];
   const selectedBlockPath = activeBlockMeta?.path ?? '';
   const snapshotSummary = loadedSnapshot?.path === selectedBlockPath ? loadedSnapshot : null;
   const isAnalyticsVisible =
@@ -589,6 +615,7 @@ export function App() {
     }
     const map = new Map<string, { key: string; label: string; entryCount: number }>();
     for (const kp of flavorConfig.knownPartitions) {
+      if (kp.region && kp.region !== activeRegion) continue;
       map.set(kp.slug, {
         key: kp.slug,
         label: kp.label,
@@ -605,7 +632,7 @@ export function App() {
       }
     }
     return Array.from(map.values());
-  }, [flavorConfig, selectedPartitions]);
+  }, [flavorConfig, selectedPartitions, activeRegion]);
 
   // Keep partitionKey valid for the active flavor once snapshot partitions load
   useEffect(() => {
@@ -878,6 +905,28 @@ export function App() {
     return () => controller.abort();
   }, [wantsMarketStats, activeBlockMeta, selectedBlockPath, flavorBlocks, flavor, partitionKey, faction,
     marketStatsKey, marketStatsState?.key]);
+
+  // Best buy and sell hours per item, from the whole archive of this market. One file per
+  // market, loaded once for Item, Professions and Analytics. The report is null when the
+  // backfill has not written this market yet.
+  const [timingState, setTimingState] = useState<{ key: string; report: TimingReport | null } | null>(null);
+  const timingKey = JSON.stringify([activeRegion, flavor, partitionKey, faction]);
+  const timingLoaded = timingState?.key === timingKey;
+  const timingReport = timingLoaded ? timingState!.report : null;
+  const timingProp = { report: timingReport, loaded: timingLoaded };
+  const timingProfileFor = (itemKey?: string) =>
+    (itemKey && timingReport ? timingReport.items[itemKey] ?? null : null);
+  const wantsTiming = isAnalyticsVisible || isCraftVisible || Boolean(inspected);
+  useEffect(() => {
+    if (!wantsTiming || timingState?.key === timingKey) return;
+    const controller = new AbortController();
+    void loadTimingReport(activeRegion, flavor, partitionKey, faction, controller.signal)
+      .then((report) => {
+        if (!controller.signal.aborted) setTimingState({ key: timingKey, report });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [wantsTiming, activeRegion, flavor, partitionKey, faction, timingKey, timingState?.key]);
 
   useEffect(() => {
     if (!isAnalyticsVisible || !activeBlockMeta || !selectedBlockPath) {
@@ -1288,14 +1337,14 @@ export function App() {
   }, [activeBlockMeta, isAnalyticsVisible, rowsReadyPath, selectedBlockPath]);
 
   // Deep link: date without an hour picks that day's latest snapshot.
-  const dateRestored = useRef(!initialRoute?.date || Boolean(initialRoute.hour));
+  const dateRestored = useRef(!initialRoute?.date);
   useEffect(() => {
     if (dateRestored.current || !initialRoute?.date || flavorBlocks.length === 0) return;
     dateRestored.current = true;
-    const day = flavorBlocks
-      .filter((block) => block.date === initialRoute.date)
+    const capture = flavorBlocks
+      .filter((block) => block.date === initialRoute.date && (!initialRoute.hour || block.hour === initialRoute.hour))
       .sort((a, b) => b.timestamp - a.timestamp)[0];
-    if (day) setArchivePath(day.path);
+    if (capture) setArchivePath(capture.path);
   }, [flavorBlocks]);
 
   // Deep link & cross-market switch: resolve the exact itemKey from the active snapshot
@@ -1412,8 +1461,14 @@ export function App() {
     };
     if (route.action === 'item' && !route.itemKey) return;
     const link = buildDeepLink(route);
-    if (window.location.pathname !== link) window.history.replaceState(null, '', link + window.location.search);
-  }, [itemRestored, activeBlockMeta, archivedBlock, activeTab, flavor, partitionKey, faction, inspected, mobileLayout]);
+    const params = new URLSearchParams(window.location.search);
+    params.set('region', activeRegion);
+    const searchPart = `?${params.toString()}`;
+    const nextUrl = `${link}${searchPart}`;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [itemRestored, activeBlockMeta, archivedBlock, activeTab, flavor, partitionKey, faction, inspected, mobileLayout, activeRegion]);
 
   // Support browser Back/Forward between full-page /details, compact /item popup, and /ah search
   useEffect(() => {
@@ -1616,6 +1671,8 @@ export function App() {
       marketStats={marketStats}
       onExpandFullPage={!mobileLayout && !harborAuction ? expandItemToPage : undefined}
       directLinkUrl={currentItemDirectLink}
+      timingProfile={timingProfileFor(selectedItem?.itemKey)}
+      timingLoaded={timingLoaded}
     />
   );
 
@@ -1646,9 +1703,11 @@ export function App() {
       onSwitchMarket={switchInspectedMarket}
       snapshotPath={selectedBlockPath}
       marketStats={marketStats}
+      timingProfile={timingProfileFor(selectedItem?.itemKey)}
+      timingLoaded={timingLoaded}
     />
   ) : null;
-  const craftPanel = <CraftProfitPanel flavor={flavor} path={selectedBlockPath} partitionKey={partitionKey} faction={faction} marketStats={marketStats} />;
+  const craftPanel = <CraftProfitPanel flavor={flavor} path={selectedBlockPath} partitionKey={partitionKey} faction={faction} marketStats={marketStats} timing={timingProp} />;
   // Shared by the desktop and mobile Analytics, so both layouts offer Money Makers.
   const moneyMakersPanel = (
     <MoneyMakersPanel
@@ -1678,6 +1737,14 @@ export function App() {
     setPartitionKey(next);
     setRowsReadyPath('');
     setPage(1);
+  };
+
+  const chooseRegion = (next: string) => {
+    if (next === region) return;
+    setRegion(next);
+    setArchivePath('');
+    setPage(1);
+    setRowsReadyPath('');
   };
 
   const chooseMarket = (next: FactionPartition) => {
@@ -1776,12 +1843,17 @@ export function App() {
             if (isFlavorId(id)) selectFlavor(id);
           }}
           realmLabel={activePartitionLabel}
+          regionLabel={regionLabel(activeRegion)}
+          activeRegion={activeRegion}
+          regions={regionOptions.map((id) => ({ id, label: regionLabel(id) }))}
+          onSelectRegion={chooseRegion}
           partitionLabel={partitionLabel}
-          realms={partitionOptions.map((p) => ({ label: localizePartitionLabel(p.label), count: p.entryCount }))}
-          onSelectRealm={(label) => {
-            const found = partitionOptions.find((p) => localizePartitionLabel(p.label) === label || p.label === label);
-            if (found) choosePartition(found.key);
-          }}
+          realms={partitionOptions.map((p) => ({
+            id: p.key,
+            label: localizePartitionLabel(p.label),
+            count: p.entryCount,
+          }))}
+          onSelectRealm={choosePartition}
           homeFaction={homeFaction}
           onSelectHomeFaction={chooseHomeFaction}
           factionMarketsAvailable={factionMarketsAvailable}
@@ -1827,6 +1899,32 @@ export function App() {
           onTabChange={(tab) => { closeItem(); setMobileTab(tab); }}
           shoppingCount={activeListItemCount}
           alertsCount={unreadNotifCount}
+          toolsSlot={
+            <>
+              <LanguageSelect onSelectPreference={handleSelectLanguagePreference} />
+              {auth.authenticated && auth.user ? (
+                <>
+                  <span className="ms-user-pill" data-testid="user-battletag">{auth.user.battletag}</span>
+                  <button
+                    type="button"
+                    className="ms-btn ms-btn-ghost ms-btn-xs"
+                    data-testid="logout-btn"
+                    onClick={() => void handleLogout()}
+                  >
+                    {t('HUD_LOG_OUT')}
+                  </button>
+                </>
+              ) : capabilities.oauth ? (
+                <a
+                  href="/api/auth/login?region=us"
+                  className="ms-btn ms-btn-bnet"
+                  data-testid="bnet-login-btn"
+                >
+                  {t('DEAL_LOGIN_BNET')}
+                </a>
+              ) : null}
+            </>
+          }
           renderSecondaryTab={() => {
             if (mobileTab === 'shopping') return shoppingPanel;
             if (mobileTab === 'alerts') return alertsPanel;
@@ -1847,6 +1945,7 @@ export function App() {
                 onCategoryChange={setAnalyticsCategory}
                 onSelectItem={openItem}
                 moneyMakers={moneyMakersPanel}
+                timing={timingProp}
               />
             );
           }}
@@ -1858,6 +1957,10 @@ export function App() {
             if (isFlavorId(event.target.value)) selectFlavor(event.target.value);
           }}>
             {FLAVOR_IDS.map((id) => <option key={id} value={id}>{localizeFlavorShort(id)}</option>)}
+          </select>
+          <label htmlFor="mobile-region">{t('THEME_PARTITION_REGION')}</label>
+          <select id="mobile-region" className="ms-select" value={activeRegion} onChange={(event) => chooseRegion(event.target.value)}>
+            {regionOptions.map((id) => <option key={id} value={id}>{regionLabel(id)}</option>)}
           </select>
           <label htmlFor="mobile-market">{partitionLabel}</label>
           <select id="mobile-market" className="ms-select" value={partitionKey} onChange={(event) => choosePartition(event.target.value)}>
@@ -2077,9 +2180,15 @@ export function App() {
         ) : (
         <>
         {activeTab === 'ah' && (
-          <section className="ms-panel ms-auction-panel" aria-label={t('BROWSER_LABEL')}>
-            <div className="ms-controls-bar">
+          <>
+            <div className="ms-panel ms-controls-bar">
               <div className="ms-field-group">
+                <label htmlFor="region-select">{t('THEME_PARTITION_REGION')}</label>
+                <select id="region-select" className="ms-select" value={activeRegion} onChange={(e) => chooseRegion(e.target.value)}>
+                  {regionOptions.map((id) => <option key={id} value={id}>{regionLabel(id)}</option>)}
+                </select>
+              </div>
+              <div className="ms-field-group ms-field-ruleset">
                 <label htmlFor="ruleset-select">{partitionLabel}</label>
                 <select
                   id="ruleset-select"
@@ -2189,7 +2298,7 @@ export function App() {
                 </select>
               </div>
 
-              <div className="ms-field-group">
+              <div className="ms-field-group ms-field-sort">
                 <label htmlFor="sort-select">{t('SORT_BY')}</label>
                 <div className="ms-inline-row">
                   <select
@@ -2234,6 +2343,7 @@ export function App() {
               </div>
             </div>
 
+          <section className="ms-panel ms-auction-panel" aria-label={t('BROWSER_LABEL')}>
             <div className="ms-market-bar">
               {marketTabs('', t('INSIGHTS_COL_MARKET'))}
 
@@ -2359,6 +2469,7 @@ export function App() {
                             <ul className="ms-ah-subcat-list">
                               {cat.subCategories.map((sub) => {
                                 const isSubActive = ahSubcategory === sub.id;
+                                const isSubExpanded = isSubActive || Boolean(sub.children?.some((child) => child.id === ahSubcategory));
                                 const subCount =
                                   categoryCounts[`${cat.id}:${sub.id}`] ?? 0;
                                 if (subCount === 0 && !isSubActive) return null;
@@ -2384,6 +2495,34 @@ export function App() {
                                         </span>
                                       )}
                                     </button>
+                                    {isSubExpanded && sub.children && sub.children.length > 0 && (
+                                      <ul className="ms-ah-subcat-list ms-ah-detail-list">
+                                        {sub.children.map((child) => {
+                                          const isDetailActive = ahSubcategory === child.id;
+                                          const detailCount = categoryCounts[`${cat.id}:${child.id}`] ?? 0;
+                                          if (detailCount === 0 && !isDetailActive) return null;
+                                          return (
+                                            <li key={child.id}>
+                                              <button
+                                                type="button"
+                                                data-testid={`ah-subcategory-${cat.id}-${child.id}`}
+                                                aria-pressed={isDetailActive}
+                                                className={`ms-ah-subcat-btn ms-ah-detail-btn ${isDetailActive ? 'is-active' : ''}`}
+                                                onClick={() => {
+                                                  setAhSubcategory(isDetailActive ? sub.id : child.id);
+                                                  setPage(1);
+                                                }}
+                                              >
+                                                <span>{child.label}</span>
+                                                {detailCount > 0 && (
+                                                  <span className="ms-ah-cat-count">{formatInt(detailCount, lang)}</span>
+                                                )}
+                                              </button>
+                                            </li>
+                                          );
+                                        })}
+                                      </ul>
+                                    )}
                                   </li>
                                 );
                               })}
@@ -2622,6 +2761,7 @@ export function App() {
               </div>
             </div>
           </section>
+          </>
         )}
 
         {(activeTab === 'analytics' || activeTab === 'craft') && (
@@ -2630,9 +2770,13 @@ export function App() {
               <div className="ms-market-bar" style={{ margin: 0 }}>
                 <div className="ms-inline-row" style={{ gap: '12px', flexWrap: 'wrap' }}>
                   <div className="ms-field-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-                    <label htmlFor="analytics-ruleset-select" style={{ margin: 0 }}>
-                      {partitionLabel}
-                    </label>
+                    <label htmlFor="analytics-region-select" style={{ margin: 0 }}>{t('THEME_PARTITION_REGION')}</label>
+                    <select id="analytics-region-select" className="ms-select" value={activeRegion} onChange={(e) => chooseRegion(e.target.value)}>
+                      {regionOptions.map((id) => <option key={id} value={id}>{regionLabel(id)}</option>)}
+                    </select>
+                  </div>
+                  <div className="ms-field-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
+                    <label htmlFor="analytics-ruleset-select" style={{ margin: 0 }}>{partitionLabel}</label>
                     <select
                       id="analytics-ruleset-select"
                       className="ms-select"
@@ -2690,6 +2834,7 @@ export function App() {
               onCategoryChange={setAnalyticsCategory}
               onSelectItem={openItem}
               moneyMakers={moneyMakersPanel}
+              timing={timingProp}
             />}
           </div>
         )}
@@ -2713,6 +2858,10 @@ export function App() {
             className="ms-footer-link"
           >
             {t('WEB_AH_FOOTER_DOWNLOAD')} ↗
+          </a>
+          {' · '}
+          <a href="/docs/" className="ms-footer-link" data-testid="footer-docs-link">
+            {t('WEB_FOOTER_DOCS')}
           </a>
         </p>
         <p>

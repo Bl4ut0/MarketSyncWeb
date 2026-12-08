@@ -17,6 +17,7 @@ export interface EnrichedAuctionRow extends NormalizedAuctionEntry {
   subCategory?: string;
   ahCategory?: AhCategoryId;
   ahSubcategory?: string;
+  ahSubcategoryDetail?: string;
   itemLevel?: number;
   reqLevel?: number;
   slot?: string;

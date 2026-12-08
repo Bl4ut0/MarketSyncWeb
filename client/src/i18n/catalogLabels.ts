@@ -92,7 +92,7 @@ export function localizeCategoryId(categoryId: string, fallbackLabel?: string): 
 }
 
 export function localizeSubcategoryNode(
-  sub: { id: string; label: string },
+  sub: { id: string; label: string; children?: readonly { id: string; label: string }[] },
   parentCategoryId?: string,
 ): string {
   if (parentCategoryId === 'consumables' && sub.id === 'potions' && sub.label.includes('Phials')) {
@@ -108,7 +108,7 @@ export function localizeSubcategoryNode(
 export function localizeCategoryNode(node: AhCategoryNode): {
   id: AhCategoryId;
   label: string;
-  subCategories?: Array<{ id: string; label: string }>;
+  subCategories?: Array<{ id: string; label: string; children?: Array<{ id: string; label: string }> }>;
 } {
   return {
     id: node.id,
@@ -116,6 +116,7 @@ export function localizeCategoryNode(node: AhCategoryNode): {
     subCategories: node.subCategories?.map((sub) => ({
       id: sub.id,
       label: localizeSubcategoryNode(sub, node.id),
+      children: sub.children?.map((child) => ({ id: child.id, label: localizeCatalogLabel(child.label) })),
     })),
   };
 }

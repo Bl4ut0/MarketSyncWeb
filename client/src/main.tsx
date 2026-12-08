@@ -4,6 +4,7 @@ import { App } from './App.js';
 import './themes/themes.css';
 import './styles/app.css';
 import './styles/mobile.css';
+import './styles/timing.css';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {

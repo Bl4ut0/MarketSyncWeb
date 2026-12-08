@@ -30,6 +30,8 @@ import {
 } from '../lib/itemInsights.js';
 import { describeVolatility, type ItemAnalyticsDetails } from '../lib/marketAnalytics.js';
 import { describeSales, describeShelfTime, type MarketStats } from '../lib/marketStats.js';
+import { ItemTimingCard } from './TimingWindows.js';
+import type { TimingItemProfile } from '../lib/timingAnalytics.js';
 import { HISTORY_RANGE_LABELS, type HistoryHours } from '../lib/priceHistory.js';
 import { snapshotClient, type EnrichedAuctionRow } from '../lib/snapshotClient.js';
 import { fmt, getActiveLanguage, t, useLanguage } from '../i18n/index.js';
@@ -90,6 +92,9 @@ export interface ItemAnalyticsPageProps {
   onSwitchMarket?: (partitionKey: string, faction: FactionPartition) => void;
   snapshotPath?: string;
   marketStats?: MarketStats | null;
+  /** Best buy and sell hours for this item; null when the market has no timing data for it. */
+  timingProfile?: TimingItemProfile | null;
+  timingLoaded?: boolean;
 }
 
 export function ItemAnalyticsPage({
@@ -117,6 +122,8 @@ export function ItemAnalyticsPage({
   onSwitchMarket,
   snapshotPath,
   marketStats,
+  timingProfile,
+  timingLoaded = false,
 }: ItemAnalyticsPageProps) {
   const lang = useLanguage();
   const [qty, setQty] = useState(1);
@@ -502,6 +509,11 @@ export function ItemAnalyticsPage({
               hours={historyHours}
               onHoursChange={onHistoryHoursChange}
             />
+          </div>
+
+          {/* Best buy and sell hours */}
+          <div className="ms-panel ms-item-section-card">
+            <ItemTimingCard profile={timingProfile ?? null} loaded={timingLoaded} lang={lang} />
           </div>
 
           {/* Throughput, Liquidity & Trading Calculator */}

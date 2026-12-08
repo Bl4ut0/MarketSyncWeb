@@ -13,7 +13,7 @@ export function selectHistoryBlocks(
 ): DatasetBlockMeta[] {
   const earliest = anchor.timestamp - hours * 3600;
   const eligible = blocks.filter((block) =>
-    block.flavor === anchor.flavor && block.simulated === anchor.simulated &&
+    block.flavor === anchor.flavor && block.region === anchor.region && block.simulated === anchor.simulated &&
     block.timestamp >= earliest && block.timestamp < anchor.timestamp,
   );
   const uniqueHours = new Map([[`${anchor.date}/${anchor.hour}`, anchor]]);

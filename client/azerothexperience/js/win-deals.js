@@ -51,7 +51,7 @@ import {
   searchQuickItem,
   toWowheadLocale,
   vendorCrafts,
-  VOLUME_MOVERS_RANKING,
+  volumeMoversRanking,
 } from "./live-engine.js";
 import {
   formatInt,
@@ -490,7 +490,7 @@ function renderRankedTableView(container, mode) {
     },
     volume: {
       title: t("DEAL_VOLUME_TITLE"),
-      sub: VOLUME_MOVERS_RANKING,
+      sub: volumeMoversRanking(),
       items: payload.volumeMovers || [],
       col3: t("DEAL_COL_MARKET_CAP"),
       col5: t("DEAL_COL_UNIT_CHANGE"),
