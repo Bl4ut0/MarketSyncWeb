@@ -149,3 +149,52 @@ describe('market views', () => {
     expect(localHour(0, 0)).toBe(0);
   });
 });
+
+describe('extreme prices', () => {
+  it('caps a stray 1-copper listing and a joke price so they barely move their hours', () => {
+    const acc = new TimingAccumulator();
+    for (let day = 0; day < 12; day += 1) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        let price = 10_000;
+        if (day === 2 && hour === 5) price = 1;
+        if (day === 4 && hour === 20) price = 50_000_000;
+        acc.addCapture(hourTimestamp(day, hour), [{ itemKey: 'odd', minPrice: price }], () => 'Odd');
+      }
+    }
+    const profile = acc.build({ flavor: 'forever', partition: 'pvp', faction: 'Horde', generatedAt: 1 }).items.odd!;
+    // One capture of twelve at half (the floor) and one at double (the cap).
+    expect(profile.hourPct[5]).toBe(96);
+    expect(profile.hourPct[20]).toBe(108);
+    expect(profile.meanPrice).toBe(10_000);
+    expect(Math.min(...profile.hourPct)).toBeGreaterThanOrEqual(50);
+    expect(Math.max(...profile.hourPct)).toBeLessThanOrEqual(200);
+  });
+
+  it('leaves out days with too few captures of the item', () => {
+    const acc = new TimingAccumulator();
+    for (let day = 0; day < 12; day += 1) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        const entries = [{ itemKey: 'busy', minPrice: 500 }];
+        if (hour < 2) entries.push({ itemKey: 'sparse', minPrice: 500 });
+        acc.addCapture(hourTimestamp(day, hour), entries, (key) => key);
+      }
+    }
+    const report = acc.build({ flavor: 'forever', partition: 'pvp', faction: 'Horde', generatedAt: 1 });
+    expect(report.items.busy?.captures).toBe(288);
+    expect(report.items.sparse).toBeUndefined();
+  });
+
+  it('keeps items under a silver out of the ranked lists', () => {
+    const acc = new TimingAccumulator();
+    for (let day = 0; day < 12; day += 1) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        acc.addCapture(hourTimestamp(day, hour), [
+          { itemKey: 'shot', minPrice: hour === 3 ? 1 : 2 },
+          { itemKey: 'herb', minPrice: hour === 3 ? 800 : 1000 },
+        ], (key) => key);
+      }
+    }
+    const ranked = rankTiming(acc.build({ flavor: 'forever', partition: 'pvp', faction: 'Horde', generatedAt: 1 }), 5);
+    expect(ranked.buy.map((row) => row.itemKey)).toEqual(['herb']);
+  });
+});

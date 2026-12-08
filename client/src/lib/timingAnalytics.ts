@@ -1,10 +1,12 @@
 /**
  * Best time to buy and sell, from the whole hourly archive of one market.
  *
- * The data engine feeds every live capture through TimingAccumulator once. For each
- * item it keeps the mean lowest listing per UTC hour of day and per UTC weekday,
- * compared with that item's own mean. A low hour is a buy window; a high hour is a
- * sell window. The result is a historical pattern, not a forecast.
+ * The data engine feeds every live capture through TimingAccumulator once, in time order.
+ * Each capture's lowest listing is compared with the item's median for that UTC day, and
+ * each day's median with the median of its week, so one stray listing (a 1-copper
+ * undercut, a joke price) moves an hour by at most TIMING_RATIO_MIN..TIMING_RATIO_MAX.
+ * A low hour is a buy window; a high hour is a sell window. The result is a historical
+ * pattern, not a forecast.
  */
 
 /** Timestamps are Unix seconds; hours and weekdays are UTC (0 = Sunday for weekdays). */
@@ -21,6 +23,13 @@ export const TIMING_MIN_SWING_PCT = 4;
 export const TIMING_DAYS_LOW = 5;
 export const TIMING_DAYS_MEDIUM = 9;
 export const TIMING_DAYS_HIGH = 12;
+/** A capture counts at no less than half and no more than double its day's median. */
+export const TIMING_RATIO_MIN = 0.5;
+export const TIMING_RATIO_MAX = 2;
+/** Captures of an item in a UTC day needed before that day counts toward its hours. */
+export const TIMING_MIN_DAY_CAPTURES = 3;
+/** Ranked lists leave out items whose typical price is below this (copper): 1c steps there are noise. */
+export const TIMING_RANK_MIN_PRICE = 100;
 
 export type TimingConfidence = 'insufficient' | 'low' | 'medium' | 'high';
 
@@ -31,12 +40,15 @@ export interface TimingItemProfile {
   captures: number;
   /** Distinct UTC days with at least one capture of the item. */
   days: number;
-  /** Mean lowest listing across the captures, in copper. */
+  /** Typical lowest listing: the mean of the item's daily medians, in copper. */
   meanPrice: number;
-  /** Per UTC hour 0–23: mean lowest listing as a percent of meanPrice (100 = typical). 0 = no captures. */
+  /**
+   * Per UTC hour 0–23: the mean of each capture's lowest listing as a percent of its day's
+   * median, capped to TIMING_RATIO_MIN..MAX (100 = typical). 0 = no captures.
+   */
   hourPct: number[];
   hourSamples: number[];
-  /** Per UTC weekday 0–6 (Sunday first): same as hourPct. */
+  /** Per UTC weekday 0–6 (Sunday first): each day's median as a percent of its week's median, capped the same way. */
   dayPct: number[];
   daySamples: number[];
 }
@@ -86,13 +98,20 @@ export interface ItemTimingSummary {
 
 interface Accumulator {
   name: string;
+  /** Captures that counted: those in days with at least TIMING_MIN_DAY_CAPTURES of the item. */
   captures: number;
-  sum: number;
+  /** Sum and count of daily medians, for meanPrice. */
+  medianSum: number;
+  medianDays: number;
   hourSum: number[];
   hourN: number[];
   daySum: number[];
   dayN: number[];
   dayKeys: Set<number>;
+  /** The current UTC day's prices and hours, until the day is complete. */
+  today: { price: number; hour: number }[];
+  /** The current week's daily medians by weekday, until the week is complete. */
+  week: { weekday: number; median: number }[];
 }
 
 const HOURS = 24;
@@ -116,18 +135,36 @@ function utcDayNumber(timestamp: number): number {
   return Math.floor(timestamp / DAY_SECONDS);
 }
 
+/** Weeks run Monday to Sunday (day 0, 1970-01-01, was a Thursday). */
+function weekNumber(dayNumber: number): number {
+  return Math.floor((dayNumber + 3) / WEEKDAYS);
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+function cappedRatio(value: number, reference: number): number {
+  return Math.min(TIMING_RATIO_MAX, Math.max(TIMING_RATIO_MIN, value / reference));
+}
+
 export interface TimingEntry {
   itemKey: string;
   minPrice: number;
 }
 
 /**
- * Adds captures one at a time, so a backfill over the archive can stream them
- * without holding more than one capture in memory.
+ * Adds captures one at a time, so a backfill over the archive can stream them without
+ * holding more than one day of prices per item. Captures must come in time order; each
+ * item's day is settled when a capture from a later day arrives, and in build().
  */
 export class TimingAccumulator {
   private readonly items = new Map<string, Accumulator>();
   private readonly timestamps = new Set<number>();
+  private currentDay: number | null = null;
+  private currentWeek: number | null = null;
 
   /**
    * `nameOf` is only called the first time an item is seen, so it can do the
@@ -140,9 +177,13 @@ export class TimingAccumulator {
   ): void {
     if (this.timestamps.has(timestamp)) return;
     this.timestamps.add(timestamp);
-    const hour = utcHour(timestamp);
-    const weekday = utcWeekday(timestamp);
     const dayNumber = utcDayNumber(timestamp);
+    if (this.currentDay !== null && dayNumber !== this.currentDay) this.settleDay();
+    const week = weekNumber(dayNumber);
+    if (this.currentWeek !== null && week !== this.currentWeek) this.settleWeek();
+    this.currentDay = dayNumber;
+    this.currentWeek = week;
+    const hour = utcHour(timestamp);
     for (const entry of entries) {
       if (!(entry.minPrice > 0) || !Number.isFinite(entry.minPrice)) continue;
       let acc = this.items.get(entry.itemKey);
@@ -150,23 +191,61 @@ export class TimingAccumulator {
         acc = {
           name: nameOf(entry.itemKey),
           captures: 0,
-          sum: 0,
+          medianSum: 0,
+          medianDays: 0,
           hourSum: emptyBuckets(HOURS),
           hourN: emptyBuckets(HOURS),
           daySum: emptyBuckets(WEEKDAYS),
           dayN: emptyBuckets(WEEKDAYS),
           dayKeys: new Set<number>(),
+          today: [],
+          week: [],
         };
         this.items.set(entry.itemKey, acc);
       }
-      acc.captures += 1;
-      acc.sum += entry.minPrice;
-      acc.hourSum[hour]! += entry.minPrice;
-      acc.hourN[hour]! += 1;
-      acc.daySum[weekday]! += entry.minPrice;
-      acc.dayN[weekday]! += 1;
-      acc.dayKeys.add(dayNumber);
+      acc.today.push({ price: entry.minPrice, hour });
     }
+  }
+
+  /** Each item's captures today, as capped ratios to the item's median for the day. */
+  private settleDay(): void {
+    const dayNumber = this.currentDay;
+    if (dayNumber === null) return;
+    const weekday = utcWeekday(dayNumber * DAY_SECONDS);
+    for (const acc of this.items.values()) {
+      const today = acc.today;
+      if (today.length === 0) continue;
+      acc.today = [];
+      if (today.length < TIMING_MIN_DAY_CAPTURES) continue;
+      const dayMedian = median(today.map((capture) => capture.price));
+      if (!(dayMedian > 0)) continue;
+      for (const { price, hour } of today) {
+        acc.hourSum[hour]! += cappedRatio(price, dayMedian);
+        acc.hourN[hour]! += 1;
+      }
+      acc.captures += today.length;
+      acc.medianSum += dayMedian;
+      acc.medianDays += 1;
+      acc.dayKeys.add(dayNumber);
+      acc.week.push({ weekday, median: dayMedian });
+    }
+    this.currentDay = null;
+  }
+
+  /** Each item's daily medians this week, as capped ratios to the week's median. */
+  private settleWeek(): void {
+    for (const acc of this.items.values()) {
+      const week = acc.week;
+      if (week.length === 0) continue;
+      acc.week = [];
+      if (week.length < 2) continue;
+      const weekMedian = median(week.map((day) => day.median));
+      for (const { weekday, median: dayMedian } of week) {
+        acc.daySum[weekday]! += cappedRatio(dayMedian, weekMedian);
+        acc.dayN[weekday]! += 1;
+      }
+    }
+    this.currentWeek = null;
   }
 
   get captureCount(): number {
@@ -180,19 +259,18 @@ export class TimingAccumulator {
     faction: string;
     generatedAt: number;
   }): TimingReport {
+    this.settleDay();
+    this.settleWeek();
     const ordered = [...this.timestamps].sort((a, b) => a - b);
     const items: Record<string, TimingItemProfile> = {};
+    const pctOf = (sum: number, n: number) => (n > 0 ? Math.round((sum / n) * 100) : 0);
     for (const [itemKey, acc] of this.items) {
-      if (acc.captures < TIMING_MIN_CAPTURES) continue;
-      const meanPrice = Math.round(acc.sum / acc.captures);
-      const pctOf = (sum: number, n: number) => (n > 0 && meanPrice > 0
-        ? Math.round(((sum / n) / meanPrice) * 100)
-        : 0);
+      if (acc.captures < TIMING_MIN_CAPTURES || acc.medianDays === 0) continue;
       items[itemKey] = {
         name: acc.name,
         captures: acc.captures,
         days: acc.dayKeys.size,
-        meanPrice,
+        meanPrice: Math.round(acc.medianSum / acc.medianDays),
         hourPct: acc.hourSum.map((sum, h) => pctOf(sum, acc.hourN[h]!)),
         hourSamples: acc.hourN.slice(),
         dayPct: acc.daySum.map((sum, d) => pctOf(sum, acc.dayN[d]!)),
@@ -312,6 +390,7 @@ export function rankTiming(report: TimingReport, limit: number): { buy: TimingRa
   for (const [itemKey, profile] of Object.entries(report.items)) {
     const summary = summarizeTiming(profile);
     if (!summary.hasEdge || (summary.confidence !== 'medium' && summary.confidence !== 'high')) continue;
+    if (profile.meanPrice < TIMING_RANK_MIN_PRICE) continue;
     rows.push({ itemKey, name: profile.name, summary });
   }
   const buy = rows
