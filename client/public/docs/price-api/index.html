@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MarketSync item price API</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55; color: #1d1f23; background: #fff; margin: 0; }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+    nav a { color: #0b63c5; }
+    h1 { font-size: 1.8rem; margin: 0.4rem 0 0.6rem; }
+    h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 1px solid #e3e5e8; padding-bottom: 0.3rem; }
+    code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.92em; }
+    code { background: #f2f4f6; padding: 0.1em 0.3em; border-radius: 4px; }
+    pre { background: #f2f4f6; padding: 12px 14px; border-radius: 6px; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 0.95em; }
+    th, td { text-align: left; border: 1px solid #e3e5e8; padding: 6px 8px; vertical-align: top; }
+    th { background: #f7f8fa; }
+    .note { color: #555; font-size: 0.95em; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="/docs/">Documentation</a> / Price API</nav>
+  <h1>MarketSync item price API</h1>
+  <p>Read-only item prices from the latest hourly auction capture, one market per partition and faction.</p>
+  <p class="note">Base URL (test host, until the site has its own domain): <code>https://mstest.bl4ut0.dev/api/v1</code></p>
+
+  <h2>Endpoints</h2>
+  <table>
+    <tr><th>Call</th><th>Returns</th></tr>
+    <tr><td><code>GET /api/v1/price?itemId=2589&amp;flavor=retail&amp;region=us</code></td><td>One item: its markets, cheapest first, plus <code>lowest</code>.</td></tr>
+    <tr><td><code>GET /api/v1/prices?ids=2589,2592&amp;flavor=retail&amp;region=us</code></td><td>Up to 25 items in one call. Ids with no price go under <code>missing</code>.</td></tr>
+  </table>
+  <p>Parameters:</p>
+  <ul>
+    <li><code>itemId</code> (single) or <code>ids</code> (batch, comma-separated whole numbers, no duplicates). Required.</li>
+    <li><code>flavor</code>: one of <code>forever</code>, <code>classic</code>, <code>classicEra</code>, <code>anniversary</code>, <code>retail</code>. Default <code>retail</code>.</li>
+    <li><code>region</code>: one of <code>us</code>, <code>eu</code>, <code>kr</code>, <code>tw</code>. Default <code>us</code>.</li>
+  </ul>
+
+  <h2>Examples</h2>
+  <p>Single item:</p>
+<pre><code>curl -H "Authorization: Bearer msk_YOUR_KEY" \
+  "https://mstest.bl4ut0.dev/api/v1/price?itemId=2589&amp;flavor=retail&amp;region=us"</code></pre>
+<pre><code>{
+  "flavor": "retail",
+  "region": "us",
+  "timestamp": 1796709950,
+  "itemId": 2589,
+  "name": "Linen Cloth",
+  "markets": [
+    { "partition": "region", "faction": "Commodities", "minPrice": 900, "totalQty": 392353, "listings": 192 }
+  ],
+  "lowest": { "partition": "region", "faction": "Commodities", "minPrice": 900, "totalQty": 392353, "listings": 192 }
+}</code></pre>
+
+  <p>Batch, with the <code>X-Api-Key</code> header instead of <code>Authorization</code>:</p>
+<pre><code>curl -H "X-Api-Key: msk_YOUR_KEY" \
+  "https://mstest.bl4ut0.dev/api/v1/prices?ids=2589,1&amp;flavor=retail&amp;region=us"</code></pre>
+<pre><code>{
+  "flavor": "retail",
+  "region": "us",
+  "timestamp": 1796709950,
+  "items": [
+    {
+      "itemId": 2589,
+      "name": "Linen Cloth",
+      "markets": [
+        { "partition": "region", "faction": "Commodities", "minPrice": 900, "totalQty": 392353, "listings": 192 }
+      ],
+      "lowest": { "partition": "region", "faction": "Commodities", "minPrice": 900, "totalQty": 392353, "listings": 192 }
+    }
+  ],
+  "missing": [1]
+}</code></pre>
+  <p class="note">Without a key, leave out the header. The call still works, with the lower per-IP limit.</p>
+
+  <h2>Response fields</h2>
+  <ul>
+    <li><code>minPrice</code> is in copper. <code>totalQty</code> is the total quantity listed. <code>listings</code> is the number of listings.</li>
+    <li><code>markets</code> is sorted cheapest first. <code>lowest</code> is the first entry in <code>markets</code>.</li>
+    <li><code>timestamp</code> is the capture time in Unix seconds. In a batch, it is the newest timestamp among the shards read.</li>
+    <li>A market's <code>partition</code> is <code>region</code> or <code>pvp</code>, depending on the capture.</li>
+    <li>Only base items are served. Variant listings (for example <code>647:5241</code>) are not included yet.</li>
+  </ul>
+
+  <h2>Errors</h2>
+  <p>Every error is JSON with an <code>error</code> field.</p>
+  <table>
+    <tr><th>Status</th><th>Body</th><th>When</th></tr>
+    <tr><td>400</td><td><code>{"error":"invalid_flavor"}</code> or <code>invalid_region</code></td><td>Unknown <code>flavor</code> or <code>region</code>.</td></tr>
+    <tr><td>400</td><td><code>{"error":"invalid_item_id"}</code></td><td><code>itemId</code> is not a whole number.</td></tr>
+    <tr><td>400</td><td><code>{"error":"invalid_item_ids","max":25}</code></td><td><code>ids</code> is empty, has a non-number, has more than 25 ids, or repeats an id.</td></tr>
+    <tr><td>401</td><td><code>{"error":"invalid_api_key"}</code></td><td>The key is unknown or revoked. A sent key that is wrong is refused, not treated as keyless.</td></tr>
+    <tr><td>404</td><td><code>{"error":"item_not_found","itemId":1}</code></td><td>Single-item calls only. The item isn't in the capture. Batch calls list it under <code>missing</code> instead.</td></tr>
+    <tr><td>429</td><td><code>{"error":"rate_limited"}</code></td><td>Too many requests. Sent with <code>Retry-After: 60</code>.</td></tr>
+    <tr><td>503</td><td><code>{"error":"prices_unavailable"}</code></td><td>No prices published for that flavor and region yet. Anniversary and Classic Era have none today.</td></tr>
+  </table>
+
+  <h2>Limits and keys</h2>
+  <ul>
+    <li><strong>No key:</strong> 30 requests per minute per client IP.</li>
+    <li><strong>With a key:</strong> 600 requests per minute per key.</li>
+  </ul>
+  <p>Send the key as <code>Authorization: Bearer msk_…</code> or as <code>X-Api-Key: msk_…</code>.</p>
+  <p>Keys are issued by the site operator. Keep them private.</p>
+</main>
+</body>
+</html>
