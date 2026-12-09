@@ -1,6 +1,6 @@
 # MarketSync item price API
 
-Read-only item prices from the latest hourly auction capture, one market per partition and faction.
+Read-only item prices from the latest hourly auction capture, one market per partition and faction. Every response sends `Access-Control-Allow-Origin: *`, so other sites can call it from the browser.
 
 Base URL (test host, until the site has its own domain): `https://mstest.bl4ut0.dev/api/v1`
 
@@ -10,6 +10,7 @@ Base URL (test host, until the site has its own domain): `https://mstest.bl4ut0.
 | --- | --- |
 | `GET /api/v1/price?itemId=2589&flavor=retail&region=us` | One item: its markets, cheapest first, plus `lowest`. |
 | `GET /api/v1/prices?ids=2589,2592&flavor=retail&region=us` | Up to 25 items in one call. Ids with no price go under `missing`. |
+| `GET /api/v1/consumables?flavor=forever&region=us&type=potion` | Every priced consumable, filtered and paged. See [Consumables](#consumables). |
 
 Parameters:
 
@@ -68,6 +69,28 @@ curl -H "X-Api-Key: msk_YOUR_KEY" \
 
 Without a key, leave out the header. The call still works, with the lower per-IP limit.
 
+## Consumables
+
+Lists consumables with the same market fields as `/price`, plus a `type`. One call returns a page of up to 500 items.
+
+| Parameter | Meaning |
+| --- | --- |
+| `flavor`, `region` | As for `/price`. |
+| `type` | Optional, comma-separated: `potion`, `elixir`, `flask`, `food-drink`, `scroll`, `bandage`, `explosive`, `device`, `item-enhancement`, `vantus-rune`, `other`. |
+| `q` | Optional. Part of the item name, any case, up to 64 characters. |
+| `faction`, `partition` | Optional. Keep only these markets, for example `faction=Horde` or `partition=pvp`. Items with no matching market are left out. |
+| `sort` | `name` (default) or `price` (cheapest `lowest` first). |
+| `limit`, `offset` | Paging. `limit` 1–500, default 100. `offset` default 0. |
+
+```bash
+curl -H "X-Api-Key: msk_YOUR_KEY" \
+  "https://mstest.bl4ut0.dev/api/v1/consumables?flavor=forever&region=us&type=potion,flask&faction=Horde&sort=price&limit=2"
+```
+
+The response has `flavor`, `region`, `timestamp`, `total` (every match before paging), `offset`, `limit`, `types` (matching items per type, counted before the `type` filter) and `items`. Each item has `itemId`, `name`, `type`, `markets` and `lowest`, as in `/price`.
+
+From a web page, call it keyless (`fetch(url).then((r) => r.json())`). Don't put a key in page code that visitors can read; keep keyed calls on a server.
+
 ## Response fields
 
 - `minPrice` is in copper. `totalQty` is the total quantity listed. `listings` is the number of listings.
@@ -85,6 +108,7 @@ Every error is JSON with an `error` field.
 | `400` | `{"error":"invalid_flavor"}` or `invalid_region` | Unknown `flavor` or `region`. |
 | `400` | `{"error":"invalid_item_id"}` | `itemId` is not a whole number. |
 | `400` | `{"error":"invalid_item_ids","max":25}` | `ids` is empty, has a non-number, has more than 25 ids, or repeats an id. |
+| `400` | `invalid_type` (with `allowed`), `invalid_query`, `invalid_market`, `invalid_sort`, `invalid_limit`, `invalid_offset` | `/consumables` only: a filter value is not allowed. |
 | `401` | `{"error":"invalid_api_key"}` | The key is unknown or revoked. A sent key that is wrong is refused, not treated as keyless. |
 | `404` | `{"error":"item_not_found","itemId":1}` | Single-item calls only. The item isn't in the capture. Batch calls list it under `missing` instead. |
 | `429` | `{"error":"rate_limited"}` | Too many requests. Sent with `Retry-After: 60`. |
@@ -104,3 +128,4 @@ Keys are issued by the site operator. Keep them private.
 - Keys are created with `node scripts/create-api-key.mjs "<label>" [tier]`. The key is printed once. The printed SQL stores only its SHA-256 hash in the `api_keys` table. To revoke a key, set `revoked_at` on its row.
 - Prices come from `prices/v2/<flavor>/<region>/shard-<n>.json` in the R2 data bucket, where `n = itemId % 16`. The data pipeline writes them hourly from the newest capture (MarketSyncData `scripts/build-prices.js`), and only when that capture is new.
 - Each shard holds only the base items in its slice, so a lookup reads one small file.
+- `/consumables` reads `prices/v2/<flavor>/<region>/consumables.json`, written by the same step: every priced item of class 0 with its subclass as `type`. Items missing from the catalog are classified from their icon.

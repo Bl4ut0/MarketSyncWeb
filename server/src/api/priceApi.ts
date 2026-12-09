@@ -8,6 +8,10 @@
  * R2's free write allowance (MarketSyncData scripts/build-prices.js). A region and edition with
  * no priced items has no shards, so it answers prices_unavailable.
  *
+ * /api/v1/consumables lists consumables (potions, elixirs, flasks, food…) with their prices
+ * from one more file per region and edition, prices/v2/<flavor>/<region>/consumables.json,
+ * written by the same pipeline step. External sites can filter it by type, name and market.
+ *
  * Callers:
  *  - No key: limited per client IP (RL_PUBLIC binding, strict).
  *  - `Authorization: Bearer msk_…` (or `X-Api-Key`): looked up by SHA-256 hash in D1
@@ -22,6 +26,15 @@ export const PRICE_SHARD_VERSION = 2;
 export const PRICE_REGIONS = ['us', 'eu', 'kr', 'tw'] as const;
 export const PRICE_FLAVORS = ['forever', 'classic', 'classicEra', 'anniversary', 'retail'] as const;
 export const PRICE_BATCH_MAX = 25;
+/** Consumable types, as written by MarketSyncData scripts/build-prices.js. */
+export const CONSUMABLE_TYPES = [
+  'potion', 'elixir', 'flask', 'food-drink', 'scroll', 'bandage', 'explosive', 'device',
+  'item-enhancement', 'vantus-rune', 'other',
+] as const;
+export const CONSUMABLES_LIMIT_DEFAULT = 100;
+export const CONSUMABLES_LIMIT_MAX = 500;
+const CONSUMABLE_QUERY_MAX = 64;
+const MARKET_SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 const SHARD_TTL_MS = 5 * 60_000;
 const SHARD_CACHE_MAX = 24;
 const MAX_ITEM_ID = 2_147_483_647;
@@ -41,6 +54,18 @@ export interface PriceShardItem {
   name?: string;
   /** "<partition>|<faction>" -> [minPrice, totalQty, listings] */
   markets: Record<string, [minPrice: number, totalQty: number, listings: number]>;
+}
+
+export interface ConsumablesFile {
+  version: typeof PRICE_SHARD_VERSION;
+  flavor: string;
+  region: string;
+  timestamp: number;
+  items: Record<string, PriceShardItem & { type: string }>;
+}
+
+export interface ConsumablePrice extends ItemPrice {
+  type: string;
 }
 
 export interface RateLimiter {
@@ -85,10 +110,15 @@ const shardCache = new Map<string, { at: number; shard: PriceShard | null }>();
 /** Tests and reloads: forget cached shards. */
 export function clearPriceShardCache(): void {
   shardCache.clear();
+  consumablesCache.clear();
 }
 
 export function shardKey(flavor: string, region: string, shard: number): string {
   return `prices/v${PRICE_SHARD_VERSION}/${flavor}/${region}/shard-${shard}.json`;
+}
+
+export function consumablesKey(flavor: string, region: string): string {
+  return `prices/v${PRICE_SHARD_VERSION}/${flavor}/${region}/consumables.json`;
 }
 
 export function shardIndexFor(itemId: number): number {
@@ -164,16 +194,48 @@ async function loadShard(
   return shardData;
 }
 
-function toItemPrice(itemId: number, shard: PriceShard): ItemPrice | null {
-  const entry = shard.items[String(itemId)];
-  if (!entry) return null;
-  const markets = Object.entries(entry.markets)
+const consumablesCache = new Map<string, { at: number; file: ConsumablesFile | null }>();
+
+async function loadConsumables(deps: PriceApiDeps, flavor: string, region: string): Promise<ConsumablesFile | null> {
+  if (!deps.prices) return null;
+  const key = consumablesKey(flavor, region);
+  const now = deps.now?.() ?? Date.now();
+  const cached = consumablesCache.get(key);
+  if (cached && now - cached.at < SHARD_TTL_MS) return cached.file;
+  let file: ConsumablesFile | null = null;
+  try {
+    const object = await deps.prices.get(key);
+    if (object) {
+      const parsed = await readJsonResponse<ConsumablesFile>(new Response(object.body));
+      if (parsed?.version === PRICE_SHARD_VERSION && parsed.flavor === flavor && parsed.region === region) file = parsed;
+    }
+  } catch {
+    return null;
+  }
+  consumablesCache.delete(key);
+  consumablesCache.set(key, { at: now, file });
+  while (consumablesCache.size > PRICE_FLAVORS.length * PRICE_REGIONS.length) {
+    const oldest = consumablesCache.keys().next().value;
+    if (oldest === undefined) break;
+    consumablesCache.delete(oldest);
+  }
+  return file;
+}
+
+function marketsOf(entry: PriceShardItem): MarketPrice[] {
+  return Object.entries(entry.markets)
     .map(([key, [minPrice, totalQty, listings]]) => {
       const [partition, faction] = key.split('|');
       return { partition: partition ?? '', faction: faction ?? '', minPrice, totalQty, listings };
     })
     .filter((m) => m.minPrice > 0)
     .sort((a, b) => a.minPrice - b.minPrice);
+}
+
+function toItemPrice(itemId: number, shard: PriceShard): ItemPrice | null {
+  const entry = shard.items[String(itemId)];
+  if (!entry) return null;
+  const markets = marketsOf(entry);
   return {
     itemId,
     name: entry.name ?? null,
@@ -234,7 +296,7 @@ function jsonResponse(body: unknown, status = 200, extra: Record<string, string>
   });
 }
 
-/** Registers /api/v1/price, /api/v1/prices and the CORS preflight on the app. */
+/** Registers /api/v1/price, /api/v1/prices, /api/v1/consumables and the CORS preflight on the app. */
 export function registerPriceApi(app: Hono, deps: PriceApiDeps): void {
   app.options('/api/v1/*', () => new Response(null, {
     status: 204,
@@ -307,4 +369,96 @@ export function registerPriceApi(app: Hono, deps: PriceApiDeps): void {
     }
     return jsonResponse({ flavor, region, timestamp, items: found, missing });
   }, readParams(c)));
+
+  app.get('/api/v1/consumables', (c) => withCaller(c, async (flavor, region) => {
+    const filters = parseConsumableFilters((name) => c.req.query(name));
+    if ('error' in filters) return jsonResponse(filters, 400);
+    const file = await loadConsumables(deps, flavor, region);
+    if (!file) return jsonResponse({ error: 'prices_unavailable' }, 503);
+    return jsonResponse({ flavor, region, timestamp: file.timestamp, ...listConsumables(file, filters) });
+  }, readParams(c)));
+}
+
+export interface ConsumableFilters {
+  types: string[] | null;
+  query: string;
+  partition: string | null;
+  faction: string | null;
+  sort: 'name' | 'price';
+  limit: number;
+  offset: number;
+}
+
+/** Validates the /consumables query string; returns an error body for a bad value. */
+export function parseConsumableFilters(
+  query: (name: string) => string | undefined,
+): ConsumableFilters | { error: string; allowed?: readonly string[]; max?: number } {
+  const rawTypes = (query('type') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (rawTypes.some((type) => !(CONSUMABLE_TYPES as readonly string[]).includes(type))) {
+    return { error: 'invalid_type', allowed: CONSUMABLE_TYPES };
+  }
+  const text = (query('q') ?? '').trim();
+  if (text.length > CONSUMABLE_QUERY_MAX) return { error: 'invalid_query', max: CONSUMABLE_QUERY_MAX };
+  const partition = query('partition')?.trim() || null;
+  const faction = query('faction')?.trim() || null;
+  if ((partition && !MARKET_SEGMENT_RE.test(partition)) || (faction && !MARKET_SEGMENT_RE.test(faction))) {
+    return { error: 'invalid_market' };
+  }
+  const sort = query('sort') ?? 'name';
+  if (sort !== 'name' && sort !== 'price') return { error: 'invalid_sort', allowed: ['name', 'price'] };
+  const limitRaw = query('limit');
+  const offsetRaw = query('offset');
+  const limit = limitRaw === undefined ? CONSUMABLES_LIMIT_DEFAULT : Number(limitRaw);
+  const offset = offsetRaw === undefined ? 0 : Number(offsetRaw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > CONSUMABLES_LIMIT_MAX) {
+    return { error: 'invalid_limit', max: CONSUMABLES_LIMIT_MAX };
+  }
+  if (!Number.isInteger(offset) || offset < 0) return { error: 'invalid_offset' };
+  return {
+    types: rawTypes.length ? [...new Set(rawTypes)] : null,
+    query: text.toLowerCase(),
+    partition,
+    faction,
+    sort,
+    limit,
+    offset,
+  };
+}
+
+/**
+ * The page of consumables matching the filters. `types` counts every matching item by
+ * type before the type filter, so a client can show how many potions, flasks… there are.
+ */
+export function listConsumables(file: ConsumablesFile, filters: ConsumableFilters): {
+  total: number;
+  offset: number;
+  limit: number;
+  types: Record<string, number>;
+  items: ConsumablePrice[];
+} {
+  const typeCounts: Record<string, number> = {};
+  const matches: ConsumablePrice[] = [];
+  const partition = filters.partition?.toLowerCase() ?? null;
+  const faction = filters.faction?.toLowerCase() ?? null;
+  for (const [key, entry] of Object.entries(file.items)) {
+    const itemId = Number(key);
+    if (!Number.isSafeInteger(itemId)) continue;
+    if (filters.query && !(entry.name ?? '').toLowerCase().includes(filters.query)) continue;
+    const markets = marketsOf(entry).filter((m) =>
+      (!partition || m.partition.toLowerCase() === partition) && (!faction || m.faction.toLowerCase() === faction));
+    if (markets.length === 0) continue;
+    typeCounts[entry.type] = (typeCounts[entry.type] ?? 0) + 1;
+    if (filters.types && !filters.types.includes(entry.type)) continue;
+    matches.push({ itemId, name: entry.name ?? null, type: entry.type, markets, lowest: markets[0] ?? null });
+  }
+  matches.sort(filters.sort === 'price'
+    ? (a, b) => (a.lowest?.minPrice ?? 0) - (b.lowest?.minPrice ?? 0) || a.itemId - b.itemId
+    : (a, b) => (a.name ?? '').localeCompare(b.name ?? '') || a.itemId - b.itemId);
+  return {
+    total: matches.length,
+    offset: filters.offset,
+    limit: filters.limit,
+    types: typeCounts,
+    items: matches.slice(filters.offset, filters.offset + filters.limit),
+  };
 }

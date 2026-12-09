@@ -24,7 +24,7 @@
 <main>
   <nav><a href="/docs/">Documentation</a> / Price API</nav>
   <h1>MarketSync item price API</h1>
-  <p>Read-only item prices from the latest hourly auction capture, one market per partition and faction.</p>
+  <p>Read-only item prices from the latest hourly auction capture, one market per partition and faction. Every response allows cross-origin requests, so other sites can call it straight from the browser.</p>
   <p class="note">Base URL (test host, until the site has its own domain): <code>https://mstest.bl4ut0.dev/api/v1</code></p>
 
   <h2>Endpoints</h2>
@@ -32,6 +32,7 @@
     <tr><th>Call</th><th>Returns</th></tr>
     <tr><td><code>GET /api/v1/price?itemId=2589&amp;flavor=retail&amp;region=us</code></td><td>One item: its markets, cheapest first, plus <code>lowest</code>.</td></tr>
     <tr><td><code>GET /api/v1/prices?ids=2589,2592&amp;flavor=retail&amp;region=us</code></td><td>Up to 25 items in one call. Ids with no price go under <code>missing</code>.</td></tr>
+    <tr><td><code>GET /api/v1/consumables?flavor=forever&amp;region=us&amp;type=potion</code></td><td>Every priced consumable (potions, elixirs, flasks, food…), filtered and paged. See <a href="#consumables">Consumables</a>.</td></tr>
   </table>
   <p>Parameters:</p>
   <ul>
@@ -77,6 +78,51 @@
 }</code></pre>
   <p class="note">Without a key, leave out the header. The call still works, with the lower per-IP limit.</p>
 
+  <h2 id="consumables">Consumables</h2>
+  <p>Lists consumables with the same market fields as <code>/price</code>, plus a <code>type</code>. One call returns a page of up to 500 items.</p>
+  <table>
+    <tr><th>Parameter</th><th>Meaning</th></tr>
+    <tr><td><code>flavor</code>, <code>region</code></td><td>As for <code>/price</code>.</td></tr>
+    <tr><td><code>type</code></td><td>Optional, comma-separated: <code>potion</code>, <code>elixir</code>, <code>flask</code>, <code>food-drink</code>, <code>scroll</code>, <code>bandage</code>, <code>explosive</code>, <code>device</code>, <code>item-enhancement</code>, <code>vantus-rune</code>, <code>other</code>.</td></tr>
+    <tr><td><code>q</code></td><td>Optional. Part of the item name, any case, up to 64 characters.</td></tr>
+    <tr><td><code>faction</code>, <code>partition</code></td><td>Optional. Keep only these markets, for example <code>faction=Horde</code> or <code>partition=pvp</code>. Items with no matching market are left out.</td></tr>
+    <tr><td><code>sort</code></td><td><code>name</code> (default) or <code>price</code> (cheapest <code>lowest</code> first).</td></tr>
+    <tr><td><code>limit</code>, <code>offset</code></td><td>Paging. <code>limit</code> 1–500, default 100. <code>offset</code> default 0.</td></tr>
+  </table>
+<pre><code>curl -H "X-Api-Key: msk_YOUR_KEY" \
+  "https://mstest.bl4ut0.dev/api/v1/consumables?flavor=forever&amp;region=us&amp;type=potion,flask&amp;faction=Horde&amp;sort=price&amp;limit=2"</code></pre>
+  <p class="note">Example response (values are illustrative):</p>
+<pre><code>{
+  "flavor": "forever",
+  "region": "us",
+  "timestamp": 1796760000,
+  "total": 64,
+  "offset": 0,
+  "limit": 2,
+  "types": { "potion": 58, "flask": 6, "elixir": 61, "food-drink": 203 },
+  "items": [
+    {
+      "itemId": 118,
+      "name": "Minor Healing Potion",
+      "type": "potion",
+      "markets": [ { "partition": "pvp", "faction": "Horde", "minPrice": 18, "totalQty": 240, "listings": 31 } ],
+      "lowest": { "partition": "pvp", "faction": "Horde", "minPrice": 18, "totalQty": 240, "listings": 31 }
+    },
+    {
+      "itemId": 858,
+      "name": "Lesser Healing Potion",
+      "type": "potion",
+      "markets": [ { "partition": "pvp", "faction": "Horde", "minPrice": 25, "totalQty": 309, "listings": 74 } ],
+      "lowest": { "partition": "pvp", "faction": "Horde", "minPrice": 25, "totalQty": 309, "listings": 74 }
+    }
+  ]
+}</code></pre>
+  <ul>
+    <li><code>total</code> counts every item that matches, before paging.</li>
+    <li><code>types</code> counts the matching items of each type before the <code>type</code> filter, so a site can show how many of each there are.</li>
+  </ul>
+  <p class="note">From a web page: <code>fetch("https://mstest.bl4ut0.dev/api/v1/consumables?flavor=forever&amp;region=us&amp;type=flask").then((r) =&gt; r.json())</code>. Don't put a key in page code that visitors can read; call keyless from the browser, or keep the key on your server.</p>
+
   <h2>Response fields</h2>
   <ul>
     <li><code>minPrice</code> is in copper. <code>totalQty</code> is the total quantity listed. <code>listings</code> is the number of listings.</li>
@@ -93,6 +139,7 @@
     <tr><td>400</td><td><code>{"error":"invalid_flavor"}</code> or <code>invalid_region</code></td><td>Unknown <code>flavor</code> or <code>region</code>.</td></tr>
     <tr><td>400</td><td><code>{"error":"invalid_item_id"}</code></td><td><code>itemId</code> is not a whole number.</td></tr>
     <tr><td>400</td><td><code>{"error":"invalid_item_ids","max":25}</code></td><td><code>ids</code> is empty, has a non-number, has more than 25 ids, or repeats an id.</td></tr>
+    <tr><td>400</td><td><code>invalid_type</code> (with <code>allowed</code>), <code>invalid_query</code>, <code>invalid_market</code>, <code>invalid_sort</code>, <code>invalid_limit</code>, <code>invalid_offset</code></td><td><code>/consumables</code> only: a filter value is not allowed.</td></tr>
     <tr><td>401</td><td><code>{"error":"invalid_api_key"}</code></td><td>The key is unknown or revoked. A sent key that is wrong is refused, not treated as keyless.</td></tr>
     <tr><td>404</td><td><code>{"error":"item_not_found","itemId":1}</code></td><td>Single-item calls only. The item isn't in the capture. Batch calls list it under <code>missing</code> instead.</td></tr>
     <tr><td>429</td><td><code>{"error":"rate_limited"}</code></td><td>Too many requests. Sent with <code>Retry-After: 60</code>.</td></tr>
