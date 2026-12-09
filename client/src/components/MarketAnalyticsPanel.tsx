@@ -44,7 +44,7 @@ export interface MarketAnalyticsPanelProps {
   /** Desktop "Money Makers" view; the tab is shown only when this is provided. */
   moneyMakers?: ReactNode;
   /** Analytics → Timing: the market's best buy and sell hours. The tab is shown only when this is provided. */
-  timing?: { report: TimingReport | null; loaded: boolean };
+  timing?: { report: TimingReport | null; loaded: boolean; selectedKey?: string | null; onSelectKey?: (itemKey: string | null) => void };
 }
 
 type AnalyticsSection = 'overview' | 'movers' | 'stable' | 'volume' | 'money' | 'timing';
@@ -616,7 +616,7 @@ export function MarketAnalyticsPanel({
 
         {mobileSection === 'timing' && timing ? (
           <div style={{ padding: '10px 12px' }}>
-            <MarketTimingPanel report={timing.report} loaded={timing.loaded} lang={lang} />
+            <MarketTimingPanel report={timing.report} loaded={timing.loaded} lang={lang} selectedKey={timing.selectedKey} onSelectKey={timing.onSelectKey} />
           </div>
         ) : mobileSection === 'money' && moneyMakers ? (
           <div className="ms-an-m-money">{moneyMakers}</div>
@@ -1133,7 +1133,7 @@ export function MarketAnalyticsPanel({
 
         <div className="ms-an-content">
           {section === 'timing' && timing ? (
-            <MarketTimingPanel report={timing.report} loaded={timing.loaded} lang={lang} />
+            <MarketTimingPanel report={timing.report} loaded={timing.loaded} lang={lang} selectedKey={timing.selectedKey} onSelectKey={timing.onSelectKey} />
           ) : section === 'money' && moneyMakers ? (
             moneyMakers
           ) : loading && !analytics ? (

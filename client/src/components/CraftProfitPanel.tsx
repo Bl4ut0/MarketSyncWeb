@@ -263,7 +263,7 @@ export function CraftProfitPanel({
   /** Sales speed and typical prices for this market; null while loading. */
   marketStats?: MarketStats | null;
   /** Best buy and sell hours per item for this market. */
-  timing?: { report: TimingReport | null; loaded: boolean };
+  timing?: { report: TimingReport | null; loaded: boolean; selectedKey?: string | null; onSelectKey?: (itemKey: string | null) => void };
 }) {
   const lang = useLanguage();
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();

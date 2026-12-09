@@ -415,14 +415,19 @@ function TimingLookup({ report, recipes, lang, selectedKey, onSelect }: {
 }
 
 /** Analytics → Timing: an item lookup, typical price by hour across the market, and the best hours for its items. */
-export function MarketTimingPanel({ report, loaded, lang }: {
+export function MarketTimingPanel({ report, loaded, lang, selectedKey: controlledKey, onSelectKey }: {
   report: TimingReport | null;
   loaded: boolean;
   lang: LanguageCode;
+  /** The item in focus. When the parent passes it, the address bar can carry it (see App). */
+  selectedKey?: string | null;
+  onSelectKey?: (itemKey: string | null) => void;
 }) {
   const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const recipes = useTimingRecipes(report?.flavor ?? null);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [localKey, setLocalKey] = useState<string | null>(null);
+  const selectedKey = controlledKey !== undefined ? controlledKey : localKey;
+  const setSelectedKey = onSelectKey ?? setLocalKey;
   if (!loaded) return <div className="ms-an-empty">{t('TIMING_LOADING')}</div>;
   if (!report) return <div className="ms-an-empty">{t('TIMING_NO_DATA')}</div>;
   const itemCount = Object.keys(report.items).length;

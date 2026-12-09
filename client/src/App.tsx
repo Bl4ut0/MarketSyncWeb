@@ -915,7 +915,10 @@ export function App() {
   const timingKey = JSON.stringify([activeRegion, flavor, partitionKey, faction]);
   const timingLoaded = timingState?.key === timingKey;
   const timingReport = timingLoaded ? timingState!.report : null;
-  const timingProp = { report: timingReport, loaded: timingLoaded };
+  // The item picked in Analytics > Timing is carried in the address bar as ?item=<key>.
+  const [focusItemKey, setFocusItemKey] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get('item'));
+  const timingProp = { report: timingReport, loaded: timingLoaded, selectedKey: focusItemKey, onSelectKey: setFocusItemKey };
   const timingProfileFor = (itemKey?: string) =>
     (itemKey && timingReport ? timingReport.items[itemKey] ?? null : null);
   const wantsTiming = isAnalyticsVisible || isCraftVisible || Boolean(inspected);
@@ -1477,12 +1480,14 @@ export function App() {
     const link = buildDeepLink(route);
     const params = new URLSearchParams(window.location.search);
     params.set('region', activeRegion);
+    if (focusItemKey && activeTab === 'analytics' && !inspected) params.set('item', focusItemKey);
+    else params.delete('item');
     const searchPart = `?${params.toString()}`;
     const nextUrl = `${link}${searchPart}`;
     if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [itemRestored, activeBlockMeta, archivedBlock, activeTab, flavor, partitionKey, faction, inspected, mobileLayout, activeRegion]);
+  }, [itemRestored, activeBlockMeta, archivedBlock, activeTab, flavor, partitionKey, faction, inspected, mobileLayout, activeRegion, focusItemKey]);
 
   // Support browser Back/Forward between full-page /details, compact /item popup, and /ah search
   useEffect(() => {
