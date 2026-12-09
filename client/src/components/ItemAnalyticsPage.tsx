@@ -97,6 +97,8 @@ export interface ItemAnalyticsPageProps {
   timingLoaded?: boolean;
   /** When to buy the materials, when a recipe makes this item. */
   timingCraft?: CraftTiming | null;
+  /** What a vendor pays for this item (copper); null when none. */
+  vendorSellPrice?: number | null;
 }
 
 export function ItemAnalyticsPage({
@@ -127,6 +129,7 @@ export function ItemAnalyticsPage({
   timingProfile,
   timingLoaded = false,
   timingCraft = null,
+  vendorSellPrice = null,
 }: ItemAnalyticsPageProps) {
   const lang = useLanguage();
   const [qty, setQty] = useState(1);
@@ -421,6 +424,14 @@ export function ItemAnalyticsPage({
 
       {/* Primary KPI Strip */}
       <div className="ms-item-page-kpis">
+        {vendorSellPrice ? (
+          <div className="ms-stat-card" data-testid="vendor-pays">
+            <span className="ms-stat-label">{t('VENDOR_PAYS')}</span>
+            <strong className="ms-stat-value">
+              <CopperDisplay copper={vendorSellPrice} />
+            </strong>
+          </div>
+        ) : null}
         <div className="ms-stat-card">
           <span className="ms-stat-label">{t('HISTORY_LOWEST_UNIT')}</span>
           <strong className="ms-stat-value">

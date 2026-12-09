@@ -1516,4 +1516,5 @@ export const frFR: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Composants (habituel)',
   TIMING_LOOKUP_SALE: 'Vente après {fee} % de frais (habituel)',
   TIMING_LOOKUP_MARGIN: 'Marge par fabrication',
+  VENDOR_PAYS: 'Vendeur paie',
 };

@@ -1517,4 +1517,5 @@ export const zhTW: Messages = {
   TIMING_LOOKUP_MAT_COST: '材料（常見）',
   TIMING_LOOKUP_SALE: '扣除 {fee}% 手續費後售價（常見）',
   TIMING_LOOKUP_MARGIN: '每次製作利潤',
+  VENDOR_PAYS: '商人收購價',
 };

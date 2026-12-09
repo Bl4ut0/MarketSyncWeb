@@ -1517,4 +1517,5 @@ export const zhCN: Messages = {
   TIMING_LOOKUP_MAT_COST: '材料（常见）',
   TIMING_LOOKUP_SALE: '扣除 {fee}% 手续费后售价（常见）',
   TIMING_LOOKUP_MARGIN: '每次制作利润',
+  VENDOR_PAYS: '商人收购价',
 };

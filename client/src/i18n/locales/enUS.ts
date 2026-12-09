@@ -1515,4 +1515,5 @@ export const enUS = {
   TIMING_LOOKUP_MAT_COST: 'Materials (typical)',
   TIMING_LOOKUP_SALE: 'Sale after {fee}% cut (typical)',
   TIMING_LOOKUP_MARGIN: 'Margin per craft',
+  VENDOR_PAYS: 'Vendor pays',
 } as const;

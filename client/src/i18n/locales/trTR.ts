@@ -1517,4 +1517,5 @@ export const trTR: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Malzemeler (olağan)',
   TIMING_LOOKUP_SALE: '%{fee} kesinti sonrası satış (olağan)',
   TIMING_LOOKUP_MARGIN: 'Üretim başına kâr',
+  VENDOR_PAYS: 'Satıcı öder',
 };

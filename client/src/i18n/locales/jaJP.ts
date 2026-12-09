@@ -1518,4 +1518,5 @@ export const jaJP: Messages = {
   TIMING_LOOKUP_MAT_COST: '素材（通常）',
   TIMING_LOOKUP_SALE: '{fee}% 手数料後の売値（通常）',
   TIMING_LOOKUP_MARGIN: '作成ごとの利益',
+  VENDOR_PAYS: '商人買取価格',
 };

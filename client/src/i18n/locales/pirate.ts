@@ -1517,4 +1517,5 @@ export const pirate: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Makin\'s (usual)',
   TIMING_LOOKUP_SALE: 'Sale after the {fee}% cut (usual)',
   TIMING_LOOKUP_MARGIN: 'Booty per craft',
+  VENDOR_PAYS: 'Vendor pays ye',
 };

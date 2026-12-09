@@ -117,6 +117,7 @@ import { getCachedAnalytics, loadPreparedAnalytics } from './lib/preparedAnalyti
 import { loadTimingReport } from './lib/timingReports.js';
 import type { TimingReport } from './lib/timingAnalytics.js';
 import { loadRecipeCatalog, type RecipeCatalog } from './lib/craftProfit.js';
+import { loadVendorSellPrices } from './lib/vendorPrices.js';
 import { craftTimingForKey } from './components/TimingWindows.js';
 import { useClassicPresence } from './lib/presence.js';
 import { ERA_THEMES } from './themes/themes.js';
@@ -934,6 +935,17 @@ export function App() {
     return () => { current = false; };
   }, [inspected, flavor, recipeState?.flavor]);
   const timingCraft = craftTimingForKey(timingReport, recipeCatalog, selectedItem?.itemKey);
+  // What vendors pay, from the locally built vendor.json (Forever only for now).
+  const [vendorState, setVendorState] = useState<{ flavor: string; prices: Record<number, number> | null } | null>(null);
+  useEffect(() => {
+    if (vendorState?.flavor === flavor) return;
+    let current = true;
+    void loadVendorSellPrices(flavor).then((prices) => { if (current) setVendorState({ flavor, prices }); });
+    return () => { current = false; };
+  }, [flavor, vendorState?.flavor]);
+  const vendorSellPrice = vendorState?.flavor === flavor && selectedItem
+    ? vendorState.prices?.[selectedItem.itemId] ?? null
+    : null;
   useEffect(() => {
     if (!wantsTiming || timingState?.key === timingKey) return;
     const controller = new AbortController();
@@ -1693,6 +1705,7 @@ export function App() {
       timingProfile={timingProfileFor(selectedItem?.itemKey)}
       timingLoaded={timingLoaded}
       timingCraft={timingCraft}
+      vendorSellPrice={vendorSellPrice}
     />
   );
 
@@ -1726,6 +1739,7 @@ export function App() {
       timingProfile={timingProfileFor(selectedItem?.itemKey)}
       timingLoaded={timingLoaded}
       timingCraft={timingCraft}
+      vendorSellPrice={vendorSellPrice}
     />
   ) : null;
   const craftPanel = <CraftProfitPanel flavor={flavor} path={selectedBlockPath} partitionKey={partitionKey} faction={faction} marketStats={marketStats} timing={timingProp} />;

@@ -1516,4 +1516,5 @@ export const ruRU: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Материалы (обычно)',
   TIMING_LOOKUP_SALE: 'Продажа после {fee}% сбора (обычно)',
   TIMING_LOOKUP_MARGIN: 'Маржа за создание',
+  VENDOR_PAYS: 'Торговец платит',
 };

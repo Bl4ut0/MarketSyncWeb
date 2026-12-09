@@ -1516,4 +1516,5 @@ export const esMX: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Materiales (habitual)',
   TIMING_LOOKUP_SALE: 'Venta tras {fee}% de comisión (habitual)',
   TIMING_LOOKUP_MARGIN: 'Margen por fabricación',
+  VENDOR_PAYS: 'El vendedor paga',
 };

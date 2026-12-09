@@ -1517,4 +1517,5 @@ export const ptBR: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Materiais (típico)',
   TIMING_LOOKUP_SALE: 'Venda após {fee}% de taxa (típico)',
   TIMING_LOOKUP_MARGIN: 'Margem por fabricação',
+  VENDOR_PAYS: 'Vendedor paga',
 };

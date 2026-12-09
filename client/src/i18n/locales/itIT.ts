@@ -1516,4 +1516,5 @@ export const itIT: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Materiali (tipico)',
   TIMING_LOOKUP_SALE: 'Vendita dopo il {fee}% di commissione (tipico)',
   TIMING_LOOKUP_MARGIN: 'Margine per creazione',
+  VENDOR_PAYS: 'Il venditore paga',
 };

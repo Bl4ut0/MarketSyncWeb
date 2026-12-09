@@ -1517,4 +1517,5 @@ export const koKR: Messages = {
   TIMING_LOOKUP_MAT_COST: '재료 (일반)',
   TIMING_LOOKUP_SALE: '{fee}% 수수료 후 판매 (일반)',
   TIMING_LOOKUP_MARGIN: '제작당 이익',
+  VENDOR_PAYS: '상인 구매가',
 };

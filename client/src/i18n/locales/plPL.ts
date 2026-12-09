@@ -1517,4 +1517,5 @@ export const plPL: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Materiały (typowo)',
   TIMING_LOOKUP_SALE: 'Sprzedaż po {fee}% prowizji (typowo)',
   TIMING_LOOKUP_MARGIN: 'Marża na wytworzenie',
+  VENDOR_PAYS: 'Kupiec płaci',
 };

@@ -1516,4 +1516,5 @@ export const deDE: Messages = {
   TIMING_LOOKUP_MAT_COST: 'Materialien (typisch)',
   TIMING_LOOKUP_SALE: 'Verkauf nach {fee}% Gebühr (typisch)',
   TIMING_LOOKUP_MARGIN: 'Marge pro Herstellung',
+  VENDOR_PAYS: 'Händler zahlt',
 };

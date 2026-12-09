@@ -63,6 +63,8 @@ interface ItemDetailModalProps {
   timingLoaded?: boolean;
   /** When to buy the materials, when a recipe makes this item. */
   timingCraft?: CraftTiming | null;
+  /** What a vendor pays for this item (copper); null when no vendor buys it or prices are not built. */
+  vendorSellPrice?: number | null;
 }
 
 export function ItemDetailModal({
@@ -95,6 +97,7 @@ export function ItemDetailModal({
   timingProfile,
   timingLoaded = false,
   timingCraft = null,
+  vendorSellPrice = null,
 }: ItemDetailModalProps) {
   const lang = useLanguage();
   const [qty, setQty] = useState(1);
@@ -339,6 +342,14 @@ export function ItemDetailModal({
             <CopperDisplay copper={item.maxPrice} />
           </strong>
         </div>
+        {vendorSellPrice ? (
+          <div className="ms-stat-card" data-testid="vendor-pays">
+            <span className="ms-stat-label">{t('VENDOR_PAYS')}</span>
+            <strong className="ms-stat-value">
+              <CopperDisplay copper={vendorSellPrice} />
+            </strong>
+          </div>
+        ) : null}
         <div className="ms-stat-card">
           <span className="ms-stat-label">{t('AH_COL_QUANTITY')}</span>
           <strong className="ms-stat-value">
