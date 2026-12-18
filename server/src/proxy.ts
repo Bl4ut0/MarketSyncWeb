@@ -85,10 +85,14 @@ export function normalizeBaseUrl(baseUrl?: string): string {
  * Strict SSRF-safe validation for snapshot paths under `datasets/`.
  * Rejects traversal (`..`), backslashes, URL schemes, query/fragments, encoded chars (`%`), and empty segments.
  */
+// Per-item price history shards written hourly by MarketSyncData scripts/build-prices.js.
+const HISTORY_PATH_RE = /^prices\/v2\/history\/(forever|classic|classicEra|anniversary|retail)\/(us|eu|kr|tw)\/shard-(1[0-5]|[0-9])\.json$/;
+
 export function validateSnapshotPath(rawPath: unknown): string {
   if (typeof rawPath !== 'string' || rawPath.length === 0) {
     throw new InvalidSnapshotPathError('Missing required "path" query parameter.');
   }
+  if (HISTORY_PATH_RE.test(rawPath)) return rawPath;
   if (rawPath.length > 256) {
     throw new InvalidSnapshotPathError('Snapshot path exceeds maximum length.');
   }

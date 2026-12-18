@@ -847,6 +847,7 @@ export function App() {
         faction,
         itemKey: inspected.item.itemKey,
         groupedItemId: inspected.item.variants ? inspected.item.itemId : undefined,
+        region: activeRegion,
       }, controller.signal)
       .then(({ points, failedBlocks }) => {
         if (controller.signal.aborted) return;
@@ -862,7 +863,7 @@ export function App() {
 
 
   return () => controller.abort();
-  }, [inspected, flavorBlocks, partitionKey, faction, historyHours]);
+  }, [inspected, flavorBlocks, partitionKey, faction, historyHours, activeRegion]);
 
   const [analyticsHours, setAnalyticsHours] = useState<HistoryHours>(24);
   const [analyticsCategory, setAnalyticsCategory] = useState<string>('all');

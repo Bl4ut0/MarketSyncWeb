@@ -126,6 +126,8 @@ export type WorkerRequest =
       faction: string;
       itemKey: string;
       groupedItemId?: number;
+      /** Region of the market; with it the item's history comes from one small shard when present. */
+      region?: string;
     }
   | {
       reqId: string;
@@ -786,9 +788,63 @@ async function loadHistoryMarket(
   return result;
 }
 
+// Per-item price history written hourly as prices/v2/history/<flavor>/<region>/shard-<n>.json
+// (MarketSyncData scripts/build-prices.js): one small file instead of one capture per hour.
+const HISTORY_SHARDS = 16;
+const HISTORY_SHARD_TTL_MS = 10 * 60_000;
+type HistoryShardFile = {
+  items?: Record<string, { m?: Record<string, Array<[number, number, number, number, number]>> }>;
+};
+const historyShardCache = new Map<string, { at: number; file: Promise<HistoryShardFile | null> }>();
+
+function loadHistoryShard(flavor: string, region: string, itemId: number): Promise<HistoryShardFile | null> {
+  const path = `prices/v2/history/${flavor}/${region}/shard-${itemId % HISTORY_SHARDS}.json`;
+  const now = Date.now();
+  const cached = historyShardCache.get(path);
+  if (cached && now - cached.at < HISTORY_SHARD_TTL_MS) return cached.file;
+  const file = fetch(`/api/datasets/snapshot?path=${encodeURIComponent(path)}`, {
+    signal: AbortSignal.timeout(20_000),
+  })
+    .then((response) => (response.ok ? response.json() as Promise<HistoryShardFile> : null))
+    .catch(() => null);
+  historyShardCache.set(path, { at: now, file });
+  return file;
+}
+
+/** The item's points in one market from its shard, oldest first, when there are enough for the window. */
+async function historyFromShard(
+  msg: Extract<WorkerRequest, { type: 'GET_ITEM_HISTORY' }>,
+): Promise<PriceHistoryPoint[] | null> {
+  if (!msg.region || msg.groupedItemId !== undefined || msg.blocks.length === 0) return null;
+  const itemId = Number(msg.itemKey);
+  if (!Number.isSafeInteger(itemId) || itemId <= 0) return null;
+  const flavor = msg.blocks[0]?.flavor;
+  if (!flavor) return null;
+  const shard = await loadHistoryShard(flavor, msg.region, itemId);
+  const rows = shard?.items?.[msg.itemKey]?.m?.[`${msg.partitionKey}|${msg.faction}`];
+  if (!rows || rows.length === 0) return null;
+  const points = rows
+    .map(([timestamp, minPrice, maxPrice, totalQty, listings]) => ({
+      timestamp,
+      isoDate: new Date(timestamp * 1000).toISOString(),
+      minPrice,
+      maxPrice,
+      totalQty,
+      listings,
+    }))
+    .sort((a, b) => a.timestamp - b.timestamp);
+  // Enough points for the window: one per capture the chart would otherwise have loaded.
+  if (points.length < msg.blocks.length) return null;
+  return points.slice(-msg.blocks.length);
+}
+
 async function handleGetItemHistory(
   msg: Extract<WorkerRequest, { type: 'GET_ITEM_HISTORY' }>,
 ): Promise<Extract<WorkerResponse, { type: 'GET_ITEM_HISTORY' }>> {
+  const fromShard = await historyFromShard(msg);
+  if (fromShard) {
+    return { reqId: msg.reqId, ok: true, type: 'GET_ITEM_HISTORY', points: fromShard, failedBlocks: 0 };
+  }
   const byTimestamp = new Map<number, PriceHistoryPoint>();
   const controller = new AbortController();
   const { signal } = controller;
@@ -823,8 +879,9 @@ async function handleGetItemHistory(
   }
   activeHistory.set(msg.reqId, controller);
   try {
-    for (let index = 0; index < msg.blocks.length && !signal.aborted; index += 2) {
-      await Promise.all(msg.blocks.slice(index, index + 2).map(capture));
+    // Six at a time: each capture is a large download, so this is the wait for a chart.
+    for (let index = 0; index < msg.blocks.length && !signal.aborted; index += 6) {
+      await Promise.all(msg.blocks.slice(index, index + 6).map(capture));
     }
   } finally {
     activeHistory.delete(msg.reqId);

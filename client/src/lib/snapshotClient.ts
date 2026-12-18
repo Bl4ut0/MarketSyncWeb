@@ -174,6 +174,7 @@ class SnapshotWorkerClient {
     faction: string;
     itemKey: string;
     groupedItemId?: number;
+    region?: string;
   }, signal: AbortSignal): Promise<{ points: PriceHistoryPoint[]; failedBlocks: number }> {
     const res = await this.call<
       Extract<WorkerResponse, { type: 'GET_ITEM_HISTORY' }>

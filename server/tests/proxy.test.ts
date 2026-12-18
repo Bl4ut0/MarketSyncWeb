@@ -51,6 +51,15 @@ describe('Proxy, SSRF Validation, Raw Streaming & /api/items', () => {
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe('https://www.wowhead.com/forever/search/suggestions-template?q=green+hills');
   });
 
+  it('accepts the price history shards and nothing else under prices/', () => {
+    expect(validateSnapshotPath('prices/v2/history/forever/us/shard-7.json')).toBe('prices/v2/history/forever/us/shard-7.json');
+    expect(validateSnapshotPath('prices/v2/history/retail/eu/shard-15.json')).toBe('prices/v2/history/retail/eu/shard-15.json');
+    expect(() => validateSnapshotPath('prices/v2/history/forever/us/shard-16.json')).toThrow();
+    expect(() => validateSnapshotPath('prices/v2/history/forever/xx/shard-1.json')).toThrow();
+    expect(() => validateSnapshotPath('prices/v2/history/forever/us/../shard-1.json')).toThrow();
+    expect(() => validateSnapshotPath('prices/v2/manifest.json')).toThrow();
+  });
+
   it('accepts valid dataset paths under datasets/', () => {
     expect(validateSnapshotPath('datasets/2026-11-22/07-00.json')).toBe(
       'datasets/2026-11-22/07-00.json',
