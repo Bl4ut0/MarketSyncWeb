@@ -363,22 +363,30 @@ export function parseDatasetIndex(
   };
 }
 
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isNonNegativeFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
 function isValidPriceBucket(value: unknown): value is PriceBucket {
   if (!isPlainObject(value)) return false;
-  return (
-    typeof value.minPrice === 'number' &&
-    Number.isFinite(value.minPrice) &&
-    value.minPrice > 0 &&
-    typeof value.maxPrice === 'number' &&
-    Number.isFinite(value.maxPrice) &&
-    value.maxPrice > 0 &&
-    typeof value.totalQty === 'number' &&
-    Number.isFinite(value.totalQty) &&
-    value.totalQty > 0 &&
-    typeof value.listings === 'number' &&
-    Number.isFinite(value.listings) &&
-    value.listings > 0
-  );
+  const hasBuyout =
+    isPositiveFinite(value.minPrice) &&
+    isPositiveFinite(value.maxPrice) &&
+    isPositiveFinite(value.totalQty) &&
+    isPositiveFinite(value.listings);
+  const hasBidOnly =
+    isPositiveFinite(value.bidMinPrice) &&
+    isPositiveFinite(value.bidQty) &&
+    isPositiveFinite(value.bidListings) &&
+    isNonNegativeFinite(value.minPrice) &&
+    isNonNegativeFinite(value.maxPrice) &&
+    isNonNegativeFinite(value.totalQty) &&
+    isNonNegativeFinite(value.listings);
+  return hasBuyout || hasBidOnly;
 }
 
 /** A market filter limits normalized entries while preserving the capture metadata. */
@@ -493,9 +501,15 @@ export function normalizeSnapshot(
 
         const parsed = normalizeItemKey(rawItemKey);
         const minPrice = Math.trunc(rawBucket.minPrice);
-        const maxPrice = Math.max(minPrice, Math.trunc(rawBucket.maxPrice));
+        const maxPrice = minPrice > 0 ? Math.max(minPrice, Math.trunc(rawBucket.maxPrice)) : 0;
         const totalQty = Math.trunc(rawBucket.totalQty);
         const listings = Math.trunc(rawBucket.listings);
+        const bidMinPrice = isPositiveFinite(rawBucket.bidMinPrice) ? Math.trunc(rawBucket.bidMinPrice) : undefined;
+        const bidMaxPrice = bidMinPrice !== undefined
+          ? Math.max(bidMinPrice, isPositiveFinite(rawBucket.bidMaxPrice) ? Math.trunc(rawBucket.bidMaxPrice) : bidMinPrice)
+          : undefined;
+        const bidQty = bidMinPrice !== undefined && isPositiveFinite(rawBucket.bidQty) ? Math.trunc(rawBucket.bidQty) : undefined;
+        const bidListings = bidMinPrice !== undefined && isPositiveFinite(rawBucket.bidListings) ? Math.trunc(rawBucket.bidListings) : undefined;
         const time =
           typeof rawBucket.time === 'number' && Number.isFinite(rawBucket.time)
             ? Math.trunc(rawBucket.time)
@@ -503,10 +517,20 @@ export function normalizeSnapshot(
 
         const existing = factionBucket[parsed.canonicalKey];
         if (existing) {
-          existing.minPrice = Math.min(existing.minPrice, minPrice);
-          existing.maxPrice = Math.max(existing.maxPrice, maxPrice);
-          existing.totalQty += totalQty;
-          existing.listings += listings;
+          if (minPrice > 0) {
+            existing.minPrice = existing.minPrice > 0 ? Math.min(existing.minPrice, minPrice) : minPrice;
+            existing.maxPrice = Math.max(existing.maxPrice, maxPrice);
+            existing.totalQty += totalQty;
+            existing.listings += listings;
+          }
+          if (bidMinPrice !== undefined) {
+            existing.bidMinPrice = existing.bidMinPrice !== undefined
+              ? Math.min(existing.bidMinPrice, bidMinPrice)
+              : bidMinPrice;
+            existing.bidMaxPrice = Math.max(existing.bidMaxPrice ?? 0, bidMaxPrice ?? bidMinPrice);
+            existing.bidQty = (existing.bidQty ?? 0) + (bidQty ?? 0);
+            existing.bidListings = (existing.bidListings ?? 0) + (bidListings ?? 0);
+          }
           existing.time = Math.max(existing.time, time);
         } else {
           const entry: NormalizedAuctionEntry = {
@@ -521,6 +545,9 @@ export function normalizeSnapshot(
             maxPrice,
             totalQty,
             listings,
+            ...(bidMinPrice !== undefined
+              ? { bidMinPrice, bidMaxPrice, bidQty, bidListings }
+              : {}),
             time,
           };
           factionBucket[parsed.canonicalKey] = entry;

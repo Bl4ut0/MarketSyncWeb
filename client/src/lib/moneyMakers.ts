@@ -67,6 +67,10 @@ export interface Opportunity {
   roi: number;
   /** Units currently listed of the item you buy (or sell, for crafts). */
   supply?: number;
+  /** Lowest separate bid-only listing unit price, when bid-only auctions exist. */
+  bidMinPrice?: number;
+  /** Quantity of separate bid-only listings (no buyout). */
+  bidQty?: number;
   profession?: number;
   estimate?: CraftEstimate;
   drops?: OpportunityDrop[];
@@ -226,6 +230,9 @@ export function auctionToVendorFlips(catalog: RecipeCatalog, quotes: CraftQuotes
       profit,
       roi: roiOf(profit, quote.price),
       supply: quote.quantity,
+      ...(quote.bidMinPrice && quote.bidMinPrice > 0
+        ? { bidMinPrice: quote.bidMinPrice, bidQty: quote.bidQty }
+        : {}),
     });
   }
   return out.sort(byProfit);

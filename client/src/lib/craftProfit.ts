@@ -74,6 +74,12 @@ export function enchantCosts(catalog: RecipeCatalog, quotes: CraftQuotes): Encha
 export interface CraftQuote {
   price: number;
   quantity: number;
+  /** Lowest bid-only listing price when separate bid-only auctions exist. */
+  bidMinPrice?: number;
+  /** Total quantity listed as bid-only (no buyout). */
+  bidQty?: number;
+  /** Number of bid-only listings (no buyout). */
+  bidListings?: number;
   icon?: string;
   quality?: number;
   /** From the item catalog; used by the Money Makers view (disenchanting, names). */

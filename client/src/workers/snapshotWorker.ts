@@ -862,7 +862,7 @@ async function handleGetItemHistory(
         if (!variants.length) return;
         entry = { ...variants[0]!, ...sumMarketRows(variants) };
       }
-      if (!entry) return;
+      if (!entry || entry.minPrice <= 0) return;
       if (!byTimestamp.has(snapshot.timestamp)) {
         byTimestamp.set(snapshot.timestamp, {
           timestamp: snapshot.timestamp,
@@ -1098,7 +1098,7 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
         const market = snapshot.partitions[msg.partitionKey]?.factions[msg.faction] ?? {};
         const quotes: CraftQuotes = {};
         const nonEn = normalizeTooltipCacheLocale(msg.locale) !== 'en';
-        for (const { itemId, minPrice, totalQty, isPetCage } of Object.values(market)) {
+        for (const { itemId, minPrice, totalQty, bidMinPrice, bidQty, bidListings, isPetCage } of Object.values(market)) {
           if (isPetCage || minPrice <= 0 || totalQty <= 0) continue;
           const catItem = catalogItems[String(itemId)];
           const cachedMeta = getCachedWowheadTooltipMeta(itemId, msg.flavor, msg.locale);
@@ -1117,6 +1117,13 @@ workerScope.onmessage = (event: MessageEvent<WorkerRequest>) => {
           };
           quote.price = Math.min(quote.price, minPrice);
           quote.quantity += totalQty;
+          if (bidMinPrice && bidMinPrice > 0) {
+            quote.bidMinPrice = quote.bidMinPrice && quote.bidMinPrice > 0
+              ? Math.min(quote.bidMinPrice, bidMinPrice)
+              : bidMinPrice;
+            quote.bidQty = (quote.bidQty ?? 0) + (bidQty ?? 0);
+            quote.bidListings = (quote.bidListings ?? 0) + (bidListings ?? 0);
+          }
         }
         workerScope.postMessage({ reqId: msg.reqId, ok: true, type: msg.type, quotes });
       } else if (msg.type === 'GET_ITEM_HISTORY') {

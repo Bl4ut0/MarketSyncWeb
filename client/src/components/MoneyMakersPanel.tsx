@@ -306,6 +306,12 @@ export function MoneyMakersPanel({
           <div><dt>{costLabel(o.kind)}</dt><dd><Money value={o.cost} /></dd></div>
           <div><dt>{revenueLabel(o.kind)}</dt><dd><Money value={o.revenue} /></dd></div>
           {o.supply !== undefined && <div><dt>{t('INSIGHTS_COL_LISTED')}</dt><dd>{formatInt(o.supply, lang)}</dd></div>}
+          {o.bidMinPrice !== undefined && o.bidMinPrice > 0 && (
+            <div>
+              <dt>{t('AH_BID')}</dt>
+              <dd><Money value={o.bidMinPrice} />{o.bidQty ? ` (${formatInt(o.bidQty, lang)})` : ''}</dd>
+            </div>
+          )}
           {(() => {
             const stat = marketStats?.[o.itemId];
             const sales = describeSales(stat?.soldPerDay ?? null);

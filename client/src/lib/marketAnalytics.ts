@@ -132,7 +132,7 @@ export function indexMarketObservations(
   const exact: MarketObservations['exact'] = Object.create(null);
   const grouped: MarketObservations['grouped'] = Object.create(null);
   for (const entry of Object.values(entries)) {
-    exact[entry.itemKey] = [entry.minPrice, entry.totalQty];
+    if (entry.minPrice > 0) exact[entry.itemKey] = [entry.minPrice, entry.totalQty];
     if (entry.isPetCage || !entry.suffixId) continue;
     const key = String(entry.itemId);
     const group = grouped[key] ??= [Number.POSITIVE_INFINITY, 0];

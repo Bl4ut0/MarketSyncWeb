@@ -658,7 +658,7 @@ function renderMoneyMakersView(container) {
       <img class="d-ico" src="${ico}" alt="" />
       <div class="deal-mid">
         <div class="deal-name" style="color:${QUALITY_COLOR[d.quality ?? 1]}">${itemName}</div>
-        <div class="deal-meta">${t("DEAL_MONEY_META", { kind: kindLbl, cost: formatMoneyText(d.cost) })}${d.supply ? ` · ${t("DEAL_LISTED", { count: formatInt(d.supply) })}` : ""}</div>
+        <div class="deal-meta">${t("DEAL_MONEY_META", { kind: kindLbl, cost: formatMoneyText(d.cost) })}${d.supply ? ` · ${t("DEAL_LISTED", { count: formatInt(d.supply) })}` : ""}${d.bidMinPrice > 0 ? ` · ${t("AH_BID")}: ${formatMoneyText(d.bidMinPrice)}` : ""}</div>
       </div>
       <div class="deal-right">
         <div>${formatMoneyHTML(d.profit, true, true)}</div>

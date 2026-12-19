@@ -48,6 +48,10 @@ export interface PriceBucket {
   maxPrice: number;
   totalQty: number;
   listings: number;
+  bidMinPrice?: number;
+  bidMaxPrice?: number;
+  bidQty?: number;
+  bidListings?: number;
   time: number;
 }
 
@@ -145,6 +149,10 @@ export interface NormalizedAuctionEntry {
   maxPrice: number;
   totalQty: number;
   listings: number;
+  bidMinPrice?: number;
+  bidMaxPrice?: number;
+  bidQty?: number;
+  bidListings?: number;
   time: number;
 }
 

@@ -64,7 +64,7 @@ export function renderAuctionHouseMoney() {
 
 export function populateBidInputsFromItem(item) {
   if (!item) return;
-  const minVal = item.minPrice ?? item.bid ?? 0;
+  const minVal = (item.minPrice > 0 ? item.minPrice : 0) || item.bidMinPrice || item.bid || 0;
   const { g, s, c } = splitCopper(minVal);
   document.getElementById("bidGoldInput").value = String(g);
   document.getElementById("bidSilverInput").value = String(s).padStart(2, "0");
