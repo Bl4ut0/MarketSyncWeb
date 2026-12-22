@@ -1,0 +1,356 @@
+/* Strictly scoped styles for DesignVersion 2 (/dv2). Zero rules leak into / (v1). */
+
+.ms-dv2-root {
+  min-height: 100vh;
+  background: var(--bg, #0b0f17);
+  color: var(--text, #e8edf7);
+  font-family: inherit;
+  padding-bottom: 48px;
+}
+
+.ms-dv2-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: rgba(11, 15, 23, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ms-dv2-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ms-dv2-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 1rem;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ms-dv2-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(77, 163, 255, 0.18);
+  color: #7cc0ff;
+  border: 1px solid rgba(77, 163, 255, 0.35);
+}
+
+.ms-dv2-badge.is-warn {
+  background: rgba(255, 191, 71, 0.16);
+  color: #ffd166;
+  border-color: rgba(255, 191, 71, 0.35);
+}
+
+.ms-dv2-badge.is-ok {
+  background: rgba(46, 204, 113, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(46, 204, 113, 0.35);
+}
+
+.ms-dv2-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ms-dv2-switch-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(232, 237, 247, 0.75);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ms-dv2-switch-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ms-dv2-switch-link.is-active {
+  background: rgba(77, 163, 255, 0.22);
+  color: #fff;
+}
+
+.ms-dv2-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-dv2-select,
+.ms-dv2-input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #eef3fb;
+  font-size: 0.82rem;
+}
+
+.ms-dv2-select option {
+  background: #141a26;
+  color: #eef3fb;
+}
+
+.ms-dv2-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef3fb;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.ms-dv2-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ms-dv2-btn.is-active {
+  background: rgba(77, 163, 255, 0.24);
+  border-color: rgba(77, 163, 255, 0.5);
+  color: #fff;
+}
+
+.ms-dv2-btn.is-bnet {
+  background: #0074e0;
+  border-color: #1f8fff;
+  color: #fff;
+}
+
+.ms-dv2-main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 20px 0;
+}
+
+.ms-dv2-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ms-dv2-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-dv2-status {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(77, 163, 255, 0.1);
+  border: 1px solid rgba(77, 163, 255, 0.25);
+  color: #c8e1ff;
+  font-size: 0.82rem;
+}
+
+.ms-dv2-status.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fecaca;
+}
+
+.ms-dv2-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ms-dv2-widget {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 12px;
+  background: rgba(20, 26, 38, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.ms-dv2-widget-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ms-dv2-widget-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f4f7fc;
+}
+
+.ms-dv2-widget-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ms-dv2-widget-body {
+  padding: 14px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.ms-dv2-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.ms-dv2-kpi {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ms-dv2-kpi-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(232, 237, 247, 0.62);
+}
+
+.ms-dv2-kpi-value {
+  margin-top: 4px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.ms-dv2-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.ms-dv2-table th,
+.ms-dv2-table td {
+  text-align: left;
+  padding: 7px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.ms-dv2-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(232, 237, 247, 0.6);
+}
+
+.ms-dv2-table td.is-num,
+.ms-dv2-table th.is-num {
+  text-align: right;
+}
+
+.ms-dv2-muted {
+  color: rgba(232, 237, 247, 0.62);
+  font-size: 0.82rem;
+}
+
+.ms-dv2-json-modal {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 21, 31, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ms-dv2-textarea {
+  width: 100%;
+  min-height: 180px;
+  padding: 10px;
+  margin-top: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #090d14;
+  color: #dbeafe;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  box-sizing: border-box;
+}
+
+.ms-dv2-empty {
+  padding: 18px;
+  text-align: center;
+  color: rgba(232, 237, 247, 0.65);
+  font-size: 0.84rem;
+}
+
+/* Mobile parity: single-column stack at <= 900px (tested down to ~390px). */
+@media (max-width: 900px) {
+  .ms-dv2-header {
+    padding: 10px 12px;
+  }
+
+  .ms-dv2-main {
+    padding: 12px 12px 0;
+  }
+
+  .ms-dv2-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ms-dv2-widget {
+    grid-column: 1 / -1 !important;
+  }
+
+  .ms-dv2-hide-mobile {
+    display: none !important;
+  }
+}

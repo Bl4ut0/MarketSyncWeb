@@ -3,9 +3,11 @@ import type { FactionPartition, FlavorId } from '@marketsync/shared';
 
 // Deep links for the web app and the MarketSync addon.
 //
-//   /ah/<flavor>/<ruleset>/<faction>[/<date>[/<hour>]]
-//   /analytics/<flavor>/<ruleset>/<faction>[/<date>[/<hour>]]
-//   /item/<flavor>/<ruleset>/<faction>/<itemKey>[/<date>[/<hour>]][/details]
+//   [/dv2]/ah/<flavor>/<ruleset>/<faction>[/<date>[/<hour>]]
+//   [/dv2]/analytics/<flavor>/<ruleset>/<faction>[/<date>[/<hour>]]
+//   [/dv2]/item/<flavor>/<ruleset>/<faction>/<itemKey>[/<date>[/<hour>]][/details]
+//
+//   dv2      optional Design V2 prefix (sets basePath: '/dv2' on parsed routes)
 //
 //   flavor   forever | classicEra | anniversary | classic | retail
 //   ruleset  pvp | normal | roleplay | roleplaypvp | hardcore, or a connected-realm slug
@@ -30,6 +32,7 @@ export interface DeepLinkRoute {
   date?: string;
   hour?: string;
   details?: boolean;
+  basePath?: '/dv2';
 }
 
 const ACTIONS: readonly DeepLinkAction[] = ['ah', 'analytics', 'item'];
@@ -58,6 +61,10 @@ export function isValidDeepLinkDate(value: string): boolean {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
+export function isDv2Path(pathname: string): boolean {
+  return pathname.split('/').filter(Boolean)[0] === 'dv2';
+}
+
 export function parseDeepLink(pathname: string): DeepLinkRoute | null {
   const segments = pathname.split('/').filter(Boolean).map((part) => {
     try {
@@ -66,8 +73,14 @@ export function parseDeepLink(pathname: string): DeepLinkRoute | null {
       return null;
     }
   });
-  if (segments.length < 4 || segments.some((part) => part === null)) return null;
-  const [action, flavor, ruleset, factionSegment, ...rest] = segments as [string, string, string, string, ...string[]];
+  let basePath: '/dv2' | undefined;
+  let routeSegments = segments;
+  if (segments[0] === 'dv2') {
+    basePath = '/dv2';
+    routeSegments = segments.slice(1);
+  }
+  if (routeSegments.length < 4 || routeSegments.some((part) => part === null)) return null;
+  const [action, flavor, ruleset, factionSegment, ...rest] = routeSegments as [string, string, string, string, ...string[]];
 
   if (!ACTIONS.includes(action as DeepLinkAction)) return null;
   if (!isFlavorId(flavor)) return null;
@@ -80,6 +93,7 @@ export function parseDeepLink(pathname: string): DeepLinkRoute | null {
     flavor,
     ruleset: ruleset.toLowerCase(),
     faction,
+    ...(basePath ? { basePath } : {}),
   };
 
   let tail = rest;
@@ -120,7 +134,8 @@ export function buildDeepLink(route: DeepLinkRoute): string {
   if (route.action === 'item' && route.details) {
     parts.push('details');
   }
-  return '/' + parts.map((part) => encodeURIComponent(part).replace(/%3A/gi, ':')).join('/');
+  const prefix = route.basePath === '/dv2' ? '/dv2' : '';
+  return prefix + '/' + parts.map((part) => encodeURIComponent(part).replace(/%3A/gi, ':')).join('/');
 }
 
 // Snapshot block path for a deep-linked date and hour, as listed in the dataset index.

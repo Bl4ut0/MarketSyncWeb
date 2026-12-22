@@ -13,6 +13,10 @@ import {
   type RetentionBucket,
 } from './retention/captureRetention.js';
 import {
+  retireAnalyticsReports,
+  type AnalyticsRetentionBucket,
+} from './retention/analyticsRetention.js';
+import {
   createEmailAdapterFromEnv,
   resolvePublicBaseUrl,
 } from './notifications/provider.js';
@@ -40,9 +44,11 @@ export interface WorkerEnv {
   MARKETSYNC_ADMIN_BATTLETAGS?: string;
   ASSETS?: CfFetcher;
   /** R2 bucket with the datasets (binding added in wrangler.jsonc once the bucket exists). */
-  DATA_BUCKET?: RetentionBucket;
+  DATA_BUCKET?: RetentionBucket & Partial<Pick<AnalyticsRetentionBucket, 'list'>>;
   /** Set to "1" to log what the capture retention cron would delete without deleting it. */
   RETENTION_DRY_RUN?: string;
+  /** Set to "0" explicitly to enable deleting old unreferenced datasets/analytics/v2/ reports. Defaults to dry-run. */
+  ANALYTICS_RETENTION_DRY_RUN?: string;
   /** Per-IP limit for keyless /api/v1 calls (ratelimits binding in wrangler.jsonc). */
   RL_PUBLIC?: RateLimiter;
   /** Per-key limit for /api/v1 calls with an API key. */
@@ -174,6 +180,23 @@ async function runCaptureRetention(env: WorkerEnv): Promise<void> {
   console.log(
     `[retention] ${result.dryRun ? 'dry run, ' : ''}${result.retired} captures retired, ${result.indexesRewritten} indexes rewritten`,
   );
+
+  // Daily 72h analytics report cleanup (strictly datasets/analytics/v2/, dry-run unless explicitly set to "0").
+  if (typeof env.DATA_BUCKET.list === 'function') {
+    try {
+      const analyticsResult = await retireAnalyticsReports(env.DATA_BUCKET as AnalyticsRetentionBucket, {
+        dryRun: env.ANALYTICS_RETENTION_DRY_RUN !== '0',
+        log: (message) => console.log(message),
+      });
+      if (analyticsResult.abortedReason) {
+        console.error(`[analytics-retention] aborted: ${analyticsResult.abortedReason}`);
+      }
+    } catch (err) {
+      console.error('Scheduled analytics report retention failed:', err);
+    }
+  } else {
+    console.log('[analytics-retention] skipped: DATA_BUCKET.list is unavailable');
+  }
 }
 
 function parseCookie(cookieHeader: string | null, name: string): string | null {

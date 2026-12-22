@@ -83,14 +83,37 @@ export function baseItemName(row: EnrichedAuctionRow): string {
 }
 
 export function sumMarketRows(rows: NormalizedAuctionEntry[]) {
-  const totals = { minPrice: Infinity, maxPrice: 0, totalQty: 0, listings: 0 };
+  let minPrice = Infinity;
+  let maxPrice = 0;
+  let totalQty = 0;
+  let listings = 0;
+  let bidMinPrice = Infinity;
+  let bidMaxPrice = 0;
+  let bidQty = 0;
+  let bidListings = 0;
   for (const row of rows) {
-    totals.minPrice = Math.min(totals.minPrice, row.minPrice);
-    totals.maxPrice = Math.max(totals.maxPrice, row.maxPrice);
-    totals.totalQty += row.totalQty;
-    totals.listings += row.listings;
+    if (row.minPrice > 0) {
+      minPrice = Math.min(minPrice, row.minPrice);
+      maxPrice = Math.max(maxPrice, row.maxPrice);
+      totalQty += row.totalQty;
+      listings += row.listings;
+    }
+    if (row.bidMinPrice && row.bidMinPrice > 0) {
+      bidMinPrice = Math.min(bidMinPrice, row.bidMinPrice);
+      bidMaxPrice = Math.max(bidMaxPrice, row.bidMaxPrice ?? row.bidMinPrice);
+      bidQty += row.bidQty ?? 0;
+      bidListings += row.bidListings ?? 0;
+    }
   }
-  return totals;
+  return {
+    minPrice: Number.isFinite(minPrice) ? minPrice : 0,
+    maxPrice,
+    totalQty,
+    listings,
+    ...(Number.isFinite(bidMinPrice)
+      ? { bidMinPrice, bidMaxPrice, bidQty, bidListings }
+      : {}),
+  };
 }
 
 export function groupAuctionVariants(rows: EnrichedAuctionRow[]): EnrichedAuctionRow[] {

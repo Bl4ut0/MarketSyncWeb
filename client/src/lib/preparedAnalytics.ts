@@ -166,6 +166,41 @@ function reportPath(block: DatasetBlockMeta, partition: string, faction: string,
   return `${root}/analytics/v2/${block.flavor}/${block.analytics?.revision}/${partition}/${faction}/${hours}.json`;
 }
 
+function reportEndpointUrl(block: DatasetBlockMeta, partition: string, faction: string, hours: HistoryHours) {
+  const params = new URLSearchParams({
+    flavor: block.flavor,
+    region: block.region ?? 'us',
+    revision: block.analytics?.revision ?? '',
+    partition,
+    faction,
+    hours: String(hours),
+  });
+  return `/api/analytics/report?${params.toString()}`;
+}
+
+function sendAnalyticsTelemetry(event: 'hit' | 'miss' | 'fallback', blockTimestamp?: number) {
+  try {
+    const ageSeconds = typeof blockTimestamp === 'number' && blockTimestamp > 0
+      ? Math.max(0, Math.round(Date.now() / 1000 - blockTimestamp))
+      : undefined;
+    const payload = JSON.stringify(ageSeconds !== undefined ? { event, ageSeconds } : { event });
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      navigator.sendBeacon('/api/analytics/telemetry', new Blob([payload], { type: 'application/json' }));
+      return;
+    }
+    if (typeof fetch === 'function') {
+      void fetch('/api/analytics/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => undefined);
+    }
+  } catch {
+    // Telemetry must never break analytics loading.
+  }
+}
+
 export function getCachedAnalytics(
   block: DatasetBlockMeta, partition: string, faction: string, hours: HistoryHours, category: string,
 ): MarketAnalyticsPayload | null {
@@ -202,14 +237,21 @@ export async function loadPreparedAnalytics(
     let report = recentReports.get(path);
     if (!report) {
       const timeout = AbortSignal.timeout(5000);
-      const response = await fetch(`/api/datasets/snapshot?path=${encodeURIComponent(path)}`, {
+      const response = await fetch(reportEndpointUrl(block, partition, faction, hours), {
         signal: AbortSignal.any([signal, timeout]),
       });
-      if (!response.ok) return null;
+      if (!response.ok) {
+        sendAnalyticsTelemetry(response.status === 404 ? 'miss' : 'fallback', block.timestamp);
+        return null;
+      }
       report = await response.json() as PreparedAnalyticsReport;
+      sendAnalyticsTelemetry('hit', block.timestamp);
     }
     signal.throwIfAborted();
-    if (report?.timestamp !== block.timestamp) return null;
+    if (report?.timestamp !== block.timestamp) {
+      sendAnalyticsTelemetry('fallback', block.timestamp);
+      return null;
+    }
     const payload = unpackAnalyticsView(report, category);
     recentReports.delete(path);
     recentReports.set(path, report);
@@ -220,6 +262,7 @@ export async function loadPreparedAnalytics(
     return payload;
   } catch {
     signal.throwIfAborted();
+    sendAnalyticsTelemetry('fallback', block.timestamp);
     return null;
   }
 }

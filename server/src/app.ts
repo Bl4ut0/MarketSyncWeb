@@ -2,6 +2,7 @@ import { Hono, type Context, type Next } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
 import { registerPriceApi, type PriceApiDeps } from './api/priceApi.js';
+import { registerAnalyticsApi } from './api/analyticsApi.js';
 import {
   ANNOUNCEMENT_CATEGORIES,
   CANONICAL_FACTIONS,
@@ -311,6 +312,13 @@ export function createApp(options: CreateAppOptions): Hono {
       if (c.req.method === 'OPTIONS') {
         return c.body(null, 204);
       }
+      if (
+        !c.req.path.startsWith('/api/v1/') &&
+        c.req.method !== 'GET' &&
+        c.req.method !== 'HEAD'
+      ) {
+        return c.json({ error: 'forbidden_origin' }, 403);
+      }
       return next();
     }
     return corsHandler(c, next);
@@ -376,6 +384,17 @@ export function createApp(options: CreateAppOptions): Hono {
 
   // Item price API (/api/v1). Off unless the host passes priceApi deps.
   if (options.priceApi) registerPriceApi(app, options.priceApi);
+
+  // Dedicated prepared-analytics endpoint + aggregate hit/miss/fallback counters.
+  // Keeps `/api/datasets/snapshot` working unchanged for older clients.
+  registerAnalyticsApi(app, (requestUrl) => ({
+    dataBaseUrl,
+    dataBucket: options.dataBucket,
+    fetchImpl: options.fetchImpl,
+    edgeCache: options.edgeCache,
+    executionCtx: options.executionCtx,
+    requestUrl,
+  }));
 
   app.get('/api/datasets/index.json', (c) => {
     return proxyDatasetIndex({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockPathForRoute, buildDeepLink, parseDeepLink } from '../src/lib/deepLink.js';
+import { blockPathForRoute, buildDeepLink, isDv2Path, parseDeepLink } from '../src/lib/deepLink.js';
 import { initialHomeFaction, resolveMarket } from '../src/lib/marketSelection.js';
 
 describe('deep links', () => {
@@ -94,5 +94,53 @@ describe('deep links', () => {
     expect(parseDeepLink('/ah/forever/pvp/horde/details')).toBeNull();
     expect(parseDeepLink('/analytics/forever/pvp/horde/details')).toBeNull();
     expect(parseDeepLink('/item/forever/pvp/horde/252594/details/extra')).toBeNull();
+  });
+
+  it('detects /dv2 paths without matching unrelated prefixes', () => {
+    expect(isDv2Path('/dv2')).toBe(true);
+    expect(isDv2Path('/dv2/')).toBe(true);
+    expect(isDv2Path('/dv2/ah/forever/pvp/alliance')).toBe(true);
+    expect(isDv2Path('/dv2/item/forever/pvp/horde/252594/details')).toBe(true);
+    expect(isDv2Path('/dv2-preview')).toBe(false);
+    expect(isDv2Path('/ah/forever/pvp/alliance')).toBe(false);
+    expect(isDv2Path('/')).toBe(false);
+    expect(isDv2Path('')).toBe(false);
+  });
+
+  it('parses and builds /dv2 deep links while keeping v1 URLs unchanged', () => {
+    expect(parseDeepLink('/dv2')).toBeNull();
+    expect(parseDeepLink('/dv2/')).toBeNull();
+    expect(parseDeepLink('/dv2/dv2/ah/forever/pvp/alliance')).toBeNull();
+
+    const ahRoute = parseDeepLink('/dv2/ah/forever/pvp/alliance');
+    expect(ahRoute).toEqual({
+      action: 'ah', flavor: 'forever', ruleset: 'pvp', faction: 'Alliance', basePath: '/dv2',
+    });
+    expect(buildDeepLink(ahRoute!)).toBe('/dv2/ah/forever/pvp/alliance');
+
+    const analyticsRoute = parseDeepLink('/dv2/analytics/forever/normal/neutral/2026-11-24/09');
+    expect(analyticsRoute).toEqual({
+      action: 'analytics', flavor: 'forever', ruleset: 'normal', faction: 'Neutral',
+      date: '2026-11-24', hour: '09', basePath: '/dv2',
+    });
+    expect(buildDeepLink(analyticsRoute!)).toBe('/dv2/analytics/forever/normal/neutral/2026-11-24/09');
+    expect(blockPathForRoute(analyticsRoute!)).toBe('datasets/forever/2026-11-24/09-00.json');
+
+    const itemDetailsRoute = parseDeepLink('/dv2/item/forever/pvp/horde/19999:832/2026-11-25/17/details');
+    expect(itemDetailsRoute).toEqual({
+      action: 'item', flavor: 'forever', ruleset: 'pvp', faction: 'Horde',
+      itemKey: '19999:832', date: '2026-11-25', hour: '17', details: true, basePath: '/dv2',
+    });
+    expect(buildDeepLink(itemDetailsRoute!)).toBe('/dv2/item/forever/pvp/horde/19999:832/2026-11-25/17/details');
+
+    // v1 routes stay unchanged and omit basePath
+    const v1Route = parseDeepLink('/item/forever/pvp/horde/252594/details');
+    expect(v1Route).toEqual({
+      action: 'item', flavor: 'forever', ruleset: 'pvp', faction: 'Horde',
+      itemKey: '252594', details: true,
+    });
+    expect('basePath' in v1Route!).toBe(false);
+    expect(buildDeepLink(v1Route!)).toBe('/item/forever/pvp/horde/252594/details');
+    expect(buildDeepLink({ ...v1Route!, basePath: '/dv2' })).toBe('/dv2/item/forever/pvp/horde/252594/details');
   });
 });

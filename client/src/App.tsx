@@ -1938,6 +1938,13 @@ export function App() {
           toolsSlot={
             <>
               <LanguageSelect onSelectPreference={handleSelectLanguagePreference} />
+              <a
+                href="/dv2"
+                className="ms-btn ms-btn-ghost ms-btn-xs"
+                data-testid="dv2-studio-link"
+              >
+                DV2
+              </a>
               {auth.authenticated && auth.user ? (
                 <>
                   <span className="ms-user-pill" data-testid="user-battletag">{auth.user.battletag}</span>
@@ -2071,6 +2078,13 @@ export function App() {
                 )}
               </div>
               <div className="ms-auth-bar">
+                <a
+                  href="/dv2"
+                  className="ms-btn ms-btn-ghost ms-btn-xs"
+                  data-testid="dv2-studio-link"
+                >
+                  DV2
+                </a>
                 <a
                   href="/azerothexperience/"
                   className="ms-btn ms-btn-ghost ms-btn-xs"

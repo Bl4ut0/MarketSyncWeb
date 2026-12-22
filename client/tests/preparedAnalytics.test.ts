@@ -45,8 +45,9 @@ it('loads a full report for each faction and switches sectors from the cached re
   }
   const fetch = vi.fn(async (input: string) => {
     const url = new URL(input, 'https://marketsync.test');
-    const path = url.searchParams.get('path')!.split('/');
-    return Response.json(reports.get(path.at(-2)));
+    if (url.pathname === '/api/analytics/telemetry') return new Response(null, { status: 204 });
+    const faction = url.searchParams.get('faction')!;
+    return Response.json(reports.get(faction));
   });
   vi.stubGlobal('fetch', fetch);
   const signal = new AbortController().signal;
@@ -59,8 +60,10 @@ it('loads a full report for each faction and switches sectors from the cached re
     expect(trade?.blockMapByGold.map(({ row }) => row.itemKey)).toEqual(['12360']);
     expect(trade?.macro.uniqueItems).toBe(1);
   }
-  expect(fetch).toHaveBeenCalledTimes(3);
-  expect(String(fetch.mock.calls[0]![0])).toContain(encodeURIComponent(
-    `datasets/analytics/v2/forever/${manifest.revision}/pvp/Alliance/24.json`,
-  ));
+  const reportCalls = fetch.mock.calls.filter(([input]) => String(input).startsWith('/api/analytics/report?'));
+  expect(reportCalls).toHaveLength(3);
+  expect(String(reportCalls[0]![0])).toContain(`revision=${manifest.revision}`);
+  expect(String(reportCalls[0]![0])).toContain('partition=pvp');
+  expect(String(reportCalls[0]![0])).toContain('faction=Alliance');
+  expect(String(reportCalls[0]![0])).toContain('hours=24');
 });
