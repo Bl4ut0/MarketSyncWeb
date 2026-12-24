@@ -11,6 +11,10 @@ export const DV2_MAX_LAYOUT_BYTES = 8192;
 export const DV2_MAX_TITLE_LENGTH = 80;
 export const DV2_MAX_ID_LENGTH = 64;
 export const DV2_MAX_FILTER_DEPTH = 12;
+export const DV2_GRID_COLUMNS = 12;
+export const DV2_MIN_COL_SPAN = 3;
+export const DV2_MIN_ROW_SPAN = 2;
+export const DV2_MAX_ROW_SPAN = 10;
 
 export const DV2_WIDGET_TYPES = [
   'kpi-summary',
@@ -19,6 +23,11 @@ export const DV2_WIDGET_TYPES = [
   'money-makers',
   'craft-profit',
   'bid-watch',
+  'price-chart',
+  'item-stat',
+  'watchlist',
+  'shopping-list',
+  'note',
   'custom-transform',
 ] as const;
 
@@ -148,8 +157,8 @@ function validateWidget(raw: unknown, index: number, seenIds: Set<string>): { ok
   if (typeof colSpan !== 'number' || !Number.isInteger(colSpan) || colSpan < 1 || colSpan > 12) {
     return { ok: false, error: `widgets[${index}].colSpan must be an integer between 1 and 12` };
   }
-  if (rowSpan !== undefined && (typeof rowSpan !== 'number' || !Number.isInteger(rowSpan) || rowSpan < 1 || rowSpan > 6)) {
-    return { ok: false, error: `widgets[${index}].rowSpan must be an integer between 1 and 6` };
+  if (rowSpan !== undefined && (typeof rowSpan !== 'number' || !Number.isInteger(rowSpan) || rowSpan < 1 || rowSpan > DV2_MAX_ROW_SPAN)) {
+    return { ok: false, error: `widgets[${index}].rowSpan must be an integer between 1 and ${DV2_MAX_ROW_SPAN}` };
   }
 
   const widget: Dv2WidgetConfig = {
@@ -250,10 +259,11 @@ export const DEFAULT_DV2_PRESETS: Readonly<Record<'overview' | 'flipper' | 'craf
     title: 'Market Overview',
     updatedAt: 0,
     widgets: [
-      { id: 'overview-kpi', type: 'kpi-summary', title: 'Market Pulse', colSpan: 12, rowSpan: 1 },
-      { id: 'overview-analytics', type: 'market-analytics', title: 'Market Analytics', colSpan: 7, rowSpan: 3 },
-      { id: 'overview-movers', type: 'money-makers', title: 'Top Money Makers', colSpan: 5, rowSpan: 3 },
-      { id: 'overview-auctions', type: 'auction-table', title: 'Auction Listings', colSpan: 12, rowSpan: 4 },
+      { id: 'ov-kpi', type: 'kpi-summary', title: 'kpi-summary', colSpan: 12, rowSpan: 2 },
+      { id: 'ov-deals', type: 'money-makers', title: 'money-makers', colSpan: 5, rowSpan: 5 },
+      { id: 'ov-chart', type: 'price-chart', title: 'price-chart', colSpan: 7, rowSpan: 5 },
+      { id: 'ov-table', type: 'auction-table', title: 'auction-table', colSpan: 8, rowSpan: 6 },
+      { id: 'ov-watch', type: 'watchlist', title: 'watchlist', colSpan: 4, rowSpan: 6 },
     ],
   },
   flipper: {
@@ -262,17 +272,10 @@ export const DEFAULT_DV2_PRESETS: Readonly<Record<'overview' | 'flipper' | 'craf
     title: 'Flipper Desk',
     updatedAt: 0,
     widgets: [
-      { id: 'flipper-kpi', type: 'kpi-summary', title: 'Arbitrage KPIs', colSpan: 12, rowSpan: 1 },
-      {
-        id: 'flipper-makers',
-        type: 'money-makers',
-        title: 'Best Flips',
-        colSpan: 6,
-        rowSpan: 3,
-        filters: { buyOnly: true },
-      },
-      { id: 'flipper-bids', type: 'bid-watch', title: 'Bid-Only Watchlist', colSpan: 6, rowSpan: 3 },
-      { id: 'flipper-auctions', type: 'auction-table', title: 'Target Auctions', colSpan: 12, rowSpan: 4 },
+      { id: 'fl-deals', type: 'money-makers', title: 'money-makers', colSpan: 6, rowSpan: 6 },
+      { id: 'fl-risers', type: 'market-analytics', title: 'market-analytics', colSpan: 6, rowSpan: 6 },
+      { id: 'fl-bids', type: 'bid-watch', title: 'bid-watch', colSpan: 6, rowSpan: 5 },
+      { id: 'fl-watch', type: 'watchlist', title: 'watchlist', colSpan: 6, rowSpan: 5 },
     ],
   },
   crafter: {
@@ -281,13 +284,31 @@ export const DEFAULT_DV2_PRESETS: Readonly<Record<'overview' | 'flipper' | 'craf
     title: 'Crafter Bench',
     updatedAt: 0,
     widgets: [
-      { id: 'crafter-kpi', type: 'kpi-summary', title: 'Crafting Snapshot', colSpan: 12, rowSpan: 1 },
-      { id: 'crafter-profit', type: 'craft-profit', title: 'Profitable Crafts', colSpan: 8, rowSpan: 4 },
-      { id: 'crafter-bids', type: 'bid-watch', title: 'Material Bids', colSpan: 4, rowSpan: 4 },
-      { id: 'crafter-auctions', type: 'auction-table', title: 'Reagent Market', colSpan: 12, rowSpan: 3 },
+      { id: 'cr-craft', type: 'craft-profit', title: 'craft-profit', colSpan: 12, rowSpan: 8 },
+      { id: 'cr-list', type: 'shopping-list', title: 'shopping-list', colSpan: 4, rowSpan: 5 },
+      { id: 'cr-mats', type: 'auction-table', title: 'auction-table', colSpan: 8, rowSpan: 5, filters: { category: 'trade-goods' } },
     ],
   },
 };
+
+export function clampSpan(colSpan: number, rowSpan: number): { colSpan: number; rowSpan: number } {
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
+  return {
+    colSpan: clamp(colSpan, DV2_MIN_COL_SPAN, DV2_GRID_COLUMNS),
+    rowSpan: clamp(rowSpan, DV2_MIN_ROW_SPAN, DV2_MAX_ROW_SPAN),
+  };
+}
+
+/** Moves the widget `id` to the position of `targetId`. Unknown ids leave the order unchanged. */
+export function reorderWidgets(widgets: readonly Dv2WidgetConfig[], id: string, targetId: string): Dv2WidgetConfig[] {
+  const next = [...widgets];
+  const from = next.findIndex((widget) => widget.id === id);
+  const to = next.findIndex((widget) => widget.id === targetId);
+  if (from < 0 || to < 0 || from === to) return next;
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved!);
+  return next;
+}
 
 function draftStorageKey(scopeKey: string): string {
   const safeScope = scopeKey.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'guest';

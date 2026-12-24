@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MarketSync DV2 mockup</title>
+<style>
+html,body{margin:0;background:transparent}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+#wrap{container-type:inline-size;font:13px/1.45 Inter,'Segoe UI',system-ui,sans-serif}
+#app{--bg:#09090b;--panel:#111114;--raise:#18181b;--line:#ffffff17;--text:#e4e4e7;--mute:#8b8b95;--acc:#6366f1;--up:#34d399;--down:#fb7185;
+ background:var(--bg);color:var(--text);height:820px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;position:relative}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:5px 10px}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc)}
+input,select{background:var(--raise);border:1px solid var(--line);border-radius:7px;padding:5px 8px;min-width:0}
+.on{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+.mute{color:var(--mute)}.up{color:var(--up)}.down{color:var(--down)}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.q1{color:#f4f4f5}.q2{color:#3ce63c}.q3{color:#4ea3ff}.q4{color:#c678ff}
+.g{color:#ffd24d}.s{color:#cfd6e0}.c{color:#df8b52}
+#flavors{display:flex;gap:4px;align-items:center;padding:6px 12px;background:#1b1b1f;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+#flavors b{color:#f4c95d;margin-right:10px;letter-spacing:.05em}
+#flavors button{background:none;border:0;text-transform:uppercase;font-weight:700;font-size:12px;letter-spacing:.05em;color:var(--mute);white-space:nowrap;display:flex;gap:6px;align-items:center}
+#flavors i{font-style:normal;width:18px;height:18px;border-radius:50%;border:2px solid var(--c);color:var(--c);display:grid;place-items:center;font-size:9px}
+#flavors button.sel{background:#175a8f;color:#fff}
+#flavors .tag{margin-left:auto;font-size:11px;color:var(--mute);white-space:nowrap;display:flex;gap:8px;align-items:center}
+#body{flex:1;display:flex;min-height:0;position:relative}
+#side{width:196px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:10px;gap:7px;overflow:auto}
+.logo{font-weight:800;font-size:15px;display:flex;gap:8px;align-items:center}
+.logo span{background:var(--acc);width:26px;height:26px;border-radius:7px;display:grid;place-items:center}
+#side nav{display:flex;flex-direction:column;gap:1px}
+#side nav button{background:none;border:0;text-align:left;color:var(--mute);padding:5px 9px}
+#side nav button.sel{background:var(--raise);color:#fff;box-shadow:inset 2px 0 var(--acc)}
+#side h4{margin:6px 0 2px 9px;font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+.seg{display:flex;gap:4px}.seg button{flex:1;padding:4px 8px}
+#foot{margin-top:auto;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+#main{flex:1;min-width:0;display:flex;flex-direction:column}
+#top{display:flex;gap:8px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line);flex:none}
+#top h1{font-size:15px;margin:0;white-space:nowrap}
+#top .r{margin-left:auto;display:flex;gap:8px;align-items:center;white-space:nowrap}
+#page{flex:1;overflow:auto;padding:12px 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.card h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.num{text-align:right}td{padding:5px 8px;border-bottom:1px solid var(--line)}
+tr[data-item]{cursor:pointer}tr[data-item]:hover,tr.picked{background:#6366f11f}
+.it{display:flex;gap:8px;align-items:center;min-width:0;font-weight:600}
+.ico{width:28px;height:28px;border-radius:5px;border:1px solid #ffffff33;flex:none;background:var(--raise) center/cover}
+.ico.big{width:48px;height:48px}
+.ah{display:flex;gap:12px;align-items:flex-start}
+#cats{width:142px;flex:none;display:flex;flex-direction:column;gap:1px}
+#cats button{background:none;border:0;display:flex;justify-content:space-between;color:var(--mute);padding:4px 8px}
+#cats button.sel{background:var(--raise);color:#fff}
+.tw{flex:1;min-width:0;overflow-x:auto}
+#drawer{width:300px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+#drawer>*{flex:none}
+.tip{background:#070c21;border:1px solid #8a8fa8;border-radius:5px;padding:9px 11px;font-size:12px;line-height:1.5;color:#fff}
+.tip .n{font-size:14px;font-weight:700}.tip .lr{display:flex;justify-content:space-between;gap:12px}.tip .e{color:#1eff00}.tip .y{color:#ffd100}
+.tip .ms{border-top:1px solid #ffffff2b;margin-top:6px;padding-top:5px}
+#hover{position:absolute;z-index:30;width:245px;pointer-events:none;display:none;box-shadow:0 10px 30px #000a}
+.heat{display:flex;flex-wrap:wrap;gap:4px}.heat div{flex:1 1 110px;border-radius:6px;padding:8px;min-height:54px;cursor:pointer;font-size:11px;color:#fff}
+#dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:70px;gap:10px}
+.mod{position:relative;display:flex;flex-direction:column;overflow:hidden}.mod>.b{flex:1;overflow:auto;min-height:0}
+.mod header{display:flex;justify-content:space-between;align-items:center}.mod header h3{margin:0 0 6px}
+.mod header[draggable=true]{cursor:move}
+.mod header button{padding:0 6px;background:none;border:0;color:var(--mute)}
+.grip{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#818cf8 50%)!important;border:0;border-radius:0;padding:0}
+#cmd{position:absolute;inset:0;background:#000b;z-index:40;display:none;justify-content:center;align-items:flex-start;padding:70px 16px}
+#cmd>div{width:100%;max-width:480px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+#cmd input{width:100%;margin-bottom:6px}
+#tabs{display:none}
+@container (max-width:1050px){
+ #side{width:150px;padding:8px}
+ #cats,.hide-md{display:none}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #drawer{position:absolute;right:0;top:0;bottom:0;z-index:20;box-shadow:-20px 0 40px #000c}
+}
+@container (max-width:560px){
+ #side{display:none}#tabs{display:flex;border-top:1px solid var(--line);background:var(--panel);flex:none}
+ #tabs button{flex:1;background:none;border:0;font-size:11px;color:var(--mute);padding:12px 2px}#tabs button.sel{color:#fff;box-shadow:inset 0 2px var(--acc);border-radius:0}
+ #flavors b,#flavors .note{display:none}
+ .g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}.hide-sm{display:none!important}#drawer{width:100%}
+ #dash{grid-template-columns:minmax(0,1fr)}#dash>.mod{grid-column:1!important}
+ .it span:last-child{white-space:normal}
+}
+</style></head><body>
+<div id="wrap"><div id="app">
+ <div id="flavors"></div>
+ <div id="body">
+  <aside id="side"></aside>
+  <div id="main"><div id="top"></div><div id="page"></div></div>
+  <div id="drawer" hidden></div>
+ </div>
+ <div id="tabs"></div>
+ <div id="cmd"><div><input id="q" placeholder="Jump to an item…" aria-label="Jump to an item"><div id="res"></div></div></div>
+ <div id="hover" class="tip"></div>
+</div></div>
+<script>
+const $=s=>document.querySelector(s);
+// Sample data for layout only. Prices in copper.
+const I=[
+['Shadoweave Mask',2,'Armor','inv_helmet_27',22002,200,84,11,-4.2,[31,29,30,27,26,24,22]],
+['Runecloth',1,'Trade Goods','inv_fabric_purplefire_01',1845,null,12840,412,2.1,[17,17,18,18,19,18,18]],
+['Thorium Bar',1,'Trade Goods','inv_ingot_07',6120,5400,3201,188,6.8,[52,54,55,58,57,60,61]],
+['Arcane Crystal',2,'Trade Goods','inv_misc_gem_crystal_01',214500,190000,96,41,-1.3,[23,22,22,21,22,22,21]],
+['Arcanite Bar',2,'Trade Goods','inv_misc_stonetablet_05',289900,null,72,33,11.4,[24,25,25,27,26,28,29]],
+['Black Lotus',2,'Trade Goods','inv_misc_herb_blacklotus',1189000,900000,14,12,3.0,[108,110,115,112,117,116,119]],
+['Major Healing Potion',1,'Consumables','inv_potion_54',9400,null,1530,96,0.4,[94,93,95,94,93,94,94]],
+['Flask of the Titans',1,'Consumables','inv_potion_62',1420000,1300000,9,8,-7.5,[168,160,158,151,150,146,142]],
+['Large Brilliant Shard',3,'Trade Goods','inv_enchant_shardbrilliantlarge',41000,35000,260,71,5.2,[36,37,38,37,39,40,41]],
+["Edgemaster's Handguards",4,'Armor','inv_gauntlets_26',8750000,6000000,2,2,-2.0,[910,905,900,890,884,880,875]],
+['Krol Blade',4,'Weapons','inv_sword_01',5400000,null,3,3,8.0,[480,490,488,500,510,525,540]],
+['Mooncloth',2,'Trade Goods','inv_fabric_moonrag_01',98000,null,44,19,1.1,[96,97,97,96,98,97,98]]
+].map((a,i)=>({i,n:a[0],q:a[1],cat:a[2],icon:a[3],p:a[4],bid:a[5],qty:a[6],l:a[7],ch:a[8],sp:a[9]}));
+const money=c=>{if(c==null)return'<span class="mute">—</span>';const g=Math.floor(c/1e4),s=Math.floor(c/100)%100,k=c%100;return(g?`${g.toLocaleString()}<span class="g">g</span> `:'')+(g||s?`${s}<span class="s">s</span> `:'')+`${k}<span class="c">c</span>`};
+const pct=v=>`<span class="${v<0?'down':'up'}">${v>0?'+':''}${v}%</span>`;
+const ico=(x,big)=>`<span class="ico${big?' big':''}" style="background-image:url(https://wow.zamimg.com/images/wow/icons/${big?'large':'medium'}/${x.icon}.jpg)"></span>`;
+const name=x=>`<span class="it">${ico(x)}<span class="q${x.q}">${x.n}</span></span>`;
+const spark=(a,w=70,h=20,fill)=>{const mn=Math.min(...a),mx=Math.max(...a),col=a[a.length-1]<a[0]?'#fb7185':'#34d399';const pts=a.map((v,i)=>`${(i*w/(a.length-1)).toFixed(1)},${(h-2-(v-mn)/((mx-mn)||1)*(h-4)).toFixed(1)}`).join(' ');return`<svg viewBox="0 0 ${w} ${h}" width="${fill?'100%':w}" height="${h}" preserveAspectRatio="none" aria-hidden="true">${fill?`<polygon points="0,${h} ${pts} ${w},${h}" fill="${col}22"/>`:''}<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`};
+const tip=x=>`<div class="n q${x.q}">${x.n}</div>`+(x.cat=='Armor'||x.cat=='Weapons'?`<div class="y">Item Level 42</div><div>Binds when equipped</div><div class="lr"><span>${x.cat=='Weapons'?'One-Hand':'Armor slot'}</span><span>${x.cat=='Weapons'?'Sword':'Cloth'}</span></div><div>${x.cat=='Weapons'?'80 - 149 Damage':'62 Armor'}</div><div>+12 Stamina</div><div>Requires Level 37</div><div class="e">Equip: Sample effect text.</div>`:`<div>${x.cat}</div><div>Max Stack: 20</div>`)+`<div>Sell Price: ${money(Math.round(x.p/30))}</div><div class="ms"><div class="y">MarketSync</div><div class="lr"><span>Lowest buyout</span><span>${money(x.p)}</span></div><div class="lr"><span>Lowest bid</span><span>${money(x.bid)}</span></div><div class="lr"><span>Listed</span><span>${x.qty.toLocaleString()}</span></div></div>`;
+
+const st={page:'ah',fl:1,cat:'All',q:'',sort:'listed',pick:0,range:'7d',edit:true,side:'Alliance',
+ mods:[['kpi',12,2],['movers',5,4],['chart',7,4],['flips',6,4],['watch',6,4]]};
+const PAGES=[['Market',[['ah','Auction House'],['item','Item'],['analytics','Analytics'],['prof','Professions']]],['My Space',[['lists','Lists & Alerts'],['dash','My Dashboard'],['market','Module Market'],['account','Account']]]];
+const FL=[['Retail','#f4c95d'],['Forever','#e4e4e7'],['Classic','#c8a15c'],['TBC','#5fd35f'],['Mists','#3fbf9f']];
+const TITLE=Object.fromEntries(PAGES.flatMap(g=>g[1]));
+const card=(h,b)=>`<section class="card">${h?`<h3>${h}</h3>`:''}${b}</section>`;
+const mini=(list,col)=>`<table>${list.map(x=>`<tr data-item="${x.i}" tabindex="0"><td>${name(x)}</td><td class="num">${col(x)}</td></tr>`).join('')}</table>`;
+const kpis=()=>[['Items listed','35,382','This market'],['Below usual price','214','Items right now'],['Best craft','Arcanite Bar','<span class="up">+11.4% margin</span>'],['Your alerts','3 triggered','Today']].map(k=>card(k[0],`<div style="font-size:18px;font-weight:700">${k[1]}</div><div class="mute">${k[2]}</div>`)).join('');
+const chart=(x,h=170)=>`<div class="row" style="justify-content:space-between"><span class="seg">${['24h','7d','30d'].map(r=>`<button data-range="${r}" class="${st.range==r?'on':''}">${r}</button>`).join('')}</span><span class="mute">lowest buyout</span></div><div style="margin-top:8px">${spark(st.range=='24h'?x.sp.slice(-4):st.range=='30d'?[...x.sp].reverse().concat(x.sp):x.sp,500,h,1)}</div>`;
+
+const V={
+ah(){const l=I.filter(x=>(st.cat=='All'||x.cat==st.cat)&&x.n.toLowerCase().includes(st.q.toLowerCase())).sort((a,b)=>st.sort=='price'?a.p-b.p:st.sort=='drop'?a.ch-b.ch:b.qty-a.qty);
+ const cats=[['All','35k'],['Weapons','803'],['Armor','3.9k'],['Consumables','799'],['Trade Goods','407'],['Recipes','742'],['Containers','53']];
+ return`<div class="row" style="margin-bottom:10px"><input id="f" placeholder="Search items…" aria-label="Search items" value="${st.q}" style="flex:1;max-width:260px"><select class="hide-sm" aria-label="Rarity"><option>All rarities</option><option>Uncommon+</option><option>Rare+</option></select><span class="row hide-sm" style="gap:4px"><input placeholder="Lvl" style="width:50px" aria-label="Minimum level">–<input placeholder="Lvl" style="width:50px" aria-label="Maximum level"></span><select id="sort" aria-label="Sort">${[['listed','Most listed'],['price','Lowest price'],['drop','Biggest drop']].map(o=>`<option value="${o[0]}" ${st.sort==o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>
+ <div class="ah"><div id="cats">${cats.map(c=>`<button data-cat="${c[0]}" class="${st.cat==c[0]?'sel':''}"><span>${c[0]}</span><span>${c[1]}</span></button>`).join('')}</div>
+ <div class="tw card" style="padding:0"><table><tr><th>Item</th><th class="num">Buyout</th><th class="num hide-md">Bid</th><th class="num hide-md">Listed</th><th class="num hide-sm">24h</th><th class="num hide-sm">7d trend *</th></tr>
+ ${l.map(x=>`<tr data-item="${x.i}" tabindex="0" class="${st.pick===x.i?'picked':''}"><td>${name(x)}</td><td class="num">${money(x.p)}</td><td class="num hide-md">${money(x.bid)}</td><td class="num hide-md">${x.qty.toLocaleString()}</td><td class="num hide-sm">${pct(x.ch)}</td><td class="num hide-sm">${spark(x.sp,56)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">No matching items.</td></tr>'}</table></div></div>
+ <p class="mute">* Needs daily price summaries that we don't build yet.</p>`},
+item(){const x=I[st.pick??0];return`<div class="row" style="margin-bottom:12px"><button data-go="ah">← Back</button>${ico(x,1)}<div><div class="q${x.q}" style="font-size:18px;font-weight:700">${x.n}</div><div class="mute">${x.cat} · scanned 8:06</div></div><span style="margin-left:auto;text-align:right"><div style="font-size:17px">${money(x.p)}</div>${pct(x.ch)} 24h</span><button>☆ Watch</button><button class="on">+ Alert</button></div>
+ <div class="grid g2"><div class="tip" style="align-self:start">${tip(x)}</div>${card('Price history',chart(x))}
+ ${card('Other markets',`<table><tr><td>Alliance</td><td class="num">${money(x.p)}</td></tr><tr><td>Horde</td><td class="num">${money(Math.round(x.p*1.12))}</td></tr><tr><td>Neutral (15% cut)</td><td class="num">${money(Math.round(x.p*1.3))}</td></tr></table>`)}
+ ${card('Best time to trade','<p style="margin:0">Buy: <b class="up">Tue 04:00–07:00</b><br>Sell: <b class="up">Sun 18:00–21:00</b><br><span class="mute">Vendor and disenchant values sit here too.</span></p>')}
+ ${card('Used in / made by',mini([I[4],I[11]],y=>money(y.p)))}${card('Estimated sales',`<div style="font-size:18px;font-weight:700">~${Math.round(x.qty/6)+1} a day</div><span class="mute">Estimate from listings that vanish between scans</span>`)}</div>`},
+analytics(){return`<div class="grid g4" style="margin-bottom:12px">${kpis()}</div>${card('Movers · 24h (click a tile)',`<div class="heat">${I.map(x=>`<div data-item="${x.i}" tabindex="0" style="background:${x.ch<0?'#7f1d3a':'#065f46'};flex-grow:${1+x.l/100}"><b>${x.n}</b><br>${x.ch>0?'+':''}${x.ch}%</div>`).join('')}</div>`)}
+ <div class="grid g2" style="margin-top:12px">${card('Money makers · under usual price',mini([I[7],I[0],I[9],I[3]],x=>'+'+money(Math.round(x.p*.14))))}${card('Biggest risers',mini([I[4],I[10],I[2],I[8]],x=>pct(x.ch)))}</div>`},
+prof(){return`<div class="row" style="margin-bottom:10px">${['Alchemy','Blacksmithing','Enchanting','Engineering','Leatherworking','Tailoring'].map((p,i)=>`<button class="${i?'':'on'}">${p}</button>`).join('')}</div>
+ <div class="grid g2">${[[I[4],[[I[2],1],[I[3],1]]],[I[11],[[I[1],2],[I[8],1]]],[I[7],[[I[5],1],[I[6],3]]],[I[0],[[I[1],8],[I[8],2]]]].map(([o,r])=>{const c=r.reduce((s,[x,n])=>s+x.p*n,0),net=Math.round(o.p*.95),p=net-c;return card('',`<div class="row" style="justify-content:space-between">${name(o)}<b class="${p<0?'down':'up'}">${p<0?'−':'+'}${money(Math.abs(p))}</b></div><table>${r.map(([x,n])=>`<tr data-item="${x.i}" tabindex="0"><td>${n}× <span class="q${x.q}">${x.n}</span></td><td class="num">${money(x.p*n)}</td></tr>`).join('')}<tr><td>Sale after 5% cut</td><td class="num">${money(net)}</td></tr></table><button style="margin-top:8px">+ Add materials to list</button>`)}).join('')}</div>`},
+lists(){return`<div class="grid g2">${card('Shopping list · Raid night',`<table>${[[I[6],20],[I[7],1],[I[1],60]].map(([x,n])=>`<tr data-item="${x.i}" tabindex="0"><td>${n}× ${x.n}</td><td class="num">${money(x.p*n)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="num"><b>${money(I[6].p*20+I[7].p+I[1].p*60)}</b></td></tr></table><div class="row" style="margin-top:8px"><button>+ New list</button><button>Copy for addon</button></div>`)}
+ ${card('Alert rules',`<table><tr><td>Arcanite Bar below 27g</td><td class="num up">on</td></tr><tr><td>Black Lotus above 130g</td><td class="num up">on</td></tr><tr><td>Runecloth quantity above 20,000</td><td class="num mute">off</td></tr></table><button class="on" style="margin-top:8px">+ New alert</button>`)}
+ ${card('Watched items',mini([I[0],I[5],I[9]],x=>spark(x.sp)))}${card('Recent notifications','<p style="margin:0">Arcanite Bar fell below your price.<br><span class="mute">08:06 · Alliance · PvP</span></p>')}</div>`},
+dash(){const M={kpi:['Market pulse',`<div class="grid g4">${kpis()}</div>`],movers:['Movers',mini(I.slice(0,8),x=>pct(x.ch))],chart:['Price chart · Arcanite Bar',chart(I[4],150)],flips:['Money makers',mini([I[7],I[0],I[9],I[3],I[10]],x=>'+'+money(Math.round(x.p*.14)))],watch:['Watched items',mini([I[0],I[5],I[9],I[2]],x=>spark(x.sp))],craft:['Craft profit',mini([I[4],I[11],I[7]],x=>pct(x.ch))],list:['Shopping list',mini([I[6],I[1]],x=>money(x.p))]};
+ return`<div class="row" style="margin-bottom:10px"><button data-edit class="${st.edit?'on':''}">${st.edit?'Done editing':'Edit layout'}</button>${st.edit?Object.keys(M).filter(k=>!st.mods.some(m=>m[0]==k)).map(k=>`<button data-add="${k}">+ ${M[k][0]}</button>`).join(''):''}<button data-go="market">Get more modules</button><span class="mute hide-sm">${st.edit?'Drag a corner to resize, a title to reorder.':''}</span></div>
+ <div id="dash">${st.mods.map(([k,w,h],i)=>`<section class="card mod" data-mod="${i}" style="grid-column:span ${w};grid-row:span ${h}"><header draggable="${st.edit}"><h3>${M[k][0]}</h3>${st.edit?`<button data-rm="${i}" aria-label="Remove ${M[k][0]}">✕</button>`:''}</header><div class="b">${M[k][1]}</div>${st.edit?`<button class="grip" data-grip="${i}" aria-label="Resize ${M[k][0]} (arrow keys)"></button>`:''}</section>`).join('')}</div>`},
+market(){return`<div class="row" style="margin-bottom:10px"><input placeholder="Search modules…" aria-label="Search modules"><button class="on">Built-in</button><button>Community (later)</button><button>My modules</button><button>{ } Create a module</button></div><div class="grid g3">${[['Movers','Biggest changes today','movers'],['Price chart','Any item, 24h to 30d','chart'],['Money makers','Under-priced listings','flips'],['Watched items','Your list with trends','watch'],['Craft profit','Best recipes right now','craft'],['Shopping list','Running total','list']].map((m,i)=>card(m[0],`${spark(I[i].sp,200,44,1)}<p class="mute">${m[1]}</p><button data-add="${m[2]}">Add to dashboard</button>`)).join('')}</div>
+ <p class="mute">Community modules calculate data that MarketSync draws itself, with no free-form web code. Admins review them.</p>`},
+account(){return`<div class="grid g2">${card('Battle.net','<p><b>Bl4ut0</b> <span class="up">● Connected</span></p><button>Log out</button>')}${card('Characters','<table><tr><td>Sample Mage · PvP · Alliance</td><td class="num">60</td></tr><tr><td>Sample Alt · Normal · Horde</td><td class="num">23</td></tr></table>')}${card('Preferences','<div class="row"><select aria-label="Language"><option>English</option><option>Deutsch</option></select><select aria-label="Region"><option>US</option><option>EU</option></select></div>')}${card('Saved layouts','<table><tr><td>My Dashboard</td><td class="num mute">synced</td></tr><tr><td>Flipper desk</td><td class="num mute">synced</td></tr></table>')}</div>`}
+};
+
+function render(){
+ const phone=$('#wrap').classList.contains('phone');
+ $('#flavors').innerHTML='<b>WOW</b>'+FL.map((f,i)=>`<button data-fl="${i}" class="${st.fl==i?'sel':''}"><i style="--c:${f[1]}">W</i>${f[0]}</button>`).join('')+`<span class="tag"><span class="note">Sample data</span><button data-phone>${phone?'Desktop view':'Phone view'}</button></span>`;
+ $('#side').innerHTML=`<div class="logo"><span>M</span>MarketSync</div><button data-cmd style="text-align:left" class="mute">Jump to… <span style="float:right">Ctrl K</span></button>
+ <select aria-label="Region"><option>US region</option><option>EU region</option></select><select aria-label="Ruleset"><option>PvP</option><option>Normal</option></select>
+ <div class="seg">${['Alliance','Horde','Neutral'].map(f=>`<button data-side="${f}" class="${st.side==f?'on':''}" title="${f}" aria-label="${f}">${f[0]}</button>`).join('')}</div>
+ ${PAGES.map(g=>`<nav><h4>${g[0]}</h4>${g[1].map(p=>`<button data-go="${p[0]}" class="${st.page==p[0]?'sel':''}">${p[1]}</button>`).join('')}</nav>`).join('')}
+ <div id="foot"><button style="color:#f4c95d;text-align:left">⚔ AzerothExperience ↗</button><button data-go="account" style="text-align:left"><b>Bl4ut0</b><br><span class="up" style="font-size:11px">Battle.net connected</span></button></div>`;
+ $('#top').innerHTML=`<h1>${TITLE[st.page]}</h1><span class="mute hide-sm">${FL[st.fl][0]} · ${st.side} · PvP</span><span class="r"><span class="mute hide-md">Last scan 8:06</span><button data-cmd>Search</button></span>`;
+ $('#page').innerHTML=V[st.page]();
+ $('#tabs').innerHTML=[['ah','Auctions'],['analytics','Analytics'],['prof','Crafting'],['lists','Lists'],['dash','Mine'],['account','Me']].map(p=>`<button data-go="${p[0]}" class="${st.page==p[0]?'sel':''}">${p[1]}</button>`).join('');
+ const d=$('#drawer'),x=I[st.pick];d.hidden=!(x&&st.page=='ah');
+ if(!d.hidden)d.innerHTML=`<div class="row" style="justify-content:space-between"><div class="row">${ico(x,1)}<div>${money(x.p)}<br>${pct(x.ch)}</div></div><button data-close aria-label="Close">✕</button></div><div class="tip">${tip(x)}</div><div class="card">${chart(x,80)}</div><div class="row"><button>☆ Watch</button><button>+ List</button><button>+ Alert</button></div><button class="on" data-go="item">Full item page →</button>`;
+ $('#hover').style.display='none';
+}
+function go(p){st.page=p;render();$('#page').scrollTop=0}
+function results(){const q=$('#q').value.toLowerCase();$('#res').innerHTML=mini(I.filter(x=>x.n.toLowerCase().includes(q)).slice(0,7),x=>money(x.p))}
+function openCmd(){$('#cmd').style.display='flex';$('#q').value='';results();$('#q').focus()}
+function setPhone(on){const w=$('#wrap');w.classList.toggle('phone',on);w.style.maxWidth=on?'390px':'';w.style.margin=on?'0 auto':'';if(on)st.pick=null;render()}
+document.addEventListener('click',e=>{
+ if(e.target.id=='cmd'){$('#cmd').style.display='none';return}
+ const t=e.target.closest('[data-go],[data-fl],[data-side],[data-item],[data-cat],[data-close],[data-range],[data-cmd],[data-edit],[data-add],[data-rm],[data-phone]');if(!t)return;const d=t.dataset;
+ if('item'in d){const inCmd=t.closest('#cmd');$('#cmd').style.display='none';st.pick=+d.item;if(inCmd||st.page!='ah')go('item');else render()}
+ else if(d.go)go(d.go);
+ else if(d.fl!=null){st.fl=+d.fl;render()}
+ else if(d.side){st.side=d.side;render()}
+ else if(d.cat){st.cat=d.cat;render()}
+ else if(d.close!=null){st.pick=null;render()}
+ else if(d.range){st.range=d.range;render()}
+ else if(d.cmd!=null)openCmd();
+ else if(d.edit!=null){st.edit=!st.edit;render()}
+ else if(d.add){if(!st.mods.some(m=>m[0]==d.add))st.mods.push([d.add,6,4]);st.edit=true;go('dash')}
+ else if(d.rm!=null){st.mods.splice(+d.rm,1);render()}
+ else if(d.phone!=null)setPhone(!$('#wrap').classList.contains('phone'));
+});
+document.addEventListener('input',e=>{if(e.target.id=='q')results();if(e.target.id=='f'){st.q=e.target.value;render();const f=$('#f');f.focus();f.setSelectionRange(st.q.length,st.q.length)}});
+document.addEventListener('change',e=>{if(e.target.id=='sort'){st.sort=e.target.value;render()}});
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'){e.preventDefault();openCmd()}
+ if(e.key=='Escape'){$('#cmd').style.display='none';st.pick=null;render()}
+ if(e.key=='Enter'&&e.target.matches('[data-item]'))e.target.click();
+ const g=e.target.dataset&&e.target.dataset.grip;
+ if(g!=null&&e.key.startsWith('Arrow')){e.preventDefault();const m=st.mods[g];m[1]=Math.min(12,Math.max(3,m[1]+(e.key=='ArrowRight')-(e.key=='ArrowLeft')));m[2]=Math.min(10,Math.max(2,m[2]+(e.key=='ArrowDown')-(e.key=='ArrowUp')));render();$(`[data-grip="${g}"]`).focus()}});
+document.addEventListener('mouseover',e=>{const h=$('#hover'),r=e.target.closest('.it'),row=r&&r.closest('[data-item]');if(!row){h.style.display='none';return}h.innerHTML=tip(I[row.dataset.item]);h.style.display='block';const a=$('#app').getBoundingClientRect(),b=r.getBoundingClientRect();h.style.left=Math.max(4,Math.min(b.left-a.left+180,a.width-250))+'px';h.style.top=Math.max(4,Math.min(b.top-a.top,a.height-h.offsetHeight-6))+'px'});
+document.addEventListener('pointerdown',e=>{const g=e.target.dataset.grip;if(g==null)return;e.preventDefault();const el=e.target.closest('.mod'),r=el.getBoundingClientRect(),col=($('#dash').getBoundingClientRect().width-110)/12,m=st.mods[g];
+ const move=v=>{m[1]=Math.min(12,Math.max(3,Math.round((r.width+v.clientX-e.clientX+10)/(col+10))));m[2]=Math.min(10,Math.max(2,Math.round((r.height+v.clientY-e.clientY+10)/80)));el.style.gridColumn='span '+m[1];el.style.gridRow='span '+m[2]};
+ const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);render()};addEventListener('pointermove',move);addEventListener('pointerup',up)});
+let from=null;
+document.addEventListener('dragstart',e=>{const m=e.target.closest&&e.target.closest('.mod');if(m){from=+m.dataset.mod;e.dataTransfer.setData('text','m')}});
+document.addEventListener('dragover',e=>{if(from!=null&&e.target.closest('.mod'))e.preventDefault()});
+document.addEventListener('drop',e=>{const m=e.target.closest('.mod');if(from==null||!m)return;e.preventDefault();const [x]=st.mods.splice(from,1);st.mods.splice(+m.dataset.mod,0,x);from=null;render()});
+// Start with the drawer closed on narrow screens.
+if($('#wrap').clientWidth<1050)st.pick=null;
+render();
+</script></body></html>

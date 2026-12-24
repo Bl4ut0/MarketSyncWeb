@@ -4,7 +4,9 @@ import {
   DV2_LAYOUT_SCHEMA_VERSION,
   DV2_MAX_LAYOUT_BYTES,
   DV2_MAX_WIDGETS,
+  clampSpan,
   loadLocalDraft,
+  reorderWidgets,
   saveLocalDraft,
   validateDv2Layout,
   type Dv2DashboardLayout,
@@ -114,7 +116,7 @@ describe('dv2 layout schema', () => {
       expect(result.ok).toBe(false);
     }
 
-    for (const rowSpan of [0, 7, 1.5]) {
+    for (const rowSpan of [0, 11, 1.5]) {
       const result = validateDv2Layout(
         makeLayout({ widgets: [{ id: 'w1', type: 'kpi-summary', title: 'Bad', colSpan: 6, rowSpan }] }),
       );
@@ -222,5 +224,20 @@ describe('dv2 layout schema', () => {
     const store = installMemoryStorage();
     store.set('marketsync_dv2_draft_v1:guest', '{broken json');
     expect(loadLocalDraft('guest')).toBeNull();
+  });
+});
+
+describe('dv2 grid editing', () => {
+  it('keeps resized cells inside the grid', () => {
+    expect(clampSpan(1, 1)).toEqual({ colSpan: 3, rowSpan: 2 });
+    expect(clampSpan(20, 40)).toEqual({ colSpan: 12, rowSpan: 10 });
+    expect(clampSpan(6.4, 3.6)).toEqual({ colSpan: 6, rowSpan: 4 });
+  });
+
+  it('reorders a cell onto another and ignores unknown ids', () => {
+    const widgets = DEFAULT_DV2_PRESETS.overview.widgets;
+    const ids = widgets.map((w) => w.id);
+    expect(reorderWidgets(widgets, ids[2]!, ids[0]!).map((w) => w.id).slice(0, 3)).toEqual([ids[2], ids[0], ids[1]]);
+    expect(reorderWidgets(widgets, 'missing', ids[0]!).map((w) => w.id)).toEqual(ids);
   });
 });
