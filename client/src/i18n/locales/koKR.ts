@@ -1579,4 +1579,13 @@ export const koKR: Messages = {
   DV2_M_NOTE: '메모',
   DV2_M_NOTE_D: '자유롭게 적는 메모.',
   DV2_TREND: '24시간 추이',
+  DV2_PANEL: '아이템 패널',
+  DV2_PANEL_OVERLAY: '목록 위에 띄우기',
+  DV2_PANEL_SIDE: '목록 옆에 고정',
+  DV2_PANEL_WIDTH: '너비',
+  DV2_W_SMALL: '좁게',
+  DV2_W_MEDIUM: '보통',
+  DV2_W_LARGE: '넓게',
+  DV2_TOOLTIP: '툴팁',
+  DV2_SAMPLE: '예시',
 };

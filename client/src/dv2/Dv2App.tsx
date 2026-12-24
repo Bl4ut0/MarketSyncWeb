@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { FLAVORS, type FactionPartition, type FlavorId } from '@marketsync/shared';
 import { AlertsPanel } from '../components/AlertsPanel.js';
 import { CraftProfitPanel } from '../components/CraftProfitPanel.js';
@@ -14,6 +14,8 @@ import { snapshotClient, type EnrichedAuctionRow, type MarketAnalyticsPayload } 
 import { AuctionPage, Change, versusTypical } from './AuctionPage.js';
 import { Dashboard, MODULES, addWidget } from './Dashboard.js';
 import { HoverTooltip, ItemButtons, ItemHoverContext, ItemName, ItemStats, PriceChart, TooltipCard, money, useItemsByKey, useRows, type HoveredItem, type ItemActions } from './items.js';
+import { ModulePreview } from './ModulePreview.js';
+import { PANEL_WIDTHS, loadPanelSettings, savePanelSettings, type Dv2PanelSettings } from './panelSettings.js';
 import { DEFAULT_DV2_PRESETS, loadLocalDraft, saveLocalDraft, type Dv2DashboardLayout, type Dv2WidgetType } from './layoutSchema.js';
 import { useDv2Account } from './useDv2Account.js';
 import { useDv2Market, type Dv2Market } from './useDv2Market.js';
@@ -121,6 +123,12 @@ export function Dv2App() {
   const [itemKey, setItemKey] = useState<string | null>(route?.itemKey ?? null);
   const [drawer, setDrawer] = useState(false);
   const [command, setCommand] = useState(false);
+  const [panel, setPanel] = useState(loadPanelSettings);
+  const changePanel = (next: Partial<Dv2PanelSettings>) => {
+    const updated = { ...panel, ...next };
+    setPanel(updated);
+    savePanelSettings(updated);
+  };
   const [hovered, setHovered] = useState<HoveredItem | null>(null);
   useEffect(() => {
     // Scrolling or clicking moves things from under the tooltip.
@@ -173,7 +181,8 @@ export function Dv2App() {
     setPage(next);
     setDrawer(false);
   }
-  const select = (row: EnrichedAuctionRow) => { setItemKey(row.itemKey); setDrawer(true); };
+  // Picking the open item again closes its panel.
+  const select = (row: EnrichedAuctionRow) => { setDrawer(!(drawer && itemKey === row.itemKey)); setItemKey(row.itemKey); };
   const jump = (row: EnrichedAuctionRow) => { setItemKey(row.itemKey); setCommand(false); go('item'); };
 
   // Keep the address shareable.
@@ -232,8 +241,9 @@ export function Dv2App() {
         <button type="button" className="ms-dv2-btn" aria-label={t('AH_CLOSE')} onClick={() => setDrawer(false)}>✕</button>
       </div>
       <div className="ms-dv2-between"><span>{money(selected.minPrice)}</span><Change value={versusTypical(selected, market)} /></div>
-      <TooltipCard market={market} row={selected} />
-      <div className="ms-dv2-card"><PriceChart market={market} row={selected} /></div>
+      {panel.tooltip && <TooltipCard market={market} row={selected} />}
+      {panel.chart && <div className="ms-dv2-card"><PriceChart market={market} row={selected} /></div>}
+      {panel.stats && <div className="ms-dv2-card"><ItemStats market={market} row={selected} /></div>}
       <ItemButtons market={market} row={selected} actions={actions} />
       <button type="button" className="ms-dv2-btn is-on" onClick={() => go('item')}>{t('DV2_FULL_ITEM')} →</button>
     </>
@@ -277,8 +287,9 @@ export function Dv2App() {
         return (
           <div className="ms-dv2-modules">
             {MODULES.map(([type, title, description]) => (
-              <div key={type} className="ms-dv2-card">
+              <div key={type} className="ms-dv2-card ms-dv2-module">
                 <h3>{t(title)}</h3>
+                <ModulePreview type={type} />
                 <p className="ms-dv2-muted">{t(description)}</p>
                 <button type="button" className="ms-dv2-btn" data-testid={`dv2-add-${type}`} onClick={() => {
                   const next = addWidget(layout, type as Dv2WidgetType);
@@ -299,6 +310,28 @@ export function Dv2App() {
                   <button type="button" className="ms-dv2-btn" onClick={() => void account.logout()}>{t('DV2_LOGOUT')}</button>
                 </>
               ) : loginButton}
+            </div>
+            <div className="ms-dv2-card ms-dv2-panel-settings" data-testid="dv2-panel-settings">
+              <h3>{t('DV2_PANEL')}</h3>
+              <label className="ms-dv2-wide-only">
+                <select value={panel.mode} onChange={(e) => changePanel({ mode: e.target.value as Dv2PanelSettings['mode'] })} aria-label={t('DV2_PANEL')}>
+                  <option value="overlay">{t('DV2_PANEL_OVERLAY')}</option>
+                  <option value="side">{t('DV2_PANEL_SIDE')}</option>
+                </select>
+              </label>
+              <label className="ms-dv2-wide-only">{t('DV2_PANEL_WIDTH')}
+                <select value={panel.width} onChange={(e) => changePanel({ width: e.target.value as Dv2PanelSettings['width'] })}>
+                  <option value="small">{t('DV2_W_SMALL')}</option>
+                  <option value="medium">{t('DV2_W_MEDIUM')}</option>
+                  <option value="large">{t('DV2_W_LARGE')}</option>
+                </select>
+              </label>
+              {([['tooltip', 'DV2_TOOLTIP'], ['chart', 'DV2_M_CHART'], ['stats', 'DV2_M_STAT']] as const).map(([key, label]) => (
+                <label key={key} className="ms-dv2-check">
+                  <input type="checkbox" checked={panel[key]} onChange={(e) => changePanel({ [key]: e.target.checked })} />
+                  {t(label)}
+                </label>
+              ))}
             </div>
             <div className="ms-dv2-card"><h3>{t('LANGUAGE_LABEL')}</h3><LanguageSelect /></div>
             <div className="ms-dv2-card">
@@ -353,7 +386,7 @@ export function Dv2App() {
           </div>
         </main>
 
-        {drawer && selected && page !== 'item' && <aside className="ms-dv2-drawer" data-testid="dv2-item-drawer">{itemSide}</aside>}
+        {drawer && selected && page !== 'item' && <aside className={`ms-dv2-drawer is-${panel.mode}`} style={{ '--dv2-panel': `${PANEL_WIDTHS[panel.width]}px` } as CSSProperties} data-testid="dv2-item-drawer">{itemSide}</aside>}
       </div>
 
       <nav className="ms-dv2-tabs" aria-label={t('NAV_WORKSPACE')}>{PHONE_PAGES.map(navButton)}</nav>

@@ -1579,4 +1579,13 @@ export const ptBR: Messages = {
   DV2_M_NOTE: 'Nota',
   DV2_M_NOTE_D: 'Texto livre para seus lembretes.',
   DV2_TREND: 'Tendência 24 h',
+  DV2_PANEL: 'Painel do item',
+  DV2_PANEL_OVERLAY: 'Sobre a lista',
+  DV2_PANEL_SIDE: 'Fixo ao lado da lista',
+  DV2_PANEL_WIDTH: 'Largura',
+  DV2_W_SMALL: 'Estreito',
+  DV2_W_MEDIUM: 'Médio',
+  DV2_W_LARGE: 'Largo',
+  DV2_TOOLTIP: 'Dica',
+  DV2_SAMPLE: 'Exemplo',
 };

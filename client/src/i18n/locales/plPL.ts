@@ -1579,4 +1579,13 @@ export const plPL: Messages = {
   DV2_M_NOTE: 'Notatka',
   DV2_M_NOTE_D: 'Dowolny tekst na własne przypomnienia.',
   DV2_TREND: 'Trend 24 h',
+  DV2_PANEL: 'Panel przedmiotu',
+  DV2_PANEL_OVERLAY: 'Nad listą',
+  DV2_PANEL_SIDE: 'Obok listy',
+  DV2_PANEL_WIDTH: 'Szerokość',
+  DV2_W_SMALL: 'Wąski',
+  DV2_W_MEDIUM: 'Średni',
+  DV2_W_LARGE: 'Szeroki',
+  DV2_TOOLTIP: 'Opis',
+  DV2_SAMPLE: 'Przykład',
 };

@@ -1577,4 +1577,13 @@ export const enUS = {
   DV2_M_NOTE: 'Note',
   DV2_M_NOTE_D: 'Free text for your own reminders.',
   DV2_TREND: '24h trend',
+  DV2_PANEL: 'Item panel',
+  DV2_PANEL_OVERLAY: 'Float over the list',
+  DV2_PANEL_SIDE: 'Dock beside the list',
+  DV2_PANEL_WIDTH: 'Width',
+  DV2_W_SMALL: 'Narrow',
+  DV2_W_MEDIUM: 'Medium',
+  DV2_W_LARGE: 'Wide',
+  DV2_TOOLTIP: 'Tooltip',
+  DV2_SAMPLE: 'Sample',
 } as const;

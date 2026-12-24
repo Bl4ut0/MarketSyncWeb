@@ -1580,4 +1580,13 @@ export const jaJP: Messages = {
   DV2_M_NOTE: 'メモ',
   DV2_M_NOTE_D: '自分用のメモ欄。',
   DV2_TREND: '24時間の推移',
+  DV2_PANEL: 'アイテムパネル',
+  DV2_PANEL_OVERLAY: '一覧の上に重ねる',
+  DV2_PANEL_SIDE: '一覧の横に固定',
+  DV2_PANEL_WIDTH: '幅',
+  DV2_W_SMALL: '狭い',
+  DV2_W_MEDIUM: '標準',
+  DV2_W_LARGE: '広い',
+  DV2_TOOLTIP: 'ツールチップ',
+  DV2_SAMPLE: 'サンプル',
 };

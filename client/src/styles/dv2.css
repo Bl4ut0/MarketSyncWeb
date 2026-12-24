@@ -120,8 +120,10 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-top h1 { margin: 0; font-size: 15px; }
 .ms-dv2-top .ms-dv2-btn { margin-left: auto; }
 .ms-dv2-page { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 12px 14px; }
-.ms-dv2-drawer { display: flex; flex-direction: column; flex: none; gap: 10px; width: 320px; padding: 12px; overflow-y: auto; background: var(--bg-panel); border-left: 1px solid var(--border-subtle); }
+.ms-dv2-drawer { display: flex; flex-direction: column; flex: none; gap: 10px; width: var(--dv2-panel, 340px); padding: 12px; overflow-y: auto; background: var(--bg-panel); border-left: 1px solid var(--border-subtle); }
 .ms-dv2-drawer > * { flex: none; }
+/* Floating over the page leaves the table behind it at full width. */
+.ms-dv2-drawer.is-overlay { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; box-shadow: -20px 0 40px rgba(0, 0, 0, 0.75); }
 .ms-dv2-tabs { display: none; }
 
 /* Auction house */
@@ -209,6 +211,16 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-hover .ms-dv2-stats { margin: 0; padding: 8px 12px; border: 1px solid #8a8fa8; border-top-color: rgba(255, 255, 255, 0.18); }
 .ms-dv2-hover .ms-dv2-tooltip { border-bottom: 0; border-radius: 5px 5px 0 0; }
 
+/* Account settings and module previews */
+.ms-dv2-panel-settings { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ms-dv2-panel-settings label { display: flex; align-items: center; gap: 8px; }
+.ms-dv2-module { display: flex; flex-direction: column; align-items: flex-start; }
+.ms-dv2-preview { position: relative; align-self: stretch; height: 150px; margin: 0 0 8px; padding: 8px 10px; overflow: hidden; background: var(--bg-page); border: 1px dashed var(--border-primary); border-radius: 8px; font-size: 12px; pointer-events: none; }
+.ms-dv2-preview figcaption { position: absolute; right: 6px; bottom: 4px; z-index: 1; padding: 0 6px; border-radius: 5px; background: var(--badge-bg); color: var(--text-accent); font-size: 10px; text-transform: uppercase; }
+.ms-dv2-preview .ms-dv2-spark { height: 96px; margin-top: 6px; }
+.ms-dv2-preview .ms-dv2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ms-dv2-sample-note { margin: 0; font-style: italic; color: var(--text-secondary); }
+
 /* Jump to an item */
 .ms-dv2-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 70px 16px; background: rgba(0, 0, 0, 0.7); }
 .ms-dv2-overlay > div { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 480px; }
@@ -231,7 +243,8 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
   .ms-dv2-side { display: none; }
   .ms-dv2-root .ms-dv2-phone-only { display: flex; }
   .ms-dv2-flavors b { display: none; }
-  .ms-dv2-drawer { width: 100%; }
+  .ms-dv2-drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; width: 100%; }
+  .ms-dv2-root .ms-dv2-wide-only { display: none; }
   .ms-dv2-tabs { display: flex; flex: none; background: var(--bg-panel); border-top: 1px solid var(--border-subtle); }
   .ms-dv2-tabs button { flex: 1; min-width: 0; padding: 12px 2px; overflow: hidden; border: 0; background: none; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
   .ms-dv2-tabs button.is-on { box-shadow: inset 0 2px var(--accent-primary); color: #fff; }

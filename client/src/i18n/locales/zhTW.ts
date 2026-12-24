@@ -1579,4 +1579,13 @@ export const zhTW: Messages = {
   DV2_M_NOTE: '便條',
   DV2_M_NOTE_D: '記下自己的提醒。',
   DV2_TREND: '24小時走勢',
+  DV2_PANEL: '物品面板',
+  DV2_PANEL_OVERLAY: '浮於清單之上',
+  DV2_PANEL_SIDE: '停靠在清單旁',
+  DV2_PANEL_WIDTH: '寬度',
+  DV2_W_SMALL: '窄',
+  DV2_W_MEDIUM: '中',
+  DV2_W_LARGE: '寬',
+  DV2_TOOLTIP: '物品提示',
+  DV2_SAMPLE: '範例',
 };

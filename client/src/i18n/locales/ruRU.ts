@@ -1578,4 +1578,13 @@ export const ruRU: Messages = {
   DV2_M_NOTE: 'Заметка',
   DV2_M_NOTE_D: 'Свободный текст для напоминаний.',
   DV2_TREND: 'Тренд за 24 ч',
+  DV2_PANEL: 'Панель предмета',
+  DV2_PANEL_OVERLAY: 'Поверх списка',
+  DV2_PANEL_SIDE: 'Рядом со списком',
+  DV2_PANEL_WIDTH: 'Ширина',
+  DV2_W_SMALL: 'Узкая',
+  DV2_W_MEDIUM: 'Средняя',
+  DV2_W_LARGE: 'Широкая',
+  DV2_TOOLTIP: 'Подсказка',
+  DV2_SAMPLE: 'Пример',
 };

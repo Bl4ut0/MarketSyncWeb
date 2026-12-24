@@ -1578,4 +1578,13 @@ export const itIT: Messages = {
   DV2_M_NOTE: 'Nota',
   DV2_M_NOTE_D: 'Testo libero per i tuoi promemoria.',
   DV2_TREND: 'Andamento 24 h',
+  DV2_PANEL: 'Pannello oggetto',
+  DV2_PANEL_OVERLAY: 'Sovrapposto all\'elenco',
+  DV2_PANEL_SIDE: 'Affiancato all\'elenco',
+  DV2_PANEL_WIDTH: 'Larghezza',
+  DV2_W_SMALL: 'Stretto',
+  DV2_W_MEDIUM: 'Medio',
+  DV2_W_LARGE: 'Largo',
+  DV2_TOOLTIP: 'Descrizione',
+  DV2_SAMPLE: 'Esempio',
 };

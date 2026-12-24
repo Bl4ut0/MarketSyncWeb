@@ -1578,4 +1578,13 @@ export const deDE: Messages = {
   DV2_M_NOTE: 'Notiz',
   DV2_M_NOTE_D: 'Freitext für eigene Notizen.',
   DV2_TREND: '24-h-Trend',
+  DV2_PANEL: 'Gegenstandsleiste',
+  DV2_PANEL_OVERLAY: 'Über der Liste schweben',
+  DV2_PANEL_SIDE: 'Neben der Liste andocken',
+  DV2_PANEL_WIDTH: 'Breite',
+  DV2_W_SMALL: 'Schmal',
+  DV2_W_MEDIUM: 'Mittel',
+  DV2_W_LARGE: 'Breit',
+  DV2_TOOLTIP: 'Tooltip',
+  DV2_SAMPLE: 'Beispiel',
 };

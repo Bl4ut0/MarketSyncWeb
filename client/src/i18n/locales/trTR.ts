@@ -1579,4 +1579,13 @@ export const trTR: Messages = {
   DV2_M_NOTE: 'Not',
   DV2_M_NOTE_D: 'Kendi hatırlatmalarınız için serbest metin.',
   DV2_TREND: '24 saatlik eğilim',
+  DV2_PANEL: 'Eşya paneli',
+  DV2_PANEL_OVERLAY: 'Listenin üzerinde',
+  DV2_PANEL_SIDE: 'Listenin yanında',
+  DV2_PANEL_WIDTH: 'Genişlik',
+  DV2_W_SMALL: 'Dar',
+  DV2_W_MEDIUM: 'Orta',
+  DV2_W_LARGE: 'Geniş',
+  DV2_TOOLTIP: 'İpucu',
+  DV2_SAMPLE: 'Örnek',
 };

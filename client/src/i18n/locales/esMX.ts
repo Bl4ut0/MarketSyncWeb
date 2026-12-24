@@ -1578,4 +1578,13 @@ export const esMX: Messages = {
   DV2_M_NOTE: 'Nota',
   DV2_M_NOTE_D: 'Texto libre para tus recordatorios.',
   DV2_TREND: 'Tendencia 24 h',
+  DV2_PANEL: 'Panel de objeto',
+  DV2_PANEL_OVERLAY: 'Flotar sobre la lista',
+  DV2_PANEL_SIDE: 'Acoplar junto a la lista',
+  DV2_PANEL_WIDTH: 'Ancho',
+  DV2_W_SMALL: 'Angosto',
+  DV2_W_MEDIUM: 'Medio',
+  DV2_W_LARGE: 'Ancho',
+  DV2_TOOLTIP: 'Descripción',
+  DV2_SAMPLE: 'Ejemplo',
 };

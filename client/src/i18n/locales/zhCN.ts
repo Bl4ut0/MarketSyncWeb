@@ -1579,4 +1579,13 @@ export const zhCN: Messages = {
   DV2_M_NOTE: '便签',
   DV2_M_NOTE_D: '记录自己的提醒。',
   DV2_TREND: '24小时走势',
+  DV2_PANEL: '物品面板',
+  DV2_PANEL_OVERLAY: '浮于列表之上',
+  DV2_PANEL_SIDE: '停靠在列表旁',
+  DV2_PANEL_WIDTH: '宽度',
+  DV2_W_SMALL: '窄',
+  DV2_W_MEDIUM: '中',
+  DV2_W_LARGE: '宽',
+  DV2_TOOLTIP: '物品提示',
+  DV2_SAMPLE: '示例',
 };

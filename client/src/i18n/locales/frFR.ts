@@ -1578,4 +1578,13 @@ export const frFR: Messages = {
   DV2_M_NOTE: 'Note',
   DV2_M_NOTE_D: 'Texte libre pour vos rappels.',
   DV2_TREND: 'Tendance 24 h',
+  DV2_PANEL: 'Panneau d\'objet',
+  DV2_PANEL_OVERLAY: 'Flotter au-dessus de la liste',
+  DV2_PANEL_SIDE: 'Ancrer à côté de la liste',
+  DV2_PANEL_WIDTH: 'Largeur',
+  DV2_W_SMALL: 'Étroit',
+  DV2_W_MEDIUM: 'Moyen',
+  DV2_W_LARGE: 'Large',
+  DV2_TOOLTIP: 'Infobulle',
+  DV2_SAMPLE: 'Exemple',
 };
