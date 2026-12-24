@@ -119,7 +119,7 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-top { display: flex; align-items: center; gap: 10px; flex: none; padding: 8px 14px; border-bottom: 1px solid var(--border-subtle); }
 .ms-dv2-top h1 { margin: 0; font-size: 15px; }
 .ms-dv2-top .ms-dv2-btn { margin-left: auto; }
-.ms-dv2-page { flex: 1; overflow: auto; padding: 12px 14px; }
+.ms-dv2-page { flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 12px 14px; }
 .ms-dv2-drawer { display: flex; flex-direction: column; flex: none; gap: 10px; width: 320px; padding: 12px; overflow-y: auto; background: var(--bg-panel); border-left: 1px solid var(--border-subtle); }
 .ms-dv2-drawer > * { flex: none; }
 .ms-dv2-tabs { display: none; }
@@ -133,6 +133,21 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-cats { display: flex; flex-direction: column; flex: none; gap: 1px; width: 160px; }
 .ms-dv2-cats button { display: flex; justify-content: space-between; gap: 6px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text-muted); text-align: left; cursor: pointer; }
 .ms-dv2-cats button.is-on { background: var(--bg-panel-elevated); color: #fff; }
+/* Subcategories float beside their category; nothing behind them moves. */
+.ms-dv2-cat { position: relative; display: flex; flex-direction: column; }
+.ms-dv2-cats small { display: block; color: var(--text-accent); font-size: 11px; }
+.ms-dv2-flyout { position: absolute; top: 0; left: calc(100% + 6px); z-index: 10; display: flex; flex-direction: column; gap: 1px; width: 210px; max-height: 60vh; overflow-y: auto; padding: 6px; background: var(--bg-panel-elevated); border: 1px solid var(--border-primary); border-radius: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7); }
+.ms-dv2-flyout button { flex: none; }
+.ms-dv2-cats .ms-dv2-flyout button.is-on { background: var(--accent-primary); }
+.ms-dv2-cats button.is-detail { padding-left: 20px; font-size: 12px; }
+/* Fixed columns, so filtering or late statistics never re-flow the table. */
+.ms-dv2-ah-table { table-layout: fixed; }
+.ms-dv2-ah-table th.is-num { width: 96px; }
+.ms-dv2-ah-table th.is-num:nth-child(2) { width: 120px; }
+.ms-dv2-ah-table td:first-child { overflow: hidden; }
+.ms-dv2-ah-table .ms-dv2-item { max-width: 100%; }
+.ms-dv2-ah-table .ms-dv2-item > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-dv2-trend { width: 64px; height: 20px; vertical-align: middle; }
 .ms-dv2-table-wrap { flex: 1; padding: 0; overflow-x: auto; }
 .ms-dv2-table { width: 100%; border-collapse: collapse; }
 .ms-dv2-table th { padding: 7px 8px; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 10px; letter-spacing: 0.07em; text-align: left; text-transform: uppercase; white-space: nowrap; }
@@ -189,6 +204,10 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-kpis span { color: var(--text-muted); }
 .ms-dv2-kpis b { font-size: 18px; }
 .ms-dv2-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+
+.ms-dv2-hover { position: fixed; z-index: 60; width: 290px; max-height: calc(100vh - 16px); overflow: hidden; border-radius: 6px; background: #070c21; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75); pointer-events: none; }
+.ms-dv2-hover .ms-dv2-stats { margin: 0; padding: 8px 12px; border: 1px solid #8a8fa8; border-top-color: rgba(255, 255, 255, 0.18); }
+.ms-dv2-hover .ms-dv2-tooltip { border-bottom: 0; border-radius: 5px 5px 0 0; }
 
 /* Jump to an item */
 .ms-dv2-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 70px 16px; background: rgba(0, 0, 0, 0.7); }

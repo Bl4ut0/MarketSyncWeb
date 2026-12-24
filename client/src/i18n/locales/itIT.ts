@@ -1577,4 +1577,5 @@ export const itIT: Messages = {
   DV2_M_LIST_D: 'La tua lista della spesa attiva.',
   DV2_M_NOTE: 'Nota',
   DV2_M_NOTE_D: 'Testo libero per i tuoi promemoria.',
+  DV2_TREND: 'Andamento 24 h',
 };

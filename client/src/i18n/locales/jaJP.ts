@@ -1579,4 +1579,5 @@ export const jaJP: Messages = {
   DV2_M_LIST_D: '使用中の買い物リスト。',
   DV2_M_NOTE: 'メモ',
   DV2_M_NOTE_D: '自分用のメモ欄。',
+  DV2_TREND: '24時間の推移',
 };

@@ -1578,4 +1578,5 @@ export const ptBR: Messages = {
   DV2_M_LIST_D: 'Sua lista de compras ativa.',
   DV2_M_NOTE: 'Nota',
   DV2_M_NOTE_D: 'Texto livre para seus lembretes.',
+  DV2_TREND: 'Tendência 24 h',
 };

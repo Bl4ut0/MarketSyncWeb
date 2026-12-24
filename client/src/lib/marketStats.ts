@@ -33,6 +33,8 @@ export interface ItemMarketStats {
   minPrice24h: number | null;
   /** Highest lowest-unit-price seen across the 24h scan window. */
   maxPrice24h: number | null;
+  /** Lowest unit price in each of those scans, oldest first; draws the 24h trend. */
+  trend: number[];
 }
 
 export type MarketStats = Record<number, ItemMarketStats>;
@@ -114,6 +116,7 @@ export function computeMarketStats(samples: Iterable<MarketObservations>): Marke
       totalScans,
       minPrice24h: prices.length > 0 ? Math.min(...prices) : null,
       maxPrice24h: prices.length > 0 ? Math.max(...prices) : null,
+      trend: prices,
     };
   }
   return stats;

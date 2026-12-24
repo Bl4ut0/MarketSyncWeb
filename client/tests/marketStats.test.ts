@@ -28,6 +28,7 @@ describe('market stats', () => {
       typicalPrice: 515,
       minPrice24h: 500,
       maxPrice24h: 530,
+      trend: [500, 520, 510, 530],
     });
     expect(stats[100]!.shelfDays).toBeCloseTo(70 / 320, 6);
   });

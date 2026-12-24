@@ -1578,4 +1578,5 @@ export const zhTW: Messages = {
   DV2_M_LIST_D: '目前使用的購物清單。',
   DV2_M_NOTE: '便條',
   DV2_M_NOTE_D: '記下自己的提醒。',
+  DV2_TREND: '24小時走勢',
 };

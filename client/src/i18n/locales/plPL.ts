@@ -1578,4 +1578,5 @@ export const plPL: Messages = {
   DV2_M_LIST_D: 'Twoja aktywna lista zakupów.',
   DV2_M_NOTE: 'Notatka',
   DV2_M_NOTE_D: 'Dowolny tekst na własne przypomnienia.',
+  DV2_TREND: 'Trend 24 h',
 };

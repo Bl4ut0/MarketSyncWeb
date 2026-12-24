@@ -1578,4 +1578,5 @@ export const koKR: Messages = {
   DV2_M_LIST_D: '사용 중인 구매 목록.',
   DV2_M_NOTE: '메모',
   DV2_M_NOTE_D: '자유롭게 적는 메모.',
+  DV2_TREND: '24시간 추이',
 };

@@ -13,7 +13,7 @@ import { selectHistoryBlocks, type HistoryHours } from '../lib/priceHistory.js';
 import { snapshotClient, type EnrichedAuctionRow, type MarketAnalyticsPayload } from '../lib/snapshotClient.js';
 import { AuctionPage, Change, versusTypical } from './AuctionPage.js';
 import { Dashboard, MODULES, addWidget } from './Dashboard.js';
-import { ItemButtons, ItemName, ItemStats, PriceChart, TooltipCard, money, useItemsByKey, useRows, type ItemActions } from './items.js';
+import { HoverTooltip, ItemButtons, ItemHoverContext, ItemName, ItemStats, PriceChart, TooltipCard, money, useItemsByKey, useRows, type HoveredItem, type ItemActions } from './items.js';
 import { DEFAULT_DV2_PRESETS, loadLocalDraft, saveLocalDraft, type Dv2DashboardLayout, type Dv2WidgetType } from './layoutSchema.js';
 import { useDv2Account } from './useDv2Account.js';
 import { useDv2Market, type Dv2Market } from './useDv2Market.js';
@@ -121,6 +121,17 @@ export function Dv2App() {
   const [itemKey, setItemKey] = useState<string | null>(route?.itemKey ?? null);
   const [drawer, setDrawer] = useState(false);
   const [command, setCommand] = useState(false);
+  const [hovered, setHovered] = useState<HoveredItem | null>(null);
+  useEffect(() => {
+    // Scrolling or clicking moves things from under the tooltip.
+    const hide = () => setHovered(null);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('pointerdown', hide, true);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('pointerdown', hide, true);
+    };
+  }, []);
   // Statistics cost a day of snapshots, so phones only load them when a view needs them.
   const [compact] = useState(() => window.matchMedia('(max-width: 640px)').matches);
   const wantsStats = !compact || drawer || page === 'item' || page === 'dash' || page === 'craft';
@@ -303,6 +314,7 @@ export function Dv2App() {
   };
 
   return (
+    <ItemHoverContext.Provider value={setHovered}>
     <div className="ms-dv2-root" data-flavor={flavor} lang={lang.slice(0, 2)} data-testid="dv2-app-shell">
       <div className="ms-dv2-flavors" data-testid="dv2-flavor-bar">
         <b>WOW</b>
@@ -346,7 +358,9 @@ export function Dv2App() {
 
       <nav className="ms-dv2-tabs" aria-label={t('NAV_WORKSPACE')}>{PHONE_PAGES.map(navButton)}</nav>
       {command && <CommandSearch market={market} onPick={jump} onClose={() => setCommand(false)} />}
+      {hovered && <HoverTooltip key={hovered.row.itemKey} market={market} hovered={hovered} />}
     </div>
+    </ItemHoverContext.Provider>
   );
 }
 

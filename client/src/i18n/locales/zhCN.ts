@@ -1578,4 +1578,5 @@ export const zhCN: Messages = {
   DV2_M_LIST_D: '当前使用的购物清单。',
   DV2_M_NOTE: '便签',
   DV2_M_NOTE_D: '记录自己的提醒。',
+  DV2_TREND: '24小时走势',
 };

@@ -1577,4 +1577,5 @@ export const frFR: Messages = {
   DV2_M_LIST_D: 'Votre liste d\'achats active.',
   DV2_M_NOTE: 'Note',
   DV2_M_NOTE_D: 'Texte libre pour vos rappels.',
+  DV2_TREND: 'Tendance 24 h',
 };

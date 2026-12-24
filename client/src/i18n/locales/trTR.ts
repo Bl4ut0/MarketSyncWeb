@@ -1578,4 +1578,5 @@ export const trTR: Messages = {
   DV2_M_LIST_D: 'Etkin alışveriş listeniz.',
   DV2_M_NOTE: 'Not',
   DV2_M_NOTE_D: 'Kendi hatırlatmalarınız için serbest metin.',
+  DV2_TREND: '24 saatlik eğilim',
 };

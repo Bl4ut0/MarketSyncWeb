@@ -1577,4 +1577,5 @@ export const esMX: Messages = {
   DV2_M_LIST_D: 'Tu lista de la compra activa.',
   DV2_M_NOTE: 'Nota',
   DV2_M_NOTE_D: 'Texto libre para tus recordatorios.',
+  DV2_TREND: 'Tendencia 24 h',
 };

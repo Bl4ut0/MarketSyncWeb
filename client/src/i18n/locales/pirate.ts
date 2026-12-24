@@ -1578,4 +1578,5 @@ export const pirate: Messages = {
   DV2_M_LIST_D: 'Your active shopping list.',
   DV2_M_NOTE: 'Note',
   DV2_M_NOTE_D: 'Free text for your own reminders.',
+  DV2_TREND: '24h trend',
 };

@@ -1577,4 +1577,5 @@ export const deDE: Messages = {
   DV2_M_LIST_D: 'Deine aktive Einkaufsliste.',
   DV2_M_NOTE: 'Notiz',
   DV2_M_NOTE_D: 'Freitext für eigene Notizen.',
+  DV2_TREND: '24-h-Trend',
 };

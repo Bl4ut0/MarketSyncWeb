@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_ITEM_ICON, getWowheadItemUrl } from '@marketsync/shared';
 import { CopperDisplay } from '../components/CopperDisplay.js';
 import { ItemBadge } from '../components/ItemBadge.js';
@@ -14,9 +14,21 @@ export function money(copper: number | null | undefined): ReactNode {
   return copper && copper > 0 ? <CopperDisplay copper={copper} /> : <span className="ms-dv2-muted">—</span>;
 }
 
+export interface HoveredItem {
+  row: EnrichedAuctionRow;
+  anchor: DOMRect;
+}
+
+export const ItemHoverContext = createContext<(hovered: HoveredItem | null) => void>(() => undefined);
+
 export function ItemName({ row }: { row: EnrichedAuctionRow }) {
+  const hover = useContext(ItemHoverContext);
+  // A row can leave the page under the pointer (paging, filtering), which fires no leave event.
+  useEffect(() => () => hover(null), [hover, row.itemKey]);
   return (
-    <span className="ms-dv2-item">
+    <span className="ms-dv2-item"
+      onPointerEnter={(e) => { if (e.pointerType === 'mouse') hover({ row, anchor: e.currentTarget.getBoundingClientRect() }); }}
+      onPointerLeave={() => hover(null)}>
       <ItemBadge quality={row.quality} category={row.category} isPetCage={row.isPetCage} icon={row.icon} iconUrl={row.iconUrl} size="sm" />
       <span className={`ms-dv2-q${row.quality}`}>{row.name}</span>
     </span>
@@ -26,6 +38,7 @@ export function ItemName({ row }: { row: EnrichedAuctionRow }) {
 export interface RowQuery {
   search?: string;
   category?: string;
+  subcategory?: string;
   quality?: string;
   minLevel?: number;
   maxLevel?: number;
@@ -38,9 +51,9 @@ export interface RowQuery {
 /** Rows of the current market, queried in the snapshot worker. */
 export function useRows(market: Dv2Market, query: RowQuery) {
   const { path, flavor, partitionKey, faction, ready } = market;
-  const { search = '', category = 'all', quality = 'all', minLevel, maxLevel,
+  const { search = '', category = 'all', subcategory = 'all', quality = 'all', minLevel, maxLevel,
     sortBy = 'totalQty', sortDir = 'desc', page = 1, pageSize = 50 } = query;
-  const key = JSON.stringify([path, partitionKey, faction, search, category, quality, minLevel, maxLevel, sortBy, sortDir, page, pageSize]);
+  const key = JSON.stringify([path, partitionKey, faction, search, category, subcategory, quality, minLevel, maxLevel, sortBy, sortDir, page, pageSize]);
   const [result, setResult] = useState<{
     key: string; rows: EnrichedAuctionRow[]; total: number; pages: number; counts: Record<string, number>;
   }>();
@@ -50,7 +63,7 @@ export function useRows(market: Dv2Market, query: RowQuery) {
     if (!ready) return;
     let active = true;
     void snapshotClient.queryEntries({
-      path, flavor, partitionKey, faction, search: search.trim(), quality, ahCategory: category,
+      path, flavor, partitionKey, faction, search: search.trim(), quality, ahCategory: category, ahSubcategory: subcategory,
       ...(minLevel ? { minLevel } : {}), ...(maxLevel ? { maxLevel } : {}),
       sortBy, sortDir, page, pageSize,
     }).then((res) => {
@@ -123,6 +136,21 @@ function Sparkline({ points }: { points: PriceHistoryPoint[] }) {
   );
 }
 
+/** The last day of a row's lowest price, small enough for a table cell. */
+export function TrendLine({ values }: { values: number[] | undefined }) {
+  if (!values || values.length < 2) return <span className="ms-dv2-muted">—</span>;
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min;
+  const line = values.map((v, i) => `${((i * 64) / (values.length - 1)).toFixed(1)},${(span ? 18 - ((v - min) / span) * 16 : 10).toFixed(1)}`).join(' ');
+  const change = values[values.length - 1]! - values[0]!;
+  return (
+    <svg className="ms-dv2-trend" viewBox="0 0 64 20" aria-hidden="true">
+      <polyline points={line} fill="none" strokeWidth="1.5"
+        stroke={change < 0 ? 'var(--dv2-down)' : change > 0 ? 'var(--dv2-up)' : 'var(--text-muted)'} />
+    </svg>
+  );
+}
+
 export function PriceChart({ market, row }: { market: Dv2Market; row: EnrichedAuctionRow }) {
   const [hours, setHours] = useState<HistoryHours>(24);
   const [history, setHistory] = useState<{ key: string; points: PriceHistoryPoint[] }>();
@@ -175,6 +203,37 @@ export function TooltipCard({ market, row }: { market: Dv2Market; row: EnrichedA
   return (
     <div className="ms-dv2-tooltip">
       <ItemTooltip html={tooltip.html} loading={tooltip.loading} />
+    </div>
+  );
+}
+
+/** The game tooltip beside the item under the pointer, with its market prices. */
+export function HoverTooltip({ market, hovered }: { market: Dv2Market; hovered: HoveredItem }) {
+  const { row, anchor } = hovered;
+  const ref = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState({ left: anchor.right + 12, top: anchor.top });
+  // The tooltip text arrives after the box appears, so keep it on screen as it grows.
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const fit = () => setPlace({
+      left: Math.max(8, Math.min(anchor.right + 12, window.innerWidth - box.offsetWidth - 8)),
+      top: Math.max(8, Math.min(anchor.top, window.innerHeight - box.offsetHeight - 8)),
+    });
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [anchor]);
+
+  return (
+    <div ref={ref} className="ms-dv2-hover" style={place} role="tooltip" data-testid="dv2-hover-tooltip">
+      <TooltipCard market={market} row={row} />
+      <dl className="ms-dv2-stats">
+        <dt>{t('AH_BUYOUT')}</dt><dd>{money(row.minPrice)}</dd>
+        <dt>{t('AH_BID')}</dt><dd>{money(row.bidMinPrice)}</dd>
+        <dt>{t('INSIGHTS_COL_LISTED')}</dt><dd>{formatInt(row.totalQty, getActiveLanguage())}</dd>
+      </dl>
     </div>
   );
 }
