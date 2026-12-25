@@ -70,7 +70,8 @@ export function DataPacksButton() {
             <DataPackList />
           </div>
         </div>,
-        document.body,
+        // Theme colours and fonts are defined on the app shell, not on the body.
+        document.querySelector('[data-testid="app-shell"]') ?? document.body,
       )}
     </>
   );
