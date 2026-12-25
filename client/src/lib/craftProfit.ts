@@ -1,3 +1,4 @@
+import { applyVendorHotfixes } from './vendorHotfixes.js';
 import { t } from '../i18n/core.js';
 import type { FlavorId } from '@marketsync/shared';
 
@@ -241,7 +242,7 @@ export function loadRecipeCatalog(flavor: FlavorId): Promise<RecipeCatalog> {
           !Array.isArray(value.professions) || !value.items || !value.vendorPrices) {
         throw new Error(t('WEB_MISC_ERR_RECIPE_CATALOG_FORMAT'));
       }
-      return value;
+      return value.sellPrices ? { ...value, sellPrices: applyVendorHotfixes(flavor, value.sellPrices) } : value;
     }).catch((error) => {
       catalogs.delete(flavor);
       throw error;

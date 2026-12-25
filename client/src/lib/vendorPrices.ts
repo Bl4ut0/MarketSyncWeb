@@ -1,3 +1,4 @@
+import { applyVendorHotfixes } from './vendorHotfixes.js';
 /**
  * Vendor sell prices for one edition: what an NPC vendor pays for an item, in copper.
  * Built locally with MarketSyncData scripts/build-vendor.js and stored as
@@ -18,7 +19,7 @@ export function loadVendorSellPrices(flavor: string): Promise<Record<number, num
       for (const [id, copper] of Object.entries(value.sellPrices)) {
         if (Number.isSafeInteger(copper) && copper > 0) prices[Number(id)] = copper;
       }
-      return prices;
+      return applyVendorHotfixes(flavor, prices);
     })
     .catch(() => {
       cache.delete(flavor);
