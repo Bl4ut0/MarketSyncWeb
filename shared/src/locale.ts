@@ -194,6 +194,9 @@ export function toCatalogLocaleCode(lang?: string | null): LanguageCode | null {
 }
 
 export function normalizeTooltipCacheLocale(lang?: string | null): string {
+  // Saved tooltips carry the cache code itself ('tw', 'cn', 'mx'), which is not a language code.
+  // Reading it as one gave English and put foreign tooltips in the English cache.
+  if (lang && (lang === 'en' || Object.values(WOWHEAD_LOCALE_BY_CODE).includes(lang))) return lang;
   return toWowheadLocale(lang) || 'en';
 }
 
