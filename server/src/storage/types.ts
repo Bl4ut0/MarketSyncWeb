@@ -146,6 +146,7 @@ export interface UpsertUserPreferencesInput {
   bagIcons?: Record<string, string> | null;
   chatBadge?: ChatBadgeId | null;
   favorites?: UserFavoriteItem[];
+  favoriteCharacters?: string[];
   bags?: Record<string, UserBagEntry> | null;
 }
 

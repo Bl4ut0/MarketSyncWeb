@@ -360,6 +360,8 @@ export function mergeUserPreferences(
       input.chatBadge !== undefined
         ? input.chatBadge
         : (existing?.chatBadge ?? null),
+    favoriteCharacters:
+      input.favoriteCharacters ?? existing?.favoriteCharacters ?? [],
     favorites:
       input.favorites !== undefined
         ? input.favorites
@@ -450,6 +452,17 @@ export function mapPreferencesRow(row: SqlRow): UserPreferences {
     }
   }
 
+  let favoriteCharacters: string[] = [];
+  const rawFavoriteCharacters = asNullableString(row.favorite_characters_json);
+  if (rawFavoriteCharacters) {
+    try {
+      const parsed: unknown = JSON.parse(rawFavoriteCharacters);
+      if (Array.isArray(parsed)) favoriteCharacters = parsed.filter((id): id is string => typeof id === 'string');
+    } catch {
+      favoriteCharacters = [];
+    }
+  }
+
   let bags: Record<string, UserBagEntry> | null = null;
   const rawBags = asNullableString(row.bags_json);
   if (rawBags) {
@@ -499,6 +512,7 @@ export function mapPreferencesRow(row: SqlRow): UserPreferences {
     bagIcons,
     chatBadge: isChatBadgeId(row.chat_badge) ? row.chat_badge : null,
     favorites,
+    favoriteCharacters,
     bags,
     updatedAt: asString(row.updated_at),
   };
@@ -1017,8 +1031,8 @@ export class D1StorageAdapter implements StorageAdapter {
       .prepare(
         `INSERT INTO user_preferences (
           user_id, active_character_id, default_flavor, default_partition,
-          default_faction, language, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          default_faction, language, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at, favorite_characters_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
           active_character_id = excluded.active_character_id,
           default_flavor = excluded.default_flavor,
@@ -1030,7 +1044,8 @@ export class D1StorageAdapter implements StorageAdapter {
           chat_badge = excluded.chat_badge,
           favorites_json = excluded.favorites_json,
           bags_json = excluded.bags_json,
-          updated_at = excluded.updated_at`,
+          updated_at = excluded.updated_at,
+          favorite_characters_json = excluded.favorite_characters_json`,
       )
       .bind(
         userId,
@@ -1045,6 +1060,7 @@ export class D1StorageAdapter implements StorageAdapter {
         JSON.stringify(merged.favorites),
         merged.bags ? JSON.stringify(merged.bags) : null,
         merged.updatedAt,
+        JSON.stringify(merged.favoriteCharacters ?? []),
       )
       .run();
 

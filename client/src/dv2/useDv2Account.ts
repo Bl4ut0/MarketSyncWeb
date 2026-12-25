@@ -122,6 +122,17 @@ export function useDv2Account({ flavor, partitionKey, faction, onMarket }: Scope
       setStatus(res.message ?? res.error ?? null);
       return res;
     },
+    favoriteCharacterIds: preferences?.favoriteCharacters ?? [],
+    onToggleFavoriteCharacter: async (id) => {
+      const current = preferences?.favoriteCharacters ?? [];
+      const next = current.includes(id) ? current.filter((other) => other !== id) : [...current, id];
+      try {
+        const res = await savePreferences({ favoriteCharacters: next });
+        setPreferences(res.preferences);
+      } catch (err) {
+        setStatus(err instanceof Error ? err.message : t('DV2_SAVE_FAILED'));
+      }
+    },
     onSelectCharacter: async (character) => {
       const realm = character.ruleset ?? character.realmSlug;
       const nextPartition = realm ? normalizePartitionKey(character.flavor, realm).key : partitionKey;

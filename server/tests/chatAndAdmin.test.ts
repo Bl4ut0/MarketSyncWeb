@@ -35,6 +35,7 @@ const ALL_MIGRATIONS_SQL = [
   fs.readFileSync(path.join(MIGRATIONS_DIR, '0002_chat_moderation.sql'), 'utf8'),
   fs.readFileSync(path.join(MIGRATIONS_DIR, '0003_chat_badge.sql'), 'utf8'),
   fs.readFileSync(path.join(MIGRATIONS_DIR, '0004_preferences_language.sql'), 'utf8'),
+  fs.readFileSync(path.join(MIGRATIONS_DIR, '0006_favorite_characters.sql'), 'utf8'),
 ].join('\n');
 
 type SqlBindValue = null | number | bigint | string | Uint8Array;
@@ -991,6 +992,21 @@ describe('Track 1: Barrens Chat Auth/Moderation/Admin, Localized Bnet, Preferenc
       ctx,
     );
     expect(putPrefs.status).toBe(200);
+
+    const putFavorites = (favoriteCharacters: unknown) => worker.fetch(
+      new Request('https://mstest.bl4ut0.dev/api/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Cookie: offenderCookie },
+        body: JSON.stringify({ favoriteCharacters }),
+      }),
+      env,
+      ctx,
+    );
+    expect((await putFavorites('nope')).status).toBe(400);
+    const favorited = await putFavorites([offenderChar.id, offenderChar.id]);
+    expect(await favorited.json()).toMatchObject({
+      preferences: { favoriteCharacters: [offenderChar.id], sceneId: 'barrens-oasis' },
+    });
     expect(await putPrefs.json()).toMatchObject({
       preferences: {
         activeCharacterId: offenderChar.id,

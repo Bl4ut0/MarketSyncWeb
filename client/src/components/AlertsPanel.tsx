@@ -37,6 +37,8 @@ interface AlertsPanelProps {
   activePartition: string;
   activeFaction: FactionPartition;
   activeCharacterId: string | null;
+  favoriteCharacterIds: string[];
+  onToggleFavoriteCharacter: (id: string) => Promise<void>;
   initialItemKey?: string;
   notificationEmail: string;
   alerts: AlertRule[];
@@ -232,6 +234,8 @@ export function AlertsPanel({
   activePartition,
   activeFaction,
   activeCharacterId,
+  favoriteCharacterIds,
+  onToggleFavoriteCharacter,
   initialItemKey,
   notificationEmail,
   alerts,
@@ -303,7 +307,9 @@ export function AlertsPanel({
   const characters = auth.characters ?? [];
   // Until a flavor is opened or closed by hand, only the one being viewed is open.
   const [openFlavors, setOpenFlavors] = useState<Partial<Record<FlavorId, boolean>>>({});
-  const characterGroups = groupCharacters(characters);
+  const favoriteCharacters = characters.filter((ch) => favoriteCharacterIds.includes(ch.id));
+  // A favorite is listed once, at the top.
+  const characterGroups = groupCharacters(characters.filter((ch) => !favoriteCharacterIds.includes(ch.id)));
   const defaultFlavor = characterGroups.some((group) => group.flavor === activeFlavor) ? activeFlavor : characterGroups[0]?.flavor;
   const condMeta = CONDITION_META[condition];
 
@@ -468,6 +474,83 @@ export function AlertsPanel({
 
   const previewUrl = getEmailPreviewUrl(condition, urgent);
   const partitionSuggestions = FLAVORS[charFlavor].knownPartitions;
+
+  const renderCharacter = (ch: LinkedCharacter, showPlace = false) => {
+    const isActiveChar = activeCharacterId === ch.id;
+    const isFavorite = favoriteCharacterIds.includes(ch.id);
+    const isCustom =
+      ch.source === 'custom' || ch.id.startsWith('custom_');
+                        return (
+<li
+  key={ch.id}
+  className="ms-char-card"
+  style={
+    isActiveChar
+      ? {
+          borderColor: 'var(--accent-primary)',
+          boxShadow: '0 0 0 1px var(--accent-primary)',
+        }
+      : undefined
+  }
+  data-testid={`character-card-${ch.id}`}
+>
+  <button
+    type="button"
+    onClick={() => void onSelectCharacter(ch)}
+    aria-pressed={isActiveChar}
+    title={t('WEB_ALERT_TITLE_SELECT_CHAR')}
+    style={{
+      background: 'transparent',
+      border: 0,
+      padding: 0,
+      color: 'inherit',
+      textAlign: 'left',
+      cursor: 'pointer',
+      flex: 1,
+      minWidth: 0,
+    }}
+  >
+    <strong>{formatCharacterLabel(ch)}</strong>
+    <div className="ms-muted">
+      {(showPlace ? [localizeFlavorShort(ch.flavor), ch.ruleset ?? ch.realmSlug, ch.faction, ch.race] : [ch.faction, ch.race]).filter(Boolean).join(' • ')}
+    </div>
+  </button>
+  <div className="ms-inline-row">
+    {isPersistent && (
+      <button
+        type="button"
+        className="ms-btn ms-btn-secondary ms-btn-xs ms-char-star"
+        data-testid={`favorite-character-${ch.id}`}
+        aria-pressed={isFavorite}
+        aria-label={fmt(isFavorite ? 'WEB_CHAR_FAVORITE_REMOVE' : 'WEB_CHAR_FAVORITE_ADD', { name: ch.name })}
+        title={fmt(isFavorite ? 'WEB_CHAR_FAVORITE_REMOVE' : 'WEB_CHAR_FAVORITE_ADD', { name: ch.name })}
+        onClick={() => void onToggleFavoriteCharacter(ch.id)}
+      >
+        {isFavorite ? '★' : '☆'}
+      </button>
+    )}
+    {isActiveChar && <span className="ms-badge">{t('AHJ_ACTIVE')}</span>}
+    {isCustom && <span className="ms-badge">{t('GLS_BADGE_CUSTOM')}</span>}
+    <span className="ms-badge">
+      {ch.level ? fmt('WEB_ALERT_LEVEL', { level: ch.level }) : ch.region.toUpperCase()}
+      {ch.className ? ` ${ch.className}` : ''}
+    </span>
+    {isCustom && (
+      <button
+        type="button"
+        className="ms-btn ms-btn-danger ms-btn-xs"
+        data-testid={`delete-custom-char-${ch.id}`}
+        disabled={!isPersistent || !isLoggedIn}
+        aria-label={fmt('WEB_ALERT_ARIA_DELETE_CHAR', { name: ch.name })}
+        onClick={() => void onDeleteCharacter(ch.id)}
+      >
+        {t('GM_BTN_DELETE')}
+      </button>
+    )}
+  </div>
+</li>
+                        );
+  };
 
   return (
     <section
@@ -674,6 +757,14 @@ export function AlertsPanel({
               </p>
             ) : (
               <div className="ms-char-groups">
+                {favoriteCharacters.length > 0 && (
+                  <section className="ms-char-group" data-testid="character-favorites">
+                    <h4 className="ms-char-favorites-head">★ {t('WEB_CHAR_FAVORITES')}</h4>
+                    <ul className="ms-char-list">
+                      {favoriteCharacters.map((ch) => renderCharacter(ch, true))}
+                    </ul>
+                  </section>
+                )}
                 {characterGroups.map((group) => {
                   const open = openFlavors[group.flavor] ?? group.flavor === defaultFlavor;
                   return (
@@ -692,68 +783,7 @@ export function AlertsPanel({
                         <div key={realm.slug} className="ms-char-realm">
                           <h4>{realm.label}</h4>
                           <ul className="ms-char-list">
-                            {realm.characters.map((ch) => {
-                              const isActiveChar = activeCharacterId === ch.id;
-                              const isCustom =
-                                ch.source === 'custom' || ch.id.startsWith('custom_');
-                        return (
-                          <li
-                            key={ch.id}
-                            className="ms-char-card"
-                            style={
-                              isActiveChar
-                                ? {
-                                    borderColor: 'var(--accent-primary)',
-                                    boxShadow: '0 0 0 1px var(--accent-primary)',
-                                  }
-                                : undefined
-                            }
-                            data-testid={`character-card-${ch.id}`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => void onSelectCharacter(ch)}
-                              aria-pressed={isActiveChar}
-                              title={t('WEB_ALERT_TITLE_SELECT_CHAR')}
-                              style={{
-                                background: 'transparent',
-                                border: 0,
-                                padding: 0,
-                                color: 'inherit',
-                                textAlign: 'left',
-                                cursor: 'pointer',
-                                flex: 1,
-                                minWidth: 0,
-                              }}
-                            >
-                              <strong>{formatCharacterLabel(ch)}</strong>
-                              <div className="ms-muted">
-                                {[ch.faction, ch.race].filter(Boolean).join(' • ')}
-                              </div>
-                            </button>
-                            <div className="ms-inline-row">
-                              {isActiveChar && <span className="ms-badge">{t('AHJ_ACTIVE')}</span>}
-                              {isCustom && <span className="ms-badge">{t('GLS_BADGE_CUSTOM')}</span>}
-                              <span className="ms-badge">
-                                {ch.level ? fmt('WEB_ALERT_LEVEL', { level: ch.level }) : ch.region.toUpperCase()}
-                                {ch.className ? ` ${ch.className}` : ''}
-                              </span>
-                              {isCustom && (
-                                <button
-                                  type="button"
-                                  className="ms-btn ms-btn-danger ms-btn-xs"
-                                  data-testid={`delete-custom-char-${ch.id}`}
-                                  disabled={!isPersistent || !isLoggedIn}
-                                  aria-label={fmt('WEB_ALERT_ARIA_DELETE_CHAR', { name: ch.name })}
-                                  onClick={() => void onDeleteCharacter(ch.id)}
-                                >
-                                  {t('GM_BTN_DELETE')}
-                                </button>
-                              )}
-                            </div>
-                          </li>
-                        );
-                            })}
+                            {realm.characters.map((ch) => renderCharacter(ch))}
                           </ul>
                         </div>
                       ))}

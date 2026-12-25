@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DataPackList } from './DataPacks.js';
 import { CopperDisplay } from './CopperDisplay.js';
 import { fmt, t, useLanguage } from '../i18n/index.js';
 import { formatInt, localizeFactionName } from '../i18n/format.js';
@@ -255,6 +256,10 @@ export function MobileApp({
                 </svg>
                 <span>{t('DOWNLOAD_LABEL')} ↗</span>
               </a>
+              <details className="ms-m-packs">
+                <summary className="ms-m-flavor-option ms-m-curseforge-link">{t('DL_PACKS')}</summary>
+                <DataPackList />
+              </details>
               <a
                 href="/docs/"
                 className="ms-m-flavor-option"

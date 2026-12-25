@@ -221,6 +221,17 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-preview .ms-dv2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ms-dv2-sample-note { margin: 0; font-style: italic; color: var(--text-secondary); }
 
+.ms-dv2-help { min-width: 32px; font-weight: 700; }
+/* Data & API reference */
+.ms-dv2-docs { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+.ms-dv2-docs > * { flex: none; }
+.ms-dv2-docs ul { margin: 0; padding-left: 18px; line-height: 1.7; }
+.ms-dv2-docs code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.ms-dv2-docs pre { margin: 8px 0; padding: 8px 10px; background: var(--bg-page); border: 1px solid var(--border-primary); border-radius: 8px; white-space: pre-wrap; }
+.ms-dv2-docs article + article, .ms-dv2-docs details + details { border-top: 1px solid var(--border-primary); padding-top: 8px; margin-top: 8px; }
+.ms-dv2-docs summary { cursor: pointer; font-weight: 600; }
+.ms-dv2-docs p { margin: 4px 0; color: var(--text-secondary); }
+
 /* Jump to an item */
 .ms-dv2-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 70px 16px; background: rgba(0, 0, 0, 0.7); }
 .ms-dv2-overlay > div { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 480px; }

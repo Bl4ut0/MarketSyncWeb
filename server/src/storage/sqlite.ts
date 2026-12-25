@@ -163,6 +163,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         bag_icons_json TEXT,
         chat_badge TEXT,
         favorites_json TEXT NOT NULL DEFAULT '[]',
+        favorite_characters_json TEXT,
         bags_json TEXT,
         updated_at TEXT NOT NULL
       );
@@ -402,6 +403,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
       { name: 'scene_id', definition: 'TEXT' },
       { name: 'bag_icons_json', definition: 'TEXT' },
       { name: 'chat_badge', definition: 'TEXT' },
+      { name: 'favorite_characters_json', definition: 'TEXT' },
     ]);
 
     this.db.exec(`
@@ -663,8 +665,8 @@ export class SqliteStorageAdapter implements StorageAdapter {
       .prepare(
         `INSERT INTO user_preferences (
           user_id, active_character_id, default_flavor, default_partition,
-          default_faction, language, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          default_faction, language, scene_id, bag_icons_json, chat_badge, favorites_json, bags_json, updated_at, favorite_characters_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
           active_character_id = excluded.active_character_id,
           default_flavor = excluded.default_flavor,
@@ -676,7 +678,8 @@ export class SqliteStorageAdapter implements StorageAdapter {
           chat_badge = excluded.chat_badge,
           favorites_json = excluded.favorites_json,
           bags_json = excluded.bags_json,
-          updated_at = excluded.updated_at`,
+          updated_at = excluded.updated_at,
+          favorite_characters_json = excluded.favorite_characters_json`,
       )
       .run(
         userId,
@@ -691,6 +694,7 @@ export class SqliteStorageAdapter implements StorageAdapter {
         JSON.stringify(merged.favorites),
         merged.bags ? JSON.stringify(merged.bags) : null,
         merged.updatedAt,
+        JSON.stringify(merged.favoriteCharacters ?? []),
       );
 
     return merged;

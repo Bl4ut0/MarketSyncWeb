@@ -248,7 +248,7 @@ type Caller =
   | { ok: true; limitKey: string; keyed: boolean }
   | { ok: false; status: 401 | 429 | 503; error: string };
 
-async function resolveCaller(
+export async function resolveCaller(
   authHeader: string | undefined,
   apiKeyHeader: string | undefined,
   clientIp: string,
@@ -273,7 +273,7 @@ async function resolveCaller(
   return { ok: true, limitKey, keyed: false };
 }
 
-function clientIpOf(headers: Headers): string {
+export function clientIpOf(headers: Headers): string {
   return headers.get('cf-connecting-ip')
     ?? headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     ?? 'unknown';
@@ -285,13 +285,32 @@ function parseItemId(raw: string): number | null {
   return value >= 1 && value <= MAX_ITEM_ID ? value : null;
 }
 
-function jsonResponse(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
+export function jsonResponse(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return Response.json(body, {
     status,
     headers: {
       'Access-Control-Allow-Origin': '*',
       'Cache-Control': status === 200 ? 'public, max-age=60' : 'no-store',
       ...extra,
+    },
+  });
+}
+
+/** One row per item and market, for spreadsheets. */
+export function pricesCsv(items: Array<ItemPrice & { type?: string }>): string {
+  const text = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  const rows = items.flatMap((item) => item.markets.map((m) => [
+    item.itemId, text(item.name ?? ''), item.type ?? '', text(m.partition), text(m.faction), m.minPrice, m.totalQty, m.listings,
+  ].join(',')));
+  return ['itemId,name,type,partition,faction,minPrice,totalQty,listings', ...rows, ''].join('\n');
+}
+
+function csvResponse(items: Array<ItemPrice & { type?: string }>): Response {
+  return new Response(pricesCsv(items), {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'public, max-age=60',
     },
   });
 }
@@ -341,6 +360,7 @@ export function registerPriceApi(app: Hono, deps: PriceApiDeps): void {
     if (!shard) return jsonResponse({ error: 'prices_unavailable' }, 503);
     const price = toItemPrice(itemId, shard);
     if (!price) return jsonResponse({ error: 'item_not_found', itemId }, 404);
+    if (c.req.query('format') === 'csv') return csvResponse([price]);
     return jsonResponse({ flavor, region, timestamp: shard.timestamp, ...price });
   }, readParams(c)));
 
@@ -367,6 +387,7 @@ export function registerPriceApi(app: Hono, deps: PriceApiDeps): void {
       if (price) found.push(price);
       else missing.push(id);
     }
+    if (c.req.query('format') === 'csv') return csvResponse(found);
     return jsonResponse({ flavor, region, timestamp, items: found, missing });
   }, readParams(c)));
 
@@ -375,7 +396,9 @@ export function registerPriceApi(app: Hono, deps: PriceApiDeps): void {
     if ('error' in filters) return jsonResponse(filters, 400);
     const file = await loadConsumables(deps, flavor, region);
     if (!file) return jsonResponse({ error: 'prices_unavailable' }, 503);
-    return jsonResponse({ flavor, region, timestamp: file.timestamp, ...listConsumables(file, filters) });
+    const list = listConsumables(file, filters);
+    if (c.req.query('format') === 'csv') return csvResponse(list.items);
+    return jsonResponse({ flavor, region, timestamp: file.timestamp, ...list });
   }, readParams(c)));
 }
 

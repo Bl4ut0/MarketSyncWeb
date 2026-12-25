@@ -12,6 +12,11 @@ Base URL (test host, until the site has its own domain): `https://mstest.bl4ut0.
 | `GET /api/v1/prices?ids=2589,2592&flavor=retail&region=us` | Up to 25 items in one call. Ids with no price go under `missing`. |
 | `GET /api/v1/consumables?flavor=forever&region=us&type=potion` | Every priced consumable, filtered and paged. See [Consumables](#consumables). |
 
+| `GET /api/v1/datasets` | Newest capture per game version and region, with links to every data file. |
+| `GET /api/v1/file?path=datasets/…` | Any published data file, readable from other sites. |
+
+The three price calls return CSV with `format=csv`. The DV2 page `/dv2?page=data` is the public reference for all datasets.
+
 Parameters:
 
 - `itemId` (single) or `ids` (batch, comma-separated whole numbers, no duplicates). Required.

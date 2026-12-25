@@ -33,6 +33,7 @@ import {
 } from '@marketsync/shared';
 import { AlertsPanel } from './components/AlertsPanel.js';
 import { CopperDisplay } from './components/CopperDisplay.js';
+import { DataPacksButton } from './components/DataPacks.js';
 import { CraftProfitPanel } from './components/CraftProfitPanel.js';
 import { LanguageSelect } from './components/LanguageSelect.js';
 import {
@@ -1140,6 +1141,17 @@ export function App() {
     return res;
   };
 
+  const handleToggleFavoriteCharacter = async (id: string) => {
+    const current = preferences?.favoriteCharacters ?? [];
+    const next = current.includes(id) ? current.filter((other) => other !== id) : [...current, id];
+    try {
+      const { preferences: updated } = await savePreferences({ favoriteCharacters: next });
+      setPreferences(updated);
+    } catch (err) {
+      setAlertsStatus(err instanceof Error ? err.message : t('WEB_MISC_ERR_SAVE_PREFERENCES'));
+    }
+  };
+
   const handleSelectCharacter = async (character: LinkedCharacter) => {
     const nextFlavor = character.flavor;
     const rawPartition = character.ruleset ?? character.realmSlug;
@@ -1631,6 +1643,8 @@ export function App() {
       activePartition={partitionKey}
       activeFaction={faction}
       activeCharacterId={preferences?.activeCharacterId ?? null}
+      favoriteCharacterIds={preferences?.favoriteCharacters ?? []}
+      onToggleFavoriteCharacter={handleToggleFavoriteCharacter}
       initialItemKey={initialAlertItemKey}
       notificationEmail={notificationEmail}
       alerts={alerts}
@@ -2068,8 +2082,9 @@ export function App() {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M18.326 9.2045C19.6608 8.4418 21.3999 7.8256 23.5 7.625H16.25L15.1562 5.375H2.5L4.0312 8.1875C5.9062 8.5312 7.2188 9.6875 7.5938 11.4062C5.9062 11.75 4.6562 12.6875 3.9688 14.125H9.1875L10.375 18.625H14.6875L15.8438 14.125H20.0625C19.5312 12.875 18.5938 11.9688 17.25 11.5312C17.4688 10.6562 17.826 9.8608 18.326 9.2045Z" />
                   </svg>
-                  <span>{t('DOWNLOAD_LABEL')}</span>
+                  <span>{t('DL_ADDON')}</span>
                 </a>
+                <DataPacksButton />
                 <LanguageSelect onSelectPreference={handleSelectLanguagePreference} />
                 {harborUrl && (
                   <button type="button" className="ms-btn ms-btn-primary ms-enter-azeroth" onClick={toggleExplore}>

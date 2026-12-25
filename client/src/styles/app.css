@@ -2791,7 +2791,23 @@ code {
 }
 
 /* Characters grouped by flavor, then realm */
+.ms-char-favorites-head { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: var(--text-accent); }
+.ms-char-star { min-width: 32px; min-height: 32px; font-size: 16px; }
 .ms-char-groups { display: flex; flex-direction: column; gap: 8px; }
 .ms-char-group-toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-primary); border-radius: 8px; background: var(--bg-page); color: var(--text-primary); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; }
 .ms-char-realm { padding: 0 0 0 10px; }
 .ms-char-realm h4 { margin: 10px 0 6px; font-size: 12px; color: var(--text-accent); }
+
+/* Data pack downloads */
+.ms-packs-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: flex-start; padding: 8vh 16px 16px; background: rgba(0, 0, 0, 0.65); }
+.ms-packs-window { width: min(480px, 100%); max-height: 80vh; overflow-y: auto; padding: 16px; background: var(--bg-page); border: 1px solid var(--border-primary); border-radius: 10px; color: var(--text-primary); }
+.ms-packs-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ms-packs-head h2 { margin: 0; font-size: 18px; }
+.ms-packs details + details { margin-top: 6px; }
+.ms-packs summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--border-primary); border-radius: 8px; font-weight: 700; cursor: pointer; }
+.ms-packs summary small { font-weight: 400; color: var(--text-accent); }
+.ms-packs ul { margin: 0; padding: 4px 6px; list-style: none; }
+.ms-packs li { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; }
+.ms-packs a { color: #ff9d76; text-decoration: none; }
+.ms-packs li span { opacity: 0.6; }
+.ms-packs em { font-size: 11px; font-style: normal; text-align: right; opacity: 0.75; }

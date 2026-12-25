@@ -14,6 +14,7 @@ import { snapshotClient, type EnrichedAuctionRow, type MarketAnalyticsPayload } 
 import { AuctionPage, Change, versusTypical } from './AuctionPage.js';
 import { Dashboard, MODULES, addWidget } from './Dashboard.js';
 import { HoverTooltip, ItemButtons, ItemHoverContext, ItemName, ItemStats, PriceChart, TooltipCard, money, useItemsByKey, useRows, type HoveredItem, type ItemActions } from './items.js';
+import { DataDocs } from './DataDocs.js';
 import { ModulePreview } from './ModulePreview.js';
 import { PANEL_WIDTHS, loadPanelSettings, savePanelSettings, type Dv2PanelSettings } from './panelSettings.js';
 import { DEFAULT_DV2_PRESETS, loadLocalDraft, saveLocalDraft, type Dv2DashboardLayout, type Dv2WidgetType } from './layoutSchema.js';
@@ -21,14 +22,14 @@ import { useDv2Account } from './useDv2Account.js';
 import { useDv2Market, type Dv2Market } from './useDv2Market.js';
 import '../styles/dv2.css';
 
-type Page = 'ah' | 'item' | 'analytics' | 'craft' | 'lists' | 'alerts' | 'dash' | 'modules' | 'account';
+type Page = 'ah' | 'item' | 'analytics' | 'craft' | 'lists' | 'alerts' | 'dash' | 'modules' | 'account' | 'data';
 
 const PAGE_LABELS = {
   ah: 'NAV_AUCTION_HOUSE', item: 'AH_COL_ITEM', analytics: 'NAV_ANALYTICS', craft: 'NAV_PROFESSIONS',
-  lists: 'NAV_SHOPPING_LISTS', alerts: 'NAV_ALERTS', dash: 'DV2_DASHBOARD', modules: 'DV2_MODULES', account: 'DV2_ACCOUNT',
+  lists: 'NAV_SHOPPING_LISTS', alerts: 'NAV_ALERTS', dash: 'DV2_DASHBOARD', modules: 'DV2_MODULES', account: 'DV2_ACCOUNT', data: 'DV2_API',
 } as const;
 const MARKET_PAGES: Page[] = ['ah', 'item', 'analytics', 'craft'];
-const OWN_PAGES: Page[] = ['lists', 'alerts', 'dash', 'modules', 'account'];
+const OWN_PAGES: Page[] = ['lists', 'alerts', 'dash', 'modules', 'account', 'data'];
 const PHONE_PAGES: Page[] = ['ah', 'analytics', 'craft', 'dash', 'account'];
 const FLAVOR_BAR: Array<[FlavorId, string, string]> = [
   ['retail', 'Retail', '#f4c95d'],
@@ -283,6 +284,8 @@ export function Dv2App() {
           <Dashboard layout={layout} onChange={saveLayout} onReset={(preset) => saveLayout(DEFAULT_DV2_PRESETS[preset])}
             onOpenModules={() => go('modules')} market={market} watchKeys={watch} list={account.activeList} onSelect={select} />
         );
+      case 'data':
+        return <DataDocs />;
       case 'modules':
         return (
           <div className="ms-dv2-modules">
@@ -379,6 +382,7 @@ export function Dv2App() {
             <h1>{t(PAGE_LABELS[page])}</h1>
             <span className="ms-dv2-muted">{FLAVORS[flavor].shortLabel} · {localizeFactionName(market.faction)}</span>
             <button type="button" className="ms-dv2-btn" onClick={() => setCommand(true)} data-testid="dv2-search-btn">{t('SEARCH_LABEL')}</button>
+            <button type="button" className="ms-dv2-btn ms-dv2-help" onClick={() => go('data')} aria-label={t('DV2_API')} title={t('DV2_API')} data-testid="dv2-help-btn">?</button>
           </header>
           <div className="ms-dv2-page">
             {market.error && <p className="ms-dv2-down" role="alert">{market.error}</p>}

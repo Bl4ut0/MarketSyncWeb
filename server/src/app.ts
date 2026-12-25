@@ -1,6 +1,7 @@
 import { Hono, type Context, type Next } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { cors } from 'hono/cors';
+import { registerDataApi } from './api/dataApi.js';
 import { registerPriceApi, type PriceApiDeps } from './api/priceApi.js';
 import { registerAnalyticsApi } from './api/analyticsApi.js';
 import {
@@ -383,7 +384,17 @@ export function createApp(options: CreateAppOptions): Hono {
   });
 
   // Item price API (/api/v1). Off unless the host passes priceApi deps.
-  if (options.priceApi) registerPriceApi(app, options.priceApi);
+  if (options.priceApi) {
+    registerPriceApi(app, options.priceApi);
+    registerDataApi(app, options.priceApi, (requestUrl) => ({
+      dataBaseUrl,
+      dataBucket: options.dataBucket,
+      fetchImpl: options.fetchImpl,
+      edgeCache: options.edgeCache,
+      executionCtx: options.executionCtx,
+      requestUrl,
+    }));
+  }
 
   // Dedicated prepared-analytics endpoint + aggregate hit/miss/fallback counters.
   // Keeps `/api/datasets/snapshot` working unchanged for older clients.
@@ -1649,6 +1660,14 @@ export function createApp(options: CreateAppOptions): Hono {
         );
       }
       patch.favorites = favCheck.value;
+    }
+
+    if (body.favoriteCharacters !== undefined) {
+      const ids = body.favoriteCharacters;
+      if (!Array.isArray(ids) || ids.length > 100 || !ids.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 256)) {
+        return c.json({ error: 'invalid_favorite_characters', message: 'favoriteCharacters must be up to 100 character ids.' }, 400);
+      }
+      patch.favoriteCharacters = [...new Set(ids as string[])];
     }
 
     if (body.bags !== undefined) {

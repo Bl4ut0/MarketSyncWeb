@@ -455,6 +455,8 @@ export interface UserPreferences {
   bagIcons?: Record<string, string> | null;
   chatBadge?: ChatBadgeId | null;
   favorites: UserFavoriteItem[];
+  /** Character ids pinned to the top of the character list. */
+  favoriteCharacters?: string[];
   bags: Record<string, UserBagEntry> | null;
   updatedAt: string;
 }
