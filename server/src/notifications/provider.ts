@@ -6,7 +6,7 @@ import {
   type EmailSendResult,
 } from './email.js';
 
-export const DEFAULT_PUBLIC_BASE_URL = 'https://mstest.bl4ut0.dev';
+export const DEFAULT_PUBLIC_BASE_URL = 'https://marketsync.gg';
 export const BREVO_SMTP_EMAIL_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
 
 export type EmailProviderKind = 'none' | 'brevo' | 'webhook' | 'smtp';

@@ -5,6 +5,10 @@
   "compatibility_date": "2026-04-01",
   "routes": [
     {
+      "pattern": "marketsync.gg",
+      "custom_domain": true
+    },
+    {
       "pattern": "mstest.bl4ut0.dev",
       "custom_domain": true
     }

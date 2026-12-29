@@ -115,13 +115,16 @@ export function useItemsByKey(market: Dv2Market, keys: readonly string[]) {
   return rows;
 }
 
-function Sparkline({ points }: { points: PriceHistoryPoint[] }) {
-  const values = [...points].sort((a, b) => a.timestamp - b.timestamp).map((p) => p.minPrice).filter((v) => v > 0);
+function trendColor(first: number, last: number): string {
+  return last < first ? 'var(--dv2-down)' : last > first ? 'var(--dv2-up)' : 'var(--text-muted)';
+}
+
+function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2) return <p className="ms-dv2-muted">{t('DV2_NO_HISTORY')}</p>;
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
   const line = values.map((v, i) => `${((i * 300) / (values.length - 1)).toFixed(1)},${(76 - ((v - min) / span) * 72).toFixed(1)}`).join(' ');
-  const color = values[values.length - 1]! < values[0]! ? 'var(--dv2-down)' : 'var(--dv2-up)';
+  const color = trendColor(values[0]!, values[values.length - 1]!);
   return (
     <>
       <svg className="ms-dv2-spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true">
@@ -142,11 +145,10 @@ export function TrendLine({ values }: { values: number[] | undefined }) {
   const min = Math.min(...values);
   const span = Math.max(...values) - min;
   const line = values.map((v, i) => `${((i * 64) / (values.length - 1)).toFixed(1)},${(span ? 18 - ((v - min) / span) * 16 : 10).toFixed(1)}`).join(' ');
-  const change = values[values.length - 1]! - values[0]!;
   return (
     <svg className="ms-dv2-trend" viewBox="0 0 64 20" aria-hidden="true">
       <polyline points={line} fill="none" strokeWidth="1.5"
-        stroke={change < 0 ? 'var(--dv2-down)' : change > 0 ? 'var(--dv2-up)' : 'var(--text-muted)'} />
+        stroke={trendColor(values[0]!, values[values.length - 1]!)} />
     </svg>
   );
 }
@@ -157,8 +159,11 @@ export function PriceChart({ market, row }: { market: Dv2Market; row: EnrichedAu
   const { block, blocks, partitionKey, faction, region } = market;
   const key = `${block?.path}|${partitionKey}|${faction}|${row.itemKey}|${hours}`;
 
+  const statsTrend = hours === 24 ? market.stats?.[row.itemId]?.trend : undefined;
+  const useStatsTrend = Boolean(statsTrend && statsTrend.length >= 2);
+
   useEffect(() => {
-    if (!block) return;
+    if (!block || useStatsTrend) return;
     const controller = new AbortController();
     void snapshotClient.getItemHistory({
       blocks: selectHistoryBlocks(blocks, block, hours).map((b) => ({ path: b.path, flavor: b.flavor })),
@@ -168,7 +173,13 @@ export function PriceChart({ market, row }: { market: Dv2Market; row: EnrichedAu
       .then(({ points }) => { if (!controller.signal.aborted) setHistory({ key, points }); })
       .catch(() => { if (!controller.signal.aborted) setHistory({ key, points: [] }); });
     return () => controller.abort();
-  }, [key]);
+  }, [key, useStatsTrend]);
+
+  const chartValues = useStatsTrend
+    ? statsTrend!
+    : history?.key === key
+      ? [...history.points].sort((a, b) => a.timestamp - b.timestamp).map((p) => p.minPrice).filter((v) => v > 0)
+      : null;
 
   return (
     <div className="ms-dv2-chart">
@@ -179,7 +190,7 @@ export function PriceChart({ market, row }: { market: Dv2Market; row: EnrichedAu
           </button>
         ))}
       </div>
-      {history?.key === key ? <Sparkline points={history.points} /> : <p className="ms-dv2-muted">{t('HISTORY_ESTIMATING')}</p>}
+      {chartValues ? <Sparkline values={chartValues} /> : <p className="ms-dv2-muted">{t('HISTORY_ESTIMATING')}</p>}
     </div>
   );
 }
