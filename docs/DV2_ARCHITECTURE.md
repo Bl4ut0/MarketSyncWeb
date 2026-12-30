@@ -1,5 +1,7 @@
 # MarketSyncWeb · DesignVersion 2 (`/dv2`) Unified Architecture Blueprint
 
+See [Dashboard modules v1](DV2_MODULES.md) for the local JavaScript prototype, compatibility rules and publication review requirements.
+
 **Date:** 2026-12-22  
 **Target URL:** `https://mstest.bl4ut0.dev/dv2`  
 **Status:** Design complete (5-agent multi-provider synthesis) — proposed, not yet implemented.  

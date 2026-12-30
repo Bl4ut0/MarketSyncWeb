@@ -49,7 +49,7 @@ export interface RowQuery {
 }
 
 /** Rows of the current market, queried in the snapshot worker. */
-export function useRows(market: Dv2Market, query: RowQuery) {
+export function useRows(market: Dv2Market, query: RowQuery, catalogOnly = false) {
   const { path, flavor, partitionKey, faction, ready } = market;
   const { search = '', category = 'all', subcategory = 'all', quality = 'all', minLevel, maxLevel,
     sortBy = 'totalQty', sortDir = 'desc', page = 1, pageSize = 50 } = query;
@@ -77,6 +77,7 @@ export function useRows(market: Dv2Market, query: RowQuery) {
 
   // Fetch names and icons the built-in catalog does not have yet.
   useEffect(() => {
+    if (catalogOnly) return;
     const missing = (result?.rows ?? []).filter((r) => (r.isFallback || r.icon === DEFAULT_ITEM_ICON) && !r.isPetCage && r.itemId > 0).map((r) => r.itemId);
     if (!missing.length) return;
     let active = true;
@@ -84,7 +85,7 @@ export function useRows(market: Dv2Market, query: RowQuery) {
       .then((found) => { if (active && Object.keys(found).length) setHydrated((v) => v + 1); })
       .catch(() => undefined);
     return () => { active = false; };
-  }, [result, flavor]);
+  }, [result, flavor, catalogOnly]);
 
   return {
     rows: result?.rows ?? [],

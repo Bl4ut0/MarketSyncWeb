@@ -22,7 +22,7 @@ export const DV2_WIDGET_TYPES = [
   'market-analytics',
   'money-makers',
   'craft-profit',
-  'bid-watch',
+  'bid-watch', 'volume', 'velocity', 'trends',
   'price-chart',
   'item-stat',
   'watchlist',

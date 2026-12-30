@@ -43,6 +43,11 @@ function Rows({ value }: { value: 'price' | 'under' | 'over' | 'trend' }) {
 
 function body(type: Dv2WidgetType) {
   switch (type) {
+    case 'trends': return <Rows value="trend" />;
+    case 'volume':
+    case 'velocity': return <table className="ms-dv2-table"><tbody>{ITEMS.map((item, i) =>
+      <tr key={item.name}><td><Name item={item} /></td><td className="is-num">{type === 'volume' ? [840, 321, 120][i] : [98, 45, 17][i]}</td></tr>
+    )}</tbody></table>;
     case 'kpi-summary':
       return (
         <div className="ms-dv2-kpis">

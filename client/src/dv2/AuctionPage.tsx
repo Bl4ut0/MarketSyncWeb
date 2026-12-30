@@ -39,7 +39,7 @@ export function AuctionPage({ market, selectedKey, onSelect }: {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [subcategory, setSubcategory] = useState('all');
-  const [flyout, setFlyout] = useState<string | null>(null);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [quality, setQuality] = useState('all');
   const [minLevel, setMinLevel] = useState('');
   const [maxLevel, setMaxLevel] = useState('');
@@ -62,38 +62,20 @@ export function AuctionPage({ market, selectedKey, onSelect }: {
   const countLabel = (id: string) => (counts[id] ? formatInt(counts[id]!, lang) : '');
 
   useEffect(() => { setPage(1); }, [search, category, subcategory, quality, minLevel, maxLevel, sort, market.path, market.partitionKey, market.faction]);
-  useEffect(() => { pick('all'); setFlyout(null); }, [market.flavor]);
-  // The breakout floats over the list, so a click elsewhere or Escape puts it away.
-  useEffect(() => {
-    if (!flyout) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as Element).closest('.ms-dv2-cats')) setFlyout(null);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [flyout]);
+  useEffect(() => { pick('all'); setExpandedCategory(null); }, [market.flavor]);
+  const [showCategories, setShowCategories] = useState(false);
+  const parent = categories.find(node => node.id === category);
+  const selectedSub = parent?.subCategories?.flatMap(sub => [sub, ...(sub.children ?? [])]).find(sub => sub.id === subcategory);
 
   return (
     <>
       <div className="ms-dv2-row ms-dv2-filters">
         <input type="search" className="ms-dv2-search" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder={t('SEARCH_LABEL')} aria-label={t('SEARCH_LABEL')} data-testid="dv2-search-input" />
-        <select value={`${category}|${subcategory}`} className="ms-dv2-cat-select" aria-label={t('AHJ_ALL_CATEGORIES')}
-          onChange={(e) => { const [nextCategory = 'all', nextSubcategory] = e.target.value.split('|'); pick(nextCategory, nextSubcategory); }}>
-          <option value="all|all">{t('AHJ_ALL_CATEGORIES')}</option>
-          {categories.map((node) => (
-            <optgroup key={node.id} label={node.label}>
-              <option value={`${node.id}|all`}>{node.label}</option>
-              {node.subCategories?.flatMap((sub) => [sub, ...(sub.children ?? [])]).map((sub) => (
-                <option key={sub.id} value={`${node.id}|${sub.id}`}>{node.label} › {sub.label}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <button type="button" className="ms-dv2-btn ms-dv2-cat-select" aria-expanded={showCategories}
+          onClick={() => setShowCategories(!showCategories)}>
+          {selectedSub?.label ?? parent?.label ?? t('AHJ_ALL_CATEGORIES')} {showCategories ? '-' : '+'}
+        </button>
         <select value={quality} onChange={(e) => setQuality(e.target.value)} aria-label={t('RARITY')}>
           {QUALITIES.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
         </select>
@@ -105,14 +87,14 @@ export function AuctionPage({ market, selectedKey, onSelect }: {
       </div>
 
       <div className="ms-dv2-ah">
-        <nav className="ms-dv2-cats" aria-label={t('AHJ_ALL_CATEGORIES')}>
-          <button type="button" className={category === 'all' ? 'is-on' : ''} onClick={() => { pick('all'); setFlyout(null); }}>
+        <nav className={showCategories ? "ms-dv2-cats is-visible" : "ms-dv2-cats"} aria-label={t('AHJ_ALL_CATEGORIES')}>
+          <button type="button" className={category === 'all' ? 'is-on' : ''} onClick={() => { pick('all'); setExpandedCategory(null); }}>
             <span>{t('AH_ALL')}</span>
           </button>
           {categories.map((node) => {
             const subs = node.subCategories ?? [];
-            const open = flyout === node.id;
-            const choose = (id: string) => { pick(node.id, id); setFlyout(null); };
+            const open = expandedCategory === node.id;
+            const choose = (id: string) => { pick(node.id, id); };
             const chosen = category === node.id
               ? subs.flatMap((sub) => [sub, ...(sub.children ?? [])]).find((sub) => sub.id === subcategory)
               : undefined;
@@ -125,12 +107,12 @@ export function AuctionPage({ market, selectedKey, onSelect }: {
             return (
               <div key={node.id} className="ms-dv2-cat">
                 <button type="button" className={category === node.id ? 'is-on' : ''} aria-expanded={subs.length ? open : undefined}
-                  onClick={() => { pick(node.id); setFlyout(subs.length && !open ? node.id : null); }}>
-                  <span>{node.label}{chosen && <small>{chosen.label}</small>}</span>
-                  <span>{countLabel(node.id)}{subs.length ? ' ›' : ''}</span>
+                  onClick={() => { if (category !== node.id) pick(node.id); setExpandedCategory(subs.length && !open ? node.id : null); }}>
+                  <span>{node.label}{!open && chosen && <small>{chosen.label}</small>}</span>
+                  <span>{countLabel(node.id)}{subs.length ? (open ? ' ?' : ' +') : ''}</span>
                 </button>
                 {open && (
-                  <div className="ms-dv2-flyout">
+                  <div className="ms-dv2-subcats">
                     {option('all', t('AH_ALL'), node.id)}
                     {subs.map((sub) => (
                       <Fragment key={sub.id}>

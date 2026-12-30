@@ -111,6 +111,7 @@ describe('dataset reads with an R2 bucket in front of GitHub', () => {
     };
     await (await proxySnapshotBlock(SNAPSHOT_PATH, options)).arrayBuffer();
     const [stored] = [...store.values()];
+    if (!stored) throw new Error('Expected a cached snapshot response');
     expect(stored.headers.get('Content-Encoding')).toBeNull();
     expect(stored.headers.get('X-Stored-Encoding')).toBe('gzip');
     const hit = await proxySnapshotBlock(SNAPSHOT_PATH, options);

@@ -6,8 +6,10 @@ import { formatInt } from '../i18n/format.js';
 import { getActiveLanguage, t } from '../i18n/index.js';
 import type { StoredShoppingList } from '../lib/shoppingListStore.js';
 import type { EnrichedAuctionRow } from '../lib/snapshotClient.js';
+import { CustomModule } from './CustomModule.js';
+import { safeMode, type LocalModule } from './moduleV1.js';
 import { Change, versusTypical } from './AuctionPage.js';
-import { ItemName, ItemStats, PriceChart, money, useItemsByKey, useRows } from './items.js';
+import { TrendLine, ItemName, ItemStats, PriceChart, money, useItemsByKey, useRows } from './items.js';
 import {
   DV2_GRID_COLUMNS,
   DV2_MAX_LAYOUT_BYTES,
@@ -35,6 +37,9 @@ export const MODULES = [
   ['bid-watch', 'DV2_M_BIDS', 'DV2_M_BIDS_D', 6, 5],
   ['craft-profit', 'DV2_M_CRAFT', 'DV2_M_CRAFT_D', 12, 7],
   ['shopping-list', 'DV2_M_LIST', 'DV2_M_LIST_D', 4, 4],
+  ['volume', 'INSIGHTS_COL_LISTED', 'DV2_VOLUME_D', 4, 4],
+  ['velocity', 'DV2_SOLD_DAY', 'DV2_VELOCITY_D', 4, 4],
+  ['trends', 'DV2_TRENDS', 'DV2_TRENDS_D', 4, 4],
   ['note', 'DV2_M_NOTE', 'DV2_M_NOTE_D', 4, 3],
 ] as const;
 
@@ -64,6 +69,7 @@ export function addWidget(layout: Dv2DashboardLayout, type: Dv2WidgetType): Dv2D
 
 interface CellContext {
   market: Dv2Market;
+  modules: LocalModule[];
   watchKeys: readonly string[];
   list: StoredShoppingList | undefined;
   onSelect: (row: EnrichedAuctionRow) => void;
@@ -119,6 +125,17 @@ function ScanCell({ kind, market, onSelect }: CellContext & { kind: 'under' | 'o
   return <RowList rows={picked} onSelect={onSelect} value={(row) => <Change value={versusTypical(row, market)} />} />;
 }
 
+function ActivityCell({ widget, market, onSelect }: CellContext & { widget: Dv2WidgetConfig }) {
+  const { rows } = useRows(market, { pageSize: 200 });
+  const sold = (r: EnrichedAuctionRow) => market.stats?.[r.itemId]?.soldPerDay;
+  if (widget.type !== 'volume' && !market.stats) return <p>{t('HISTORY_ESTIMATING')}</p>;
+  const picked = widget.type === 'velocity'
+    ? rows.filter(r => sold(r) != null).sort((a, b) => sold(b)! - sold(a)!) : rows;
+  return <RowList rows={picked.slice(0, 20)} onSelect={onSelect} value={r =>
+    widget.type === 'trends' ? <TrendLine values={market.stats?.[r.itemId]?.trend} />
+      : formatInt(widget.type === 'volume' ? r.totalQty : Math.round(sold(r)!), getActiveLanguage())} />;
+}
+
 function ItemCell({ widget, market }: CellContext & { widget: Dv2WidgetConfig }) {
   const itemKey = filterString(widget, 'itemKey');
   const chosen = useItemsByKey(market, itemKey ? [itemKey] : []);
@@ -150,6 +167,14 @@ function CellBody(context: CellContext & { widget: Dv2WidgetConfig; onNote: (tex
         </div>
       );
     }
+    case 'custom-transform': {
+      const mod = context.modules.find(m => m.id === widget.filters?.localId && m.framework === widget.filters?.framework);
+      if (safeMode() || !mod) return <p>{t('DV2_DISABLED')}</p>;
+      return <CustomModule mod={mod} market={market} />;
+    }
+    case 'velocity':
+    case 'volume':
+    case 'trends': return <ActivityCell {...context} />;
     case 'auction-table': return <TableCell {...context} />;
     case 'money-makers': return <ScanCell {...context} kind="under" />;
     case 'market-analytics': return <ScanCell {...context} kind="over" />;
@@ -304,6 +329,9 @@ export function Dashboard({ layout, onChange, onReset, onOpenModules, ...context
               onClick={() => { setBadCode(false); setCode(code === null ? JSON.stringify(layout, null, 2) : null); }}>
               {'{ } '}{t('DV2_CODE')}
             </button>
+            <button type="button" className="ms-dv2-btn" onClick={() => {
+              if (window.confirm(t('DV2_CLEAR'))) onChange({ ...layout, widgets: [] });
+            }}>{t('DV2_BLANK')}</button>
             <span className="ms-dv2-muted">{t('DV2_PRESETS')}:</span>
             {(['overview', 'flipper', 'crafter'] as const).map((preset) => (
               <button key={preset} type="button" className="ms-dv2-btn" data-testid={`dv2-preset-${preset}`} onClick={() => onReset(preset)}>
@@ -334,7 +362,8 @@ export function Dashboard({ layout, onChange, onReset, onOpenModules, ...context
               onDragOver={(e) => { if (dragging) e.preventDefault(); }}
               onDrop={(e) => { e.preventDefault(); if (dragging) setWidgets(reorderWidgets(layout.widgets, dragging, widget.id)); setDragging(null); }}>
               <header draggable={editing} onDragStart={(e) => { e.dataTransfer.setData('text/plain', widget.id); setDragging(widget.id); }} onDragEnd={() => setDragging(null)}>
-                <h3>{widgetTitle(widget)}</h3>
+                <h3>{filterString(widget, 'title') || (widget.type === 'custom-transform'
+                  ? context.modules.find(m => m.id === widget.filters?.localId)?.title : undefined) || widgetTitle(widget)}</h3>
                 {editing && (
                   <span className="ms-dv2-cell-actions">
                     <button type="button" title={t('DV2_MOVE_UP')} aria-label={t('DV2_MOVE_UP')} onClick={() => move(index, -1)}>↑</button>

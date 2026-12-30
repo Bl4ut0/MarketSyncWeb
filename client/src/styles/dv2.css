@@ -138,9 +138,11 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 /* Subcategories float beside their category; nothing behind them moves. */
 .ms-dv2-cat { position: relative; display: flex; flex-direction: column; }
 .ms-dv2-cats small { display: block; color: var(--text-accent); font-size: 11px; }
-.ms-dv2-flyout { position: absolute; top: 0; left: calc(100% + 6px); z-index: 10; display: flex; flex-direction: column; gap: 1px; width: 210px; max-height: 60vh; overflow-y: auto; padding: 6px; background: var(--bg-panel-elevated); border: 1px solid var(--border-primary); border-radius: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7); }
-.ms-dv2-flyout button { flex: none; }
-.ms-dv2-cats .ms-dv2-flyout button.is-on { background: var(--accent-primary); }
+.ms-dv2-subcats { display: flex; flex-direction: column; gap: 1px; margin-inline-start: 10px; border-inline-start: 1px solid var(--border-primary); }
+.ms-dv2-cats button span:first-child { overflow-wrap: anywhere; }
+.ms-dv2-cats button span:last-child { white-space: nowrap; }
+.ms-dv2-subcats button { flex: none; }
+.ms-dv2-cats .ms-dv2-subcats button.is-on { background: var(--accent-primary); }
 .ms-dv2-cats button.is-detail { padding-left: 20px; font-size: 12px; }
 /* Fixed columns, so filtering or late statistics never re-flow the table. */
 .ms-dv2-ah-table { table-layout: fixed; }
@@ -205,7 +207,7 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-kpis div { display: flex; flex-direction: column; }
 .ms-dv2-kpis span { color: var(--text-muted); }
 .ms-dv2-kpis b { font-size: 18px; }
-.ms-dv2-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.ms-dv2-modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
 
 .ms-dv2-hover { position: fixed; z-index: 60; width: 290px; max-height: calc(100vh - 16px); overflow: hidden; border-radius: 6px; background: #070c21; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75); pointer-events: none; }
 .ms-dv2-hover .ms-dv2-stats { margin: 0; padding: 8px 12px; border: 1px solid #8a8fa8; border-top-color: rgba(255, 255, 255, 0.18); }
@@ -214,6 +216,24 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 /* Account settings and module previews */
 .ms-dv2-panel-settings { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .ms-dv2-panel-settings label { display: flex; align-items: center; gap: 8px; }
+.ms-dv2-module > button:last-child { margin-top: auto; }
+.ms-dv2-module h3, .ms-dv2-code, .ms-dv2-output { overflow-wrap: anywhere; }
+.ms-dv2-code pre, .ms-dv2-output { overflow: auto; }
+.ms-dv2-code details { margin-top: 12px; }
+.ms-dv2-code summary { cursor: pointer; }
+.ms-dv2-code input { max-width: 100%; }
+.ms-dv2-output { container-type: inline-size; }
+.ms-dv2-tile-grid { display: grid; gap: 8px; }
+.ms-dv2-tile-grid > div { border-radius: 8px; padding: 10px; background: var(--bg-page); }
+.ms-dv2-tile-grid strong { display: block; margin-top: 4px; font-size: 18px; }
+.ms-dv2-tile-grid small, .ms-dv2-tile-grid [data-tone="muted"] { color: var(--text-muted); }
+.ms-dv2-tile-grid [data-tone="positive"] { color: var(--dv2-up); }
+.ms-dv2-tile-grid [data-tone="negative"] { color: var(--dv2-down); }
+@container (max-width: 360px) {
+  .ms-dv2-tile-grid { grid-template-columns: 1fr !important; }
+  .ms-dv2-tile-grid > div { grid-column: 1 !important; }
+}
+.ms-dv2-output .ms-dv2-trend { width: 100%; height: 100px; }
 .ms-dv2-module { display: flex; flex-direction: column; align-items: flex-start; }
 .ms-dv2-preview { position: relative; align-self: stretch; height: 150px; margin: 0 0 8px; padding: 8px 10px; overflow: hidden; background: var(--bg-page); border: 1px dashed var(--border-primary); border-radius: 8px; font-size: 12px; pointer-events: none; }
 .ms-dv2-preview figcaption { position: absolute; right: 6px; bottom: 4px; z-index: 1; padding: 0 6px; border-radius: 5px; background: var(--badge-bg); color: var(--text-accent); font-size: 10px; text-transform: uppercase; }
@@ -241,7 +261,10 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
 .ms-dv2-root .ms-dv2-phone-only { display: none; }
 
 @container (max-width: 860px) {
+  .ms-dv2-ah { flex-direction: column; align-items: stretch; }
   .ms-dv2-cats { display: none; }
+  .ms-dv2-cats.is-visible { display: flex; width: 100%; max-height: 40vh; overflow-y: auto; }
+  .ms-dv2-cats > * { flex: none; }
   .ms-dv2-root .ms-dv2-cat-select { display: block; }
   .ms-dv2-col-wide { display: none; }
 }
@@ -267,3 +290,11 @@ html:has(.ms-dv2-root) { scrollbar-gutter: auto; overflow: hidden; }
   .ms-dv2-grip { display: none; }
   .ms-dv2-two { grid-template-columns: minmax(0, 1fr); }
 }
+
+.ms-dv2-examples { margin-bottom: 12px; }
+.ms-dv2-examples summary { cursor: pointer; font-weight: 600; }
+.ms-dv2-examples[open] summary, .ms-dv2-guide h2 { margin: 0 0 12px; }
+.ms-dv2-guide { line-height: 1.55; overflow-wrap: anywhere; }
+.ms-dv2-guide dd { margin: 2px 0 12px; color: var(--text-secondary); }
+.ms-dv2-guide nav { margin-top: 12px; }
+.ms-dv2-guide a, .ms-dv2-examples small { color: var(--dv2-up); }

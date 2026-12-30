@@ -12,24 +12,27 @@ import { loadPreparedAnalytics } from '../lib/preparedAnalytics.js';
 import { selectHistoryBlocks, type HistoryHours } from '../lib/priceHistory.js';
 import { snapshotClient, type EnrichedAuctionRow, type MarketAnalyticsPayload } from '../lib/snapshotClient.js';
 import { AuctionPage, Change, versusTypical } from './AuctionPage.js';
-import { Dashboard, MODULES, addWidget } from './Dashboard.js';
+import { Dashboard } from './Dashboard.js';
 import { HoverTooltip, ItemButtons, ItemHoverContext, ItemName, ItemStats, PriceChart, TooltipCard, money, useItemsByKey, useRows, type HoveredItem, type ItemActions } from './items.js';
+import { ModuleGuide } from './ModuleGuide.js';
+import type { Example } from './moduleExamples.js';
 import { DataDocs } from './DataDocs.js';
-import { ModulePreview } from './ModulePreview.js';
+import { ModuleLibrary } from './ModuleLibrary.js';
+import { loadModules, safeMode } from './moduleV1.js';
 import { PANEL_WIDTHS, loadPanelSettings, savePanelSettings, type Dv2PanelSettings } from './panelSettings.js';
-import { DEFAULT_DV2_PRESETS, loadLocalDraft, saveLocalDraft, type Dv2DashboardLayout, type Dv2WidgetType } from './layoutSchema.js';
+import { DEFAULT_DV2_PRESETS, loadLocalDraft, saveLocalDraft, type Dv2DashboardLayout } from './layoutSchema.js';
 import { useDv2Account } from './useDv2Account.js';
 import { useDv2Market, type Dv2Market } from './useDv2Market.js';
 import '../styles/dv2.css';
 
-type Page = 'ah' | 'item' | 'analytics' | 'craft' | 'lists' | 'alerts' | 'dash' | 'modules' | 'account' | 'data';
+type Page = 'ah' | 'item' | 'analytics' | 'craft' | 'lists' | 'alerts' | 'dash' | 'modules' | 'account' | 'data' | 'coding';
 
 const PAGE_LABELS = {
   ah: 'NAV_AUCTION_HOUSE', item: 'AH_COL_ITEM', analytics: 'NAV_ANALYTICS', craft: 'NAV_PROFESSIONS',
-  lists: 'NAV_SHOPPING_LISTS', alerts: 'NAV_ALERTS', dash: 'DV2_DASHBOARD', modules: 'DV2_MODULES', account: 'DV2_ACCOUNT', data: 'DV2_API',
+  lists: 'NAV_SHOPPING_LISTS', alerts: 'NAV_ALERTS', dash: 'DV2_DASHBOARD', modules: 'DV2_MODULES', account: 'DV2_ACCOUNT', data: 'DV2_API', coding: 'DV2_GUIDE',
 } as const;
 const MARKET_PAGES: Page[] = ['ah', 'item', 'analytics', 'craft'];
-const OWN_PAGES: Page[] = ['lists', 'alerts', 'dash', 'modules', 'account', 'data'];
+const OWN_PAGES: Page[] = ['lists', 'alerts', 'dash', 'modules', 'account', 'data', 'coding'];
 const PHONE_PAGES: Page[] = ['ah', 'analytics', 'craft', 'dash', 'account'];
 const FLAVOR_BAR: Array<[FlavorId, string, string]> = [
   ['retail', 'Retail', '#f4c95d'],
@@ -118,7 +121,7 @@ export function Dv2App() {
   const [wantedFaction, setFaction] = useState<FactionPartition>(route?.faction ?? 'Alliance');
   const [page, setPage] = useState<Page>(() => {
     const asked = new URLSearchParams(window.location.search).get('page');
-    if (asked && asked in PAGE_LABELS) return asked as Page;
+    if (asked && Object.hasOwn(PAGE_LABELS, asked)) return asked as Page;
     return route?.action === 'item' ? 'item' : route?.action === 'analytics' ? 'analytics' : 'ah';
   });
   const [itemKey, setItemKey] = useState<string | null>(route?.itemKey ?? null);
@@ -143,7 +146,7 @@ export function Dv2App() {
   }, []);
   // Statistics cost a day of snapshots, so phones only load them when a view needs them.
   const [compact] = useState(() => window.matchMedia('(max-width: 640px)').matches);
-  const wantsStats = !compact || drawer || page === 'item' || page === 'dash' || page === 'craft';
+  const wantsStats = !compact || drawer || page === 'item' || page === 'dash' || page === 'modules' || page === 'craft';
   const market = useDv2Market({ flavor, region, partitionKey: wantedPartition, faction: wantedFaction }, wantsStats);
   const account = useDv2Account({
     flavor, partitionKey: market.partitionKey, faction: market.faction,
@@ -155,7 +158,9 @@ export function Dv2App() {
   useEffect(() => { setLayout(loadLocalDraft(scope) ?? loadLocalDraft('guest') ?? DEFAULT_DV2_PRESETS.overview); }, [scope]);
   const saveLayout = (next: Dv2DashboardLayout) => {
     const updated = { ...next, updatedAt: Date.now() };
-    if (saveLocalDraft(scope, updated)) setLayout(updated);
+    if (!saveLocalDraft(scope, updated)) return false;
+    setLayout(updated);
+    return true;
   };
 
   const [watch, setWatch] = useState(() => loadWatch(flavor));
@@ -178,7 +183,9 @@ export function Dv2App() {
     addAlert: () => go('alerts'),
   };
 
+  const [example, setExample] = useState<Example>();
   function go(next: Page) {
+    setExample(undefined);
     setPage(next);
     setDrawer(false);
   }
@@ -194,7 +201,7 @@ export function Dv2App() {
       ...(action === 'item' ? { itemKey: itemKey! } : {}),
     });
     const extra = page === 'ah' || page === 'analytics' || page === 'item' ? '' : `?page=${page}`;
-    window.history.replaceState(null, '', link + extra);
+    window.history.replaceState(null, '', link + extra + (safeMode() ? (extra ? '&' : '?') + 'safe=1' : ''));
   }, [page, itemKey, flavor, market.partitionKey, market.faction]);
 
   useEffect(() => {
@@ -281,27 +288,16 @@ export function Dv2App() {
         return <AlertsPanel {...account.alertsProps} initialItemKey={itemKey ?? undefined} />;
       case 'dash':
         return (
-          <Dashboard layout={layout} onChange={saveLayout} onReset={(preset) => saveLayout(DEFAULT_DV2_PRESETS[preset])}
+          <Dashboard modules={loadModules(scope)} layout={layout} onChange={saveLayout} onReset={(preset) => saveLayout(DEFAULT_DV2_PRESETS[preset])}
             onOpenModules={() => go('modules')} market={market} watchKeys={watch} list={account.activeList} onSelect={select} />
         );
       case 'data':
         return <DataDocs />;
+      case 'coding':
+        return <ModuleGuide tryExample={item => { go('modules'); setExample(item); }} />;
       case 'modules':
-        return (
-          <div className="ms-dv2-modules">
-            {MODULES.map(([type, title, description]) => (
-              <div key={type} className="ms-dv2-card ms-dv2-module">
-                <h3>{t(title)}</h3>
-                <ModulePreview type={type} />
-                <p className="ms-dv2-muted">{t(description)}</p>
-                <button type="button" className="ms-dv2-btn" data-testid={`dv2-add-${type}`} onClick={() => {
-                  const next = addWidget(layout, type as Dv2WidgetType);
-                  if (next) { saveLayout(next); go('dash'); }
-                }}>+ {t('DV2_ADD_DASH')}</button>
-              </div>
-            ))}
-          </div>
-        );
+        return <ModuleLibrary initial={example} key={scope} scope={scope} market={market} layout={layout}
+          onSave={next => { if (!saveLayout(next)) return false; go('dash'); return true; }} />;
       case 'account':
         return (
           <div className="ms-dv2-two">
@@ -384,7 +380,7 @@ export function Dv2App() {
             <button type="button" className="ms-dv2-btn" onClick={() => setCommand(true)} data-testid="dv2-search-btn">{t('SEARCH_LABEL')}</button>
             <button type="button" className="ms-dv2-btn ms-dv2-help" onClick={() => go('data')} aria-label={t('DV2_API')} title={t('DV2_API')} data-testid="dv2-help-btn">?</button>
           </header>
-          <div className="ms-dv2-page">
+          <div className="ms-dv2-page" key={page}>
             {market.error && <p className="ms-dv2-down" role="alert">{market.error}</p>}
             {content()}
           </div>
